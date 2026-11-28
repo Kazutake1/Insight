@@ -19,8 +19,12 @@
     return route===0||route==='salesCounts'||Object.values(screens).some(screen=>screen.route===route);
   }
 
+  function isReadRoute(route){
+    return Object.values(readRoutes).includes(route);
+  }
+
   function isManagedRoute(route){
-    return isInputRoute(route)||route===1||route==='settings'||Object.values(readRoutes).includes(route);
+    return isInputRoute(route)||route===1||route==='settings'||isReadRoute(route);
   }
 
   function stopClick(event){
