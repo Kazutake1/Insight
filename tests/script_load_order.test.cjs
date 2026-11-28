@@ -2,6 +2,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
+const vm=require('node:vm');
 
 const root=path.join(__dirname,'..');
 const read=name=>fs.readFileSync(path.join(root,name),'utf8');
@@ -77,36 +78,86 @@ const ordered=[
   'insight_weather_bulk_v1.js'
 ];
 
-test('機能スクリプトの読み込み順はshell loaderのmanifestで明示される',()=>{
-  const index=shellSource();
-  const start=index.indexOf('var orderedFeatureLoads=[');
-  const end=index.indexOf('];',start);
-  assert.ok(start>=0&&end>start,'orderedFeatureLoads manifestがありません');
-  const manifest=index.slice(start,end+2);
-  let last=-1;
-  ordered.forEach(name=>{
-    const first=manifest.indexOf(name);
-    assert.ok(first>last,name+' の読み込み順が不正です');
-    assert.equal(manifest.indexOf(name,first+1),-1,name+' がmanifest内で重複定義されています');
-    last=first;
-  });
-});
-
-test('Indexはshell loaderを外部scriptとして読み込む',()=>{
-  const index=read('Index.html');
-  assert.match(index,/insight_shell_loader_v1\.js\?v=20261129-legacy-cleanup-1/);
-  assert.doesNotMatch(index,/var orderedFeatureLoads=/);
-  assert.match(read('insight_shell_loader_v1.js'),/var orderedFeatureLoads=/);
-});
-
-test('shell BUILDはIndex metaとboot scriptで一致する',()=>{
+test('配信資産・機能の読み込み順・IndexedDB移行の版が一致する',()=>{
   const index=read('Index.html');
   const boot=read('insight_shell_boot_v1.js');
-  const meta=index.match(/<meta name="insight-shell-version" content="([^"]+)"/);
-  const build=boot.match(/var BUILD="([^"]+)"/);
-  assert.ok(meta&&build,'shell BUILD情報が取得できること');
-  assert.equal(build[1],meta[1]);
-  assert.ok(index.includes('insight_shell_boot_v1.js?v='+build[1]));
+  const loader=read('insight_shell_loader_v1.js');
+  const payload=read('insight_payload_source_v1.html');
+  const storage=read('insight_indexeddb_storage_v1.js');
+  const candidate=read('draft/insight_indexeddb_candidate_v1.js');
+  function value(source,pattern,label){
+    const match=source.match(pattern);
+    assert.ok(match,label+' が見つかりません');
+    return match[1];
+  }
+
+  const build=value(index,/<meta name="insight-shell-version" content="([^"]+)"/,'IndexのBUILD');
+  assert.equal(value(boot,/var BUILD="([^"]+)"/,'bootのBUILD'),build);
+  assert.equal(value(storage,/const migrationBuild='([^']+)'/,'移行のBUILD'),build);
+  assert.doesNotMatch(index,/var orderedFeatureLoads=/);
+
+  const manifest=value(loader,/var orderedFeatureLoads=\[([\s\S]*?)\];/,'機能manifest');
+  const entries=manifest.trim().split(/,\s*/).map(entry=>value(entry,/^'([^']+)'$/,'機能manifestの項目'));
+  const versions=new Map();
+  function asset(entry){
+    const match=/^\.\/([\w/.-]+\.(?:html|css|js))\?v=([\w.-]+)$/.exec(entry);
+    assert.ok(match,entry+' に明示版がありません');
+    const [,name,version]=match;
+    assert.ok(fs.statSync(path.join(root,name),{throwIfNoEntry:false})?.isFile(),entry+' のファイルがありません');
+    if(versions.has(name))assert.equal(version,versions.get(name),name+' の配信版が異なります');
+    versions.set(name,version);
+    return name;
+  }
+  const featureNames=entries.map(asset);
+  assert.equal(new Set(featureNames).size,featureNames.length,'機能manifestに重複があります');
+  let previous=-1;
+  for(const name of ordered){
+    const position=featureNames.indexOf(name);
+    assert.ok(position>previous,name+' の読み込み順が不正です');
+    previous=position;
+  }
+
+  let hash=2166136261;
+  const manifestText=entries.join('\n');
+  for(let index=0;index<manifestText.length;index++){
+    hash=Math.imul(hash^manifestText.charCodeAt(index),16777619);
+  }
+  const signature=(hash>>>0).toString(16).padStart(8,'0');
+  assert.equal(value(storage,/const migrationFeatures='([^']+)'/,'移行の機能署名'),signature);
+  const runtimeSignature=value(loader,/(function featureSignature\(entries\)\{[\s\S]*?^\})/m,'loaderの機能署名');
+  assert.equal(vm.runInNewContext(runtimeSignature+'\nfeatureSignature(entries)',{entries}),signature);
+
+  for(const html of [index,payload]){
+    for(const [,entry] of html.matchAll(/\b(?:src|href)="(\.\/[^"]+\.(?:css|js)(?:\?[^"]*)?)"/g))asset(entry);
+  }
+  assert.equal(versions.get('insight_shell_boot_v1.js'),build);
+  assert.equal(versions.get('insight_shell_v1.css'),build);
+  assert.ok(versions.has('insight_shell_loader_v1.js'),'外部shell loaderがありません');
+  asset(value(loader,/fetch\('(\.\/insight_payload_source_v1\.html[^']*)'/,'payloadの読み込み'));
+
+  const imports=Array.from(loader.matchAll(/import\('(\.\/[^']+)'\)/g),match=>asset(match[1]));
+  assert.ok(imports.includes('insight_indexeddb_storage_v1.js'),'移行storageの読み込みがありません');
+  assert.ok(imports.includes('insight_indexeddb_migration_preview_v1.js'),'移行・復旧画面の読み込みがありません');
+  assert.ok(imports.includes('draft/insight_indexeddb_candidate_v1.js'),'採用後candidateの読み込みがありません');
+  const candidateVersion=value(candidate,/const version='([^']+)'/,'candidateの既定版');
+  const adopted=Array.from(candidate.matchAll(/loadScript\('(\.\/[^']+)'(?:,\s*'([^']+)')?\)/g),
+    ([,file,version])=>asset(file+'?v='+(version??candidateVersion)));
+  for(const name of ['insight_indexeddb_quick_input_preview_v1.js','insight_indexeddb_recovery_preview_v1.js',
+    'insight_indexeddb_sales_input_preview_v1.js']){
+    assert.ok(adopted.includes(name),name+' の採用後の読み込みがありません');
+  }
+
+  const recovery=loader.slice(loader.indexOf('async function prepareRecovery(){'));
+  const recoveryFiles=Array.from(value(recovery,/const modules=\[([\s\S]*?)\];/,'復旧の資産一覧')
+    .matchAll(/'([^']+)'/g),match=>match[1]);
+  const recoveryVersion=value(recovery,/insight_indexeddb_recovery_preview_v1\.js'\?'([^']+)'/,'復旧専用資産の版');
+  const recoveryDefault=value(recovery,/insight_indexeddb_recovery_preview_v1\.js'\?'[^']+':'([^']+)'/,'復旧資産の既定版');
+  assert.ok(recoveryFiles.includes('insight_indexeddb_recovery_preview_v1.js'),'復旧資産がありません');
+  for(const name of recoveryFiles){
+    const entry=entries.find(entry=>entry.startsWith('./'+name+'?'));
+    const fallback=name==='insight_indexeddb_recovery_preview_v1.js'?recoveryVersion:recoveryDefault;
+    asset(entry??'./'+name+'?v='+fallback);
+  }
 });
 
 test('動的なscript挿入はshell loaderの復元専用処理に限定する',()=>{
@@ -182,7 +233,7 @@ test('廃棄分析の既存コンパクト表示スタイルは維持する',()=
 test('非圧縮payload読込はbootstrap文字列パッチと展開処理に依存しない',()=>{
   const index=shellSource();
   assert.doesNotMatch(index,/insight_bootstrap_patches_v1\.js|InsightBootstrapPatches/);
-  assert.match(index,/fetch\('\.\/insight_payload_source_v1\.html\?v=20261129-legacy-cleanup-1'/);
+  assert.match(index,/fetch\('\.\/insight_payload_source_v1\.html\?v=[\w.-]+'/);
   assert.doesNotMatch(index,/Promise\.all\(files\.map|pako\.ungzip|atob\(b64\)/);
   assert.match(index,/orderedFeatureLoads/);
 });
