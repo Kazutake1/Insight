@@ -13,6 +13,21 @@
     nav0:0,nav1:1,nav2:2,nav3:3,nav4:4,navSalesCount:'salesCounts',navSaleResults:'saleResults'
   };
 
+  const readRoutes={navSaleResults:'saleResults',navEventResults:'eventResults',navOrderForecast:'orderForecast'};
+
+  function isInputRoute(route){
+    return route===0||route==='salesCounts'||Object.values(screens).some(screen=>screen.route===route);
+  }
+
+  function isManagedRoute(route){
+    return isInputRoute(route)||route===1||route==='settings'||Object.values(readRoutes).includes(route);
+  }
+
+  function stopClick(event){
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }
+
   async function connect(type='sales',{followInputScreens=false,followQuickInput=false,manageStoresAndYears=false,recoverySettings}={}){
     if(connectedStatus||root.InsightIndexedDBQuickInputPreviewV1?.getStatus())
       throw new Error('An input preview is already connected');
@@ -333,7 +348,6 @@
     }
 
     // Approve a sidebar dispatch once, before document capture can start date synchronization.
-    const readRoutes={navSaleResults:'saleResults',navEventResults:'eventResults',navOrderForecast:'orderForecast'};
     const routes=management?{...sidebarRoutes,...readRoutes}:sidebarRoutes;
     const sidebarSelector=Object.keys(routes).map(id=>'#'+id).join(',');
     const reportDialog=()=>management&&doc.querySelector('#insightReportDialog[open]');
@@ -342,9 +356,6 @@
       '#insightWeatherSalesDiagnosticsOverlay:not([hidden]),#insightWeatherSalesViewOverlay:not([hidden]),#insightPredictionDataOverlay:not([hidden])');
     let approved=null;
     const screenQuestion='保存せずに画面を移動しますか？';
-    const isInputRoute=route=>route===0||route==='salesCounts'||Object.values(screens).some(screen=>screen.route===route);
-    const isReadRoute=route=>Object.values(readRoutes).includes(route);
-    const isManagedRoute=route=>isInputRoute(route)||route===1||route==='settings'||isReadRoute(route);
     const yearDialog=()=>management&&doc.querySelector('#insightYearDeleteOverlay:not([hidden])');
     const eventDialogs=()=>management?Array.from(doc.querySelectorAll('dialog.ie-dialog[open]')):[];
     const yearControl='#addYearBtn,#ayInput,#ayAddBtn,#insightDeleteYearButton';
@@ -353,42 +364,48 @@
     const budgetDialog=()=>management&&currentNav===screens.haiki.route&&doc.querySelector('#budgetModalBg.show');
     let saveBudgetPreview;
     const storeActionControl='#storeMenu [data-indexeddb-store-action],#storeMenu #weatherLocationMenuItem';
+    function allowsSettingsClick(target,yearOverlay){
+      const disclosure=target.closest?.('#insightSettingsDetails > summary,.insight-capacity-estimate > summary');
+      if(!yearOverlay&&disclosure)return true;
+      const recoveryAction=recoveryDialog&&target.closest?.('#backupBtn,#restoreBtn');
+      const capacityAction=target.closest?.('#insightSettingsDataActions button[aria-controls="insightStorageUsage"]');
+      const settingsAnalysisAction=!hourly?.dialog()?.open&&!root.InsightSalesCount.getCategoryDialog()?.open&&
+        target.closest?.('#insightWeatherSalesDiagnosticsButton,#insightWeatherSalesViewButton,#insightPredictionDataButton');
+      return !blocked()&&(yearOverlay?yearOverlay.contains(target):recoveryAction||capacityAction||settingsAnalysisAction||
+        target.closest?.(yearControl+','+storeControl+','+storeActionControl+',#insightDataHealthButton,#csvImportBtn,#csvImportFile,#insightWeatherBulkStart,#insightWeatherBulkCancel'));
+    }
+
     root.addEventListener('click',event=>{
       const item=event.target.closest?.(sidebarSelector);
       if(quick){
         if(recoveryDialog?.open){
           if(recoveryDialog.contains(event.target))return;
-          event.preventDefault();
-          event.stopImmediatePropagation();
+          stopClick(event);
           return;
         }
         const health=healthOverlay();
         if(health){
           if(health.contains(event.target))return;
-          event.preventDefault();
-          event.stopImmediatePropagation();
+          stopClick(event);
           return;
         }
         const settingsAnalysis=settingsAnalysisOverlay();
         if(settingsAnalysis){
           if(!blocked()&&settingsAnalysis.contains(event.target))return;
-          event.preventDefault();
-          event.stopImmediatePropagation();
+          stopClick(event);
           return;
         }
         const report=reportDialog();
         if(report||management&&event.target.closest?.('#insightReportOpen')){
           if(report?report.contains(event.target):!blocked()&&!yearDialog()&&!eventDialogs().length&&
             !budgetDialog()&&!hourly?.dialog()?.open&&!root.InsightSalesCount.getCategoryDialog()?.open)return;
-          event.preventDefault();
-          event.stopImmediatePropagation();
+          stopClick(event);
           return;
         }
         const budget=budgetDialog();
         if(budget){
           if(!blocked()&&budget.contains(event.target)&&!event.target.closest?.('#budgetSaveBtn'))return;
-          event.preventDefault();
-          event.stopImmediatePropagation();
+          stopClick(event);
           if(!blocked()&&event.target.closest?.('#budgetSaveBtn'))void saveBudgetPreview();
           return;
         }
@@ -398,42 +415,30 @@
           (event.target.closest?.('#insightThemeToggle,#darkModeBtn,#aiAnalysisToggle,#aiAnalysisPanel')||
            event.target.closest?.('label')?.control?.id==='insightThemeToggle'))return;
         if(item){
-          event.preventDefault();
-          event.stopImmediatePropagation();
+          stopClick(event);
           root.gotoNav(routes[item.id]);
           return;
         }
         if(management&&event.target.closest?.('#navSettings')){
-          event.preventDefault();
-          event.stopImmediatePropagation();
+          stopClick(event);
           root.gotoNav('settings');
           return;
         }
         const yearOverlay=yearDialog();
         if(eventDialog){
           if(!blocked()&&eventDialog.contains(event.target))return;
-          event.preventDefault();
-          event.stopImmediatePropagation();
+          stopClick(event);
           return;
         }
         if(management&&(yearOverlay||currentNav==='settings')){
-          const disclosure=event.target.closest?.('#insightSettingsDetails > summary,.insight-capacity-estimate > summary');
-          if(!yearOverlay&&disclosure)return;
-          const recoveryAction=recoveryDialog&&event.target.closest?.('#backupBtn,#restoreBtn');
-          const capacityAction=event.target.closest?.('#insightSettingsDataActions button[aria-controls="insightStorageUsage"]');
-          const settingsAnalysisAction=!hourly?.dialog()?.open&&!root.InsightSalesCount.getCategoryDialog()?.open&&
-            event.target.closest?.('#insightWeatherSalesDiagnosticsButton,#insightWeatherSalesViewButton,#insightPredictionDataButton');
-          if(!blocked()&&(yearOverlay?yearOverlay.contains(event.target):recoveryAction||capacityAction||settingsAnalysisAction||
-            event.target.closest?.(yearControl+','+storeControl+','+storeActionControl+',#insightDataHealthButton,#csvImportBtn,#csvImportFile,#insightWeatherBulkStart,#insightWeatherBulkCancel')))return;
-          event.preventDefault();
-          event.stopImmediatePropagation();
+          if(allowsSettingsClick(event.target,yearOverlay))return;
+          stopClick(event);
           return;
         }
         if(!blocked()&&(hourly?.dialog()?.contains(event.target)||
                         root.InsightSalesCount.getCategoryDialog()?.contains(event.target)))return;
         if(management&&currentNav===0&&event.target.closest?.('#autoWxBtn')){
-          event.preventDefault();
-          event.stopImmediatePropagation();
+          stopClick(event);
           if(!blocked())void quick.fillWeatherDraft();
           return;
         }
@@ -441,8 +446,7 @@
         const excluded=event.target.closest?.('.clear-btn:not(#quickClearBtn,#salesClearBtn,#kyakuClearBtn,#haikiClearBtn),#autoWxBtn');
         if(!blocked()&&((inside&&!excluded)||event.target.closest?.(storeControl)||
           (management&&event.target.closest?.(storeActionControl))))return;
-        event.preventDefault();
-        event.stopImmediatePropagation();
+        stopClick(event);
         return;
       }
       if(currentNav!==screen.route||!item)return;
@@ -451,8 +455,7 @@
         approved={event,route:sidebarRoutes[item.id]};
         return;
       }
-      event.preventDefault();
-      event.stopImmediatePropagation();
+      stopClick(event);
     },true);
 
     let navigationVersion=0;
