@@ -146,9 +146,10 @@ test.beforeAll(async({browser})=>{
 });
 
 async function waitForCurrent(page){
-  await page.waitForFunction(build=>window.__INSIGHT_SHELL_VERSION__===build&&
-    window.InsightReportPreview&&window.InsightBackupCryptoV1&&
-    window.InsightBackupEntrypointsV1&&window.InsightBackupEntrypointsV1.status()==='ready',BUILD);
+  await page.waitForFunction(({build,features})=>window.__INSIGHT_SHELL_VERSION__===build&&
+    window.__INSIGHT_FEATURE_SIGNATURE__===features&&window.InsightReportPreview&&window.InsightBackupCryptoV1&&
+    window.InsightBackupEntrypointsV1&&window.InsightBackupEntrypointsV1.status()==='ready',
+  {build:BUILD,features:FEATURE_SIGNATURE});
 }
 
 async function assertCurrentAndEncrypted(fixture){
