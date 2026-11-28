@@ -250,6 +250,16 @@ test('保存容量は操作時に保存文字列を参照し、保存内容を�
   await expect(result).toContainText('バックアップ容量（暗号化前）');
   await expect(result.getByRole('progressbar')).toHaveAttribute('data-status','normal');
   await expect(result).toContainText('残り');
+  const usageLayout=await result.locator('.insight-backup-usage').evaluate(card=>{
+    const rate=card.querySelector('.insight-backup-usage-rate');
+    const used=rate.nextElementSibling;
+    const bar=used.nextElementSibling;
+    const remaining=bar.nextElementSibling;
+    return {rate:rate.textContent,used:used.textContent,bar:bar.tagName,remaining:remaining.textContent,
+      emphasized:parseFloat(getComputedStyle(rate).fontSize)>parseFloat(getComputedStyle(used).fontSize)};
+  });
+  expect(usageLayout).toEqual({rate:expect.stringMatching(/^\d+\.\d{2}%$/),used:expect.stringMatching(/^使用量 .* \/ 25\.000 MiB$/),
+    bar:'PROGRESS',remaining:expect.stringMatching(/^残り /),emphasized:true});
   await expect(result.getByText('保存済みデータを計測しました。',{exact:true})).toHaveCount(0);
   await page.evaluate(()=>document.documentElement.classList.add('dark'));
   expect(await page.evaluate(()=>document.querySelector('.insight-backup-usage progress').getBoundingClientRect().width))

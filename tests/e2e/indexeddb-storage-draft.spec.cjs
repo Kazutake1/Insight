@@ -6,7 +6,7 @@ test.beforeEach(async({page})=>{
     if(!location.pathname.endsWith('-fixture'))return;
     window.__INSIGHT_SHELL_VERSION__=build;
     window.__INSIGHT_FEATURE_SIGNATURE__=features;
-  },{build:'20261129-settings-details-build-147',features:'54e3b2a4'});
+  },{build:'20261129-settings-details-build-148',features:'eb69f76d'});
   await page.route(/https:\/\/(www\.jma\.go\.jp|[^/]*api\.open-meteo\.com)\//,route=>route.abort());
 });
 // The fixture server uses HTTP; keep the rest of the shell's CSP in effect.
@@ -3278,8 +3278,8 @@ test('a fully restarted browser keeps the adopted revision and holds the legacy 
       const page=context.pages()[0]??await context.newPage();
       await page.goto(url);
       await page.evaluate(()=>{
-        window.__INSIGHT_SHELL_VERSION__='20261129-settings-details-build-147';
-        window.__INSIGHT_FEATURE_SIGNATURE__='54e3b2a4';
+        window.__INSIGHT_SHELL_VERSION__='20261129-settings-details-build-148';
+        window.__INSIGHT_FEATURE_SIGNATURE__='eb69f76d';
       });
       await page.addScriptTag({url:new URL('/insight_indexeddb_storage_v1.js',url).href});
       return {context,page};
@@ -3315,7 +3315,7 @@ async function openLegacyPwaFixture(page){
     contentType:'text/html',body:'<!doctype html><title>Fictional online migration page</title>'
   }));
   await page.route('**/tests/e2e/fixtures/Index.html?insight_migration_probe=*',route=>route.fulfill({
-    contentType:'text/html',body:'<!doctype html><meta name="insight-shell-version" content="20261129-settings-details-build-147">'
+    contentType:'text/html',body:'<!doctype html><meta name="insight-shell-version" content="20261129-settings-details-build-148">'
   }));
   await page.goto(legacyPwaFixture);
   await page.addScriptTag({url:'/insight_indexeddb_storage_v1.js'});
@@ -3540,7 +3540,7 @@ test('cached legacy shell runs with its origin unavailable and adopted startup s
 });
 
 test('migration enforces the pinned environment before and after backup confirmation',async({page})=>{
-  const fixture='/forced-migration-gate-fixture',build='20261129-settings-details-build-147';
+  const fixture='/forced-migration-gate-fixture',build='20261129-settings-details-build-148';
   await page.route('**'+fixture,route=>route.fulfill({
     contentType:'text/html',body:'<!doctype html><title>Fictional forced migration fixture</title>'
   }));
@@ -4138,11 +4138,13 @@ httpsTest('Draft Index rehearses migration, editing and recovery at the release 
     return download;
   }
   await start();
+  const detailsSummary=page.locator('#insightSettingsDetails > summary');
+  await detailsSummary.evaluate(summary=>{summary.parentElement.open=false;});
   await page.getByRole('button',{name:'未確認のまま閉じる',exact:true}).click();
-  await page.locator('#insightSettingsDetails > summary').click();
   await expect(button).toBeHidden();
   await expect(page.getByText('バックアップの確認を取り消しました。')).toBeVisible();
-  await page.locator('#insightSettingsDetails > summary').click();
+  await expect(detailsSummary).toBeFocused();
+  await detailsSummary.press('Enter');
   await expect(checkbox).not.toBeChecked();
   expect(await marker()).toBeNull();
 
@@ -4164,6 +4166,7 @@ httpsTest('Draft Index rehearses migration, editing and recovery at the release 
   expect(await marker()).toBeNull();
   await selectFile(wrongTry,'Wrong123');
   await expect(page.getByText('移行を中止しました。バックアップのファイルとパスワード、起動環境を確認してください。')).toBeVisible();
+  await expect(checkbox).toBeFocused();
   expect(await marker()).toBeNull();
   expect(await page.evaluate(()=>InsightIndexedDBStorageV1.diagnoseStartup())).toEqual({state:'legacy'});
 

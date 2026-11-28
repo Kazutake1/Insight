@@ -53,14 +53,18 @@
       function formatBytes(value){
         return value>0&&value<1048.576?'0.001 MiB未満':(value/1048576).toFixed(3)+' MiB';
       }
-      line('使用量 '+formatBytes(bytes)+' / '+formatBytes(limit)+'（'+used+'%）');
-      line('残り '+formatBytes(Math.max(0,limit-bytes)));
+      var usageRate=doc.createElement('p');
+      usageRate.className='insight-backup-usage-rate';
+      usageRate.textContent=used+'%';
+      section.append(usageRate);
+      line('使用量 '+formatBytes(bytes)+' / '+formatBytes(limit));
       var bar=doc.createElement('progress');
       bar.setAttribute('aria-label','バックアップ容量の使用率');
       bar.dataset.status=status;
       bar.max=limit;
       bar.value=Math.min(bytes,limit);
       section.append(bar);
+      line('残り '+formatBytes(Math.max(0,limit-bytes)));
       if(status==='near')line('注意：バックアップ上限の80%以上を使用しています。');
       if(status==='full')line('バックアップ上限に達しています。容量上は作成できます。');
       if(status==='exceeded')line('警告：バックアップ上限を超えているため、作成できません。');

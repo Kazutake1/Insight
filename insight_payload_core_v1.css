@@ -1034,6 +1034,7 @@ body.ai-analysis-open #main{margin-right:0!important}
 #insightStorageUsage:not(:empty){display:grid;gap:6px}
 .insight-backup-usage{padding:10px 12px;border:1px solid var(--border);border-radius:11px}
 .insight-backup-usage p{margin:4px 0}
+.insight-backup-usage-rate{font-size:26px;font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums}
 .insight-backup-usage progress{display:block;width:100%;height:10px;margin:8px 0;appearance:none;border:0;border-radius:5px;background:var(--surface3);--usage-fill:#15803d}
 .insight-backup-usage progress[data-status="near"]{--usage-fill:#b77908}
 .insight-backup-usage progress[data-status="full"],.insight-backup-usage progress[data-status="exceeded"]{--usage-fill:#dc2626}

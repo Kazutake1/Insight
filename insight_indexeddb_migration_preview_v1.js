@@ -186,7 +186,8 @@
           :'移行を中止しました。バックアップのファイルとパスワード、起動環境を確認してください。';
         checkbox.checked=false;
         checkbox.disabled=false;
-        checkbox.focus();
+        const closedDetails=container.closest('details:not([open])');
+        (closedDetails?.querySelector(':scope > summary')??checkbox).focus();
       }
     });
   }
