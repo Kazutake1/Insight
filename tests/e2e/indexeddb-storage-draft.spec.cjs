@@ -6,7 +6,7 @@ test.beforeEach(async({page})=>{
     if(!location.pathname.endsWith('-fixture'))return;
     window.__INSIGHT_SHELL_VERSION__=build;
     window.__INSIGHT_FEATURE_SIGNATURE__=features;
-  },{build:'20261129-settings-details-build-148',features:'eb69f76d'});
+  },{build:'20261129-legacy-cleanup-build-149',features:'a298e944'});
   await page.route(/https:\/\/(www\.jma\.go\.jp|[^/]*api\.open-meteo\.com)\//,route=>route.abort());
 });
 // The fixture server uses HTTP; keep the rest of the shell's CSP in effect.
@@ -3278,8 +3278,8 @@ test('a fully restarted browser keeps the adopted revision and holds the legacy 
       const page=context.pages()[0]??await context.newPage();
       await page.goto(url);
       await page.evaluate(()=>{
-        window.__INSIGHT_SHELL_VERSION__='20261129-settings-details-build-148';
-        window.__INSIGHT_FEATURE_SIGNATURE__='eb69f76d';
+        window.__INSIGHT_SHELL_VERSION__='20261129-legacy-cleanup-build-149';
+        window.__INSIGHT_FEATURE_SIGNATURE__='a298e944';
       });
       await page.addScriptTag({url:new URL('/insight_indexeddb_storage_v1.js',url).href});
       return {context,page};
@@ -3315,7 +3315,7 @@ async function openLegacyPwaFixture(page){
     contentType:'text/html',body:'<!doctype html><title>Fictional online migration page</title>'
   }));
   await page.route('**/tests/e2e/fixtures/Index.html?insight_migration_probe=*',route=>route.fulfill({
-    contentType:'text/html',body:'<!doctype html><meta name="insight-shell-version" content="20261129-settings-details-build-148">'
+    contentType:'text/html',body:'<!doctype html><meta name="insight-shell-version" content="20261129-legacy-cleanup-build-149">'
   }));
   await page.goto(legacyPwaFixture);
   await page.addScriptTag({url:'/insight_indexeddb_storage_v1.js'});
@@ -3540,7 +3540,7 @@ test('cached legacy shell runs with its origin unavailable and adopted startup s
 });
 
 test('migration enforces the pinned environment before and after backup confirmation',async({page})=>{
-  const fixture='/forced-migration-gate-fixture',build='20261129-settings-details-build-148';
+  const fixture='/forced-migration-gate-fixture',build='20261129-legacy-cleanup-build-149';
   await page.route('**'+fixture,route=>route.fulfill({
     contentType:'text/html',body:'<!doctype html><title>Fictional forced migration fixture</title>'
   }));
@@ -4719,6 +4719,10 @@ test('adopted loader keeps editing closed with missing or corrupted adoption evi
 
 test('isolated adopted startup saves a single sales day after readback and stops on uncertain commit',async({page})=>{
   const fixture='/isolated-adopted-sales-fixture';
+  await page.route('**/isolated-adopted-sales-fixture.js',route=>route.fulfill({
+    path:require('node:path').join(__dirname,'fixtures','_indexeddb','insight_indexeddb_sales_preview_v1.js'),
+    contentType:'application/javascript'
+  }));
   await page.route('**'+fixture,route=>route.fulfill({
     contentType:'text/html',
     body:`<!doctype html><meta charset="utf-8"><main id="sales-fixture"></main>
@@ -4726,7 +4730,7 @@ test('isolated adopted startup saves a single sales day after readback and stops
       <script src="/insight_storage_v1.js"></script>
       <script src="/insight_indexeddb_storage_v1.js"></script>
       <script src="/insight_indexeddb_migration_preview_v1.js"></script>
-      <script src="/insight_indexeddb_sales_preview_v1.js"></script>
+      <script src="/isolated-adopted-sales-fixture.js"></script>
       <script>
         const pane=document.getElementById('sales-fixture');
         InsightIndexedDBMigrationPreviewV1.start(pane,

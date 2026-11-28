@@ -12,14 +12,11 @@ const readShell=()=>[read('Index.html'),read('insight_shell_boot_v1.js'),read('i
 test('payload文字列互換パッチは0件でshell loaderもbootstrap patcherへ依存しない',()=>{
   const index=read('Index.html');
   const loader=read('insight_shell_loader_v1.js');
-  const bootstrap=read('insight_bootstrap_patches_v1.js');
-  assert.equal((bootstrap.match(/^patch\(/gm)||[]).length,0);
   assert.equal((index.match(/html=html\.replace/g)||[]).length,0);
   assert.deepEqual(loader.match(/html=html\.replace\('[^']+'/g),[
     "html=html.replace('</body>'","html=html.replace('<body>'"
   ]);
   assert.doesNotMatch(index+loader,/insight_bootstrap_patches_v1\.js|InsightBootstrapPatches/);
-  assert.match(bootstrap,/return html/);
 });
 
 test('Index shellはinline script/styleを持たず外部assetへ分離する',()=>{
@@ -27,9 +24,9 @@ test('Index shellはinline script/styleを持たず外部assetへ分離する',(
   const boot=read('insight_shell_boot_v1.js');
   const loader=read('insight_shell_loader_v1.js');
   const css=read('insight_shell_v1.css');
-  assert.match(index,/insight_shell_boot_v1\.js\?v=20261129-settings-details-build-148/);
-  assert.match(index,/insight_shell_loader_v1\.js\?v=20261129-settings-details-2/);
-  assert.match(index,/insight_shell_v1\.css\?v=20261129-settings-details-build-148/);
+  assert.match(index,/insight_shell_boot_v1\.js\?v=20261129-legacy-cleanup-build-149/);
+  assert.match(index,/insight_shell_loader_v1\.js\?v=20261129-legacy-cleanup-1/);
+  assert.match(index,/insight_shell_v1\.css\?v=20261129-legacy-cleanup-build-149/);
   assert.doesNotMatch(index,/<script(?![^>]*\bsrc=)[^>]*>/i);
   assert.doesNotMatch(index,/<style\b/i);
   assert.doesNotMatch(index,/script-src[^;]*'unsafe-inline'/);
@@ -39,7 +36,7 @@ test('Index shellはinline script/styleを持たず外部assetへ分離する',(
   assert.match(boot,/fetch\('\.\/Index\.html\?insight_probe='/);
   assert.match(loader,/fetch\('\.\/insight_shell_loader_v1\.js\?insight_manifest_probe='/);
   assert.match(loader,/document\.open\(\);document\.write\(html\);document\.close\(\)/);
-  assert.match(loader,/fetch\('\.\/insight_payload_source_v1\.html\?v=20261129-settings-details-2'/);
+  assert.match(loader,/fetch\('\.\/insight_payload_source_v1\.html\?v=20261129-legacy-cleanup-1'/);
   assert.doesNotMatch(index+loader,/pako|insight_payload_v1_part0/);
   assert.match(css,/#loading\{/);
 });
@@ -52,7 +49,7 @@ test('canonical payloadはinline script/styleを持たず外部assetを順序固
   const readability=read('insight_readability_v1.js');
   const css=read('insight_payload_core_v1.css');
   assert.match(payload,/insight_payload_core_v1\.css\?v=20261129-settings-details-2/);
-  assert.match(payload,/insight_payload_core_v1\.js\?v=20261127-monthly-save-feedback-1/);
+  assert.match(payload,/insight_payload_core_v1\.js\?v=20261129-legacy-cleanup-1/);
   assert.doesNotMatch(core,/label\.style\.color/);
   assert.doesNotMatch(core,/msg\.style\.display/);
   assert.doesNotMatch(core,/badge\.style\.display/);
@@ -182,8 +179,8 @@ test('canonical payloadはinline script/styleを持たず外部assetを順序固
 
 test('トップページはキャッシュ抑止とシェル・機能manifestの自己更新を持つ',()=>{
   const index=readShell();
-  assert.match(index,/insight-shell-version" content="20261129-settings-details-build-148/);
-  assert.match(index,/var BUILD="20261129-settings-details-build-148"/);
+  assert.match(index,/insight-shell-version" content="20261129-legacy-cleanup-build-149/);
+  assert.match(index,/var BUILD="20261129-legacy-cleanup-build-149"/);
   assert.match(index,/Shell rule: bump BUILD whenever the loader/);
   assert.match(index,/Cache-Control" content="no-cache, no-store, must-revalidate/);
   assert.match(index,/insight_probe=/);
@@ -240,11 +237,9 @@ test('クイック入力の天気セレクタは固定スタイルを外部CSS�
 
 test('天気アイコン拡張はruntime moduleが所有しbootstrap patch件数に含めない',()=>{
   const index=readShell();
-  const bootstrap=read('insight_bootstrap_patches_v1.js');
   const runtime=read('insight_weather_icon_compat_v1.js');
   assert.match(index,/insight_weather_icon_compat_v1\.js\?v=20261019-weather-all-svg-1/);
   assert.ok(index.indexOf('insight_weather_icon_compat_v1.js')<index.indexOf('insight_weather_compact_v1.js'));
-  assert.doesNotMatch(bootstrap,/🌫️|🧊|🌩️/);
   assert.match(runtime,/typeof WX_ICONS==='undefined'/);
   assert.match(runtime,/WX_ICONS\['霧'\]='🌫️'/);
   assert.doesNotThrow(()=>new vm.Script(runtime),'weather icon runtime module must be valid JavaScript');
@@ -252,29 +247,24 @@ test('天気アイコン拡張はruntime moduleが所有しbootstrap patch件数
 
 test('天気キー拡張はruntime moduleが所有しbootstrap patch件数に含めない',()=>{
   const index=readShell();
-  const bootstrap=read('insight_bootstrap_patches_v1.js');
   const runtime=read('insight_weather_keys_compat_v1.js');
   assert.match(index,/insight_weather_keys_compat_v1\.js\?v=20261019-weather-keys-1/);
   assert.ok(index.indexOf('insight_weather_icon_compat_v1.js')<index.indexOf('insight_weather_keys_compat_v1.js'));
   assert.ok(index.indexOf('insight_weather_keys_compat_v1.js')<index.indexOf('insight_weather_compact_v1.js'));
-  assert.doesNotMatch(bootstrap,/patch\("const WX_KEYS=/);
   assert.match(runtime,/typeof WX_KEYS==='undefined'/);
   assert.match(runtime,/WX_KEYS\.indexOf\(wx\)<0/);
   assert.doesNotThrow(()=>new vm.Script(runtime),'weather key runtime module must be valid JavaScript');
 });
 
 test('未使用の天気相関グループはbootstrapで書き換えない',()=>{
-  const bootstrap=read('insight_bootstrap_patches_v1.js');
-  const featureFiles=fs.readdirSync(root).filter(name=>name.endsWith('.js')&&!name.startsWith('insight_payload_')&&name!=='insight_bootstrap_patches_v1.js');
+  const featureFiles=fs.readdirSync(root).filter(name=>name.endsWith('.js')&&!name.startsWith('insight_payload_'));
   const consumers=featureFiles.filter(name=>/getCorrData|wxAvg|wxGroups/.test(read(name)));
-  assert.doesNotMatch(bootstrap,/const wxGroups=/);
   assert.deepEqual(consumers,[]);
 });
 
 test('Chart.js依存はshellだけがSRI付きで所有しcanonical payloadは重複読込しない',()=>{
   const index=readShell();
   const payload=read('insight_payload_source_v1.html');
-  const bootstrap=read('insight_bootstrap_patches_v1.js');
   assert.match(index,/https:\/\/cdnjs\.cloudflare\.com\/ajax\/libs\/Chart\.js\/4\.4\.1\/chart\.umd\.min\.js/);
   assert.match(index,/integrity="sha512-CQBWl4fJHWbryGE\+Pc7UAxWMUMNMWzWxF4SQo9CgkJIN1kx6djDQZjh3Y8SZ1d\+6I\+1zze6Z7kHXO7q3UyZAWw=="/);
   assert.match(index,/crossorigin="anonymous" referrerpolicy="no-referrer"/);
@@ -282,20 +272,12 @@ test('Chart.js依存はshellだけがSRI付きで所有しcanonical payloadは�
   assert.doesNotMatch(index,/stripPayloadChartScript/);
   assert.doesNotMatch(payload,/Chart\.js\/4\.4\.1\/chart\.umd\.min\.js/);
   assert.doesNotMatch(payload,/onerror="window\.Chart=/);
-  assert.doesNotMatch(bootstrap,/Chart\.js\/4\.4\.1/);
 });
 
-test('旧コア配色補正はbootstrap文字列置換ではなくruntime style moduleが所有する',()=>{
+test('コアの分析AIボタンの配色は外部CSSが所有する',()=>{
   const index=readShell();
-  const bootstrap=read('insight_bootstrap_patches_v1.js');
-  const compat=read('insight_legacy_style_compat_v1.js');
-  assert.match(index,/insight_legacy_style_compat_v1\.js\?v=20261006-core-contrast-runtime-1/);
-  assert.ok(index.indexOf('insight_legacy_style_compat_v1.js')<index.indexOf('insight_yoy_policy_v1.js'));
-  assert.doesNotMatch(bootstrap,/background:#1a1a1a;color:#fff;box-shadow:0 6px 24px var\(--shadow\)/);
-  assert.doesNotMatch(compat,/getPropertyValue|rule\.style|cssRules|setProperty\(/);
+  assert.doesNotMatch(index,/insight_legacy_style_compat_v1\.js/);
   assert.match(css,/\.ai-analysis-toggle\{background:#1a1a1a;color:#fff\}/);
-  assert.doesNotMatch(compat,/localStorage|InsightStorage|\bfetch\s*\(|XMLHttpRequest|WebSocket/);
-  assert.doesNotThrow(()=>new vm.Script(compat),'legacy style compat module must be valid JavaScript');
 });
 
 test('AI表示CSSはIndexの文字列置換ではなくpresentation moduleが所有する',()=>{
@@ -629,17 +611,13 @@ test('入力グラフ補助文の整理は入力3ページだけを対象にす�
 
 test('売上・客数・廃棄の曜日別グラフ下部余白は外部CSSで維持する',()=>{
   const index=readShell();
-  const spacing=read('insight_weekday_chart_spacing_v1.js');
   const css=read('insight_payload_core_v1.css');
-  assert.match(index,/insight_weekday_chart_spacing_v1\.js\?v=20261006-csp-style-weekday-1/);
+  assert.doesNotMatch(index,/insight_weekday_chart_spacing_v1\.js/);
   assert.match(css,/#salesWdChart,#kyakuWdChart,#haikiWdChart/);
   assert.match(css,/#pageSales \*:has\(> #salesWdChart\)/);
   assert.match(css,/#pageKyaku \*:has\(> #kyakuWdChart\)/);
   assert.match(css,/#pageHaiki \*:has\(> #haikiWdChart\)/);
   assert.match(css,/padding-bottom:0!important/);
-  assert.doesNotMatch(spacing,/createElement\(['"]style['"]\)|style\.textContent|appendChild\(style\)/);
-  assert.doesNotMatch(spacing,/localStorage|InsightStorage|persist\(/);
-  assert.doesNotThrow(()=>new vm.Script(spacing),'weekday chart spacing module must be valid JavaScript');
 });
 test('入力曜日別グラフは入力変更で再描画し売上Y軸を千円から万円へ正しく換算する',()=>{
   const index=readShell();
@@ -788,11 +766,9 @@ test('全分析バンドルは履歴の後・AI解釈の前に読み込み外部
 test('売上・客数・廃棄の旧年月UIはruntime selectorが除去し販売数入力方式だけを使う',()=>{
   const index=readShell();
   const controls=read('insight_sales_period_selector_v1.js');
-  const bootstrap=read('insight_bootstrap_patches_v1.js');
   assert.doesNotMatch(index,/insight_bootstrap_patches_v1\.js|InsightBootstrapPatches/);
   assert.match(index,/insight_sales_period_selector_v1\.js\?v=20261006-input-period-runtime-2/);
   assert.ok(index.indexOf('insight_page_period_sync_v1.js')<index.indexOf('insight_sales_period_selector_v1.js'));
-  assert.doesNotMatch(bootstrap,/legacyInputPeriodStart|入力ページ旧年月UIの開始位置が見つかりません/);
   assert.match(controls,/pageId:'pageSales'/);
   assert.match(controls,/pageId:'pageKyaku'/);
   assert.match(controls,/pageId:'pageHaiki'/);
@@ -810,7 +786,6 @@ test('売上・客数・廃棄の旧年月UIはruntime selectorが除去し販�
   assert.match(controls,/InsightPagePeriodSync\.setTarget/);
   assert.doesNotMatch(controls,/localStorage|InsightStorage\.writeSnapshot|InsightStorage\.transaction|\bfetch\s*\(|XMLHttpRequest|WebSocket/);
   assert.doesNotThrow(()=>new vm.Script(controls),'input period controls must be valid JavaScript');
-  assert.doesNotThrow(()=>new vm.Script(bootstrap),'bootstrap patches must be valid JavaScript');
 });
 
 test('保存データ健全性チェックは読み取り専用で不整合を可視化し固定スタイルは外部CSSで維持する',()=>{
@@ -1144,14 +1119,11 @@ test('店舗運営UIのCSSは外部CSSが所有しops moduleはruntime styleを�
 
 test('安全・互換処理はbootstrap文字列パッチではなく各所有層へ分離済み',()=>{
   const index=readShell();
-  const bootstrap=read('insight_bootstrap_patches_v1.js');
   assert.doesNotMatch(index,/insight_bootstrap_patches_v1\.js|InsightBootstrapPatches/);
-  assert.equal((bootstrap.match(/^patch\(/gm)||[]).length,0);
   assert.match(read('insight_weather_keys_compat_v1.js'),/InsightWeatherKeysCompat/);
   assert.match(read('insight_weather_icon_compat_v1.js'),/InsightWeatherIconCompat/);
   assert.match(read('insight_persist_guard_v1.js'),/InsightPersistGuard/);
   assert.match(read('insight_persist_guard_v1.js'),/InsightStorage\.persistCurrent/);
-  assert.doesNotMatch(bootstrap,/Chart\.js\/4\.4\.1|integrity=|originalPersist|safePersist|yearToDelete/);
   assert.match(index,/Chart\.js\/4\.4\.1\/chart\.umd\.min\.js" integrity=/);
   assert.match(index,/referrerpolicy="no-referrer"/);
   assert.doesNotMatch(index,/stripPayloadChartScript/);
@@ -1161,14 +1133,10 @@ test('安全・互換処理はbootstrap文字列パッチではなく各所有�
 
 test('STEP5完了: bootstrap文字列patch依存は0件',()=>{
   const index=readShell();
-  const bootstrap=read('insight_bootstrap_patches_v1.js');
   assert.match(read('insight_persist_guard_v1.js'),/function guardedPersist\(\)/);
-  assert.match(read('insight_legacy_style_compat_v1.js'),/InsightLegacyStyleCompat/);
   assert.doesNotMatch(index,/stripPayloadChartScript/);
   assert.match(read('insight_dashboard_year_fix_v1.js'),/removeLegacyYearDeleteUi/);
   assert.match(index,/STEP5 complete: payload source is self-contained/);
-  assert.equal((bootstrap.match(/^patch\(/gm)||[]).length,0);
-  assert.doesNotMatch(bootstrap,/originalLoadAll|safeLoadAll|互換パッチの適用対象が見つかりません/);
   assert.doesNotMatch(index,/insight_bootstrap_patches_v1\.js|InsightBootstrapPatches/);
   assert.equal((index.match(/html=html\.replace/g)||[]).length,2);
 });
@@ -1187,15 +1155,13 @@ test('分析AIの位置は外部CSSだけで決まりruntime inline styleを使�
   assert.match(css,/left:8px!important;right:8px!important}/);
 });
 
-test('STEP5 hourly bars and legacy contrast are CSP-safe',()=>{
+test('STEP5 hourly bars are CSP-safe',()=>{
   const eventResults=read('insight_event_results_v1.js');
-  const compat=read('insight_legacy_style_compat_v1.js');
   const css=read('insight_payload_core_v1.css');
   assert.doesNotMatch(eventResults,/\.style\.|style\.setProperty/);
   assert.match(eventResults,/el\('progress'/);
   assert.match(eventResults,/bar\.max=/);
   assert.match(eventResults,/bar\.value=/);
-  assert.doesNotMatch(compat,/rule\.style|cssRules|setProperty\(/);
   assert.match(css,/\.er-hour-bar\{appearance:none/);
 });
 

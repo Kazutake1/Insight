@@ -75,7 +75,7 @@ async function installNetwork(context,mode){
     if(name==='test-old-guard-late.js')return route.fulfill({body:oldGuard,contentType:'application/javascript'});
     let source='new',cached=false;
     if(phase==='initial'){
-      if(name==='Index.html'&&!probe){source='old';cached=true;}
+      if(name==='Index.html'&&!probe&&mode!=='feature'){source='old';cached=true;}
       if(['shell','guard-race'].includes(mode)&&!probe&&['insight_shell_boot_v1.js','insight_shell_loader_v1.js'].includes(name)){source='old';cached=true;}
       if(['shell','guard-race'].includes(mode)&&name==='insight_backup_guard_v1.js'&&!probe&&
         url.searchParams.get('v')==='20261011-restore-error-state-1'){source='old';cached=true;}
@@ -85,6 +85,11 @@ async function installNetwork(context,mode){
     if(probe&&phase==='initial'&&['shell','guard-race'].includes(mode))await probes.promise;
     if(mode==='guard-race'&&name==='insight_backup_guard_v1.js'&&source==='old'){
       oldGuardRequested.resolve();await oldGuardRelease.promise;
+    }
+    if(phase==='initial'&&mode==='feature'&&name==='insight_shell_loader_v1.js'&&!probe){
+      const retiredEntry=readOld(name).toString().match(/^  .*insight_legacy_style_compat_v1\.js.*$/m)[0];
+      return route.fulfill({body:loaderSource.replace('var orderedFeatureLoads=[','var orderedFeatureLoads=[\n'+retiredEntry),
+        contentType:'application/javascript'});
     }
     let body;
     try{body=source==='old'?readOld(name):readCurrent(name);}catch(_){return route.fulfill({status:404,body:'fixture not found'});}
@@ -141,9 +146,10 @@ test.beforeAll(async({browser})=>{
 });
 
 async function waitForCurrent(page){
-  await page.waitForFunction(build=>window.__INSIGHT_SHELL_VERSION__===build&&
-    window.InsightReportPreview&&window.InsightBackupCryptoV1&&
-    window.InsightBackupEntrypointsV1&&window.InsightBackupEntrypointsV1.status()==='ready',BUILD);
+  await page.waitForFunction(({build,features})=>window.__INSIGHT_SHELL_VERSION__===build&&
+    window.__INSIGHT_FEATURE_SIGNATURE__===features&&window.InsightReportPreview&&window.InsightBackupCryptoV1&&
+    window.InsightBackupEntrypointsV1&&window.InsightBackupEntrypointsV1.status()==='ready',
+  {build:BUILD,features:FEATURE_SIGNATURE});
 }
 
 async function assertCurrentAndEncrypted(fixture){
@@ -177,6 +183,10 @@ for(const mode of ['index','shell','feature'])test('FICTIONAL same-origin old ca
       await navigation;await fixture.page.waitForFunction(()=>window.InsightReportPreview);fixture.network.releaseProbes();
     }else await navigation;
     await assertCurrentAndEncrypted(fixture);
+    if(mode==='feature'){
+      expect(fixture.network.trace.some(entry=>
+        entry.url.startsWith('/Index.html?')&&new URL(entry.url,ORIGIN).searchParams.get('insight_manifest')===FEATURE_SIGNATURE)).toBe(true);
+    }
     fs.writeFileSync(testInfo.outputPath('cache-trace.json'),JSON.stringify(fixture.network.trace,null,2));
   }finally{fixture.network.releaseProbes();fixture.network.releaseOldGuard();await fixture.context.close();}
 });

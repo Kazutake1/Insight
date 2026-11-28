@@ -8,8 +8,8 @@
   const recordKey='current';
   const storeName='snapshots';
   // Pin the version exercised by the Draft migration. It must be updated with the release that enables it.
-  const migrationBuild='20261129-settings-details-build-148';
-  const migrationFeatures='eb69f76d';
+  const migrationBuild='20261129-legacy-cleanup-build-149';
+  const migrationFeatures='a298e944';
 
   function parse(raw){
     const snapshot=JSON.parse(raw);

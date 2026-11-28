@@ -315,16 +315,20 @@ test('売上・客数・廃棄の日別グラフは指定された補助文だ�
   expect(errors).toEqual([]);
 });
 
-test('旧コア配色補正は外部CSSで適用しruntime CSSOM mutationを使わない',async({page})=>{
+test('分析AIのナビボタンはライトとダークで通常ナビと同じ配色になる',async({page})=>{
   const errors=await openInsight(page);
-  const state=await page.evaluate(()=>{
-    const toggle=document.querySelector('#aiAnalysisToggle.nav-btn');
-    const style=toggle?getComputedStyle(toggle):null;
-    return {background:style&&style.backgroundColor,color:style&&style.color,compat:window.InsightLegacyStyleCompat};
-  });
-  expect(state.background).not.toBeNull();
-  expect(state.color).not.toBeNull();
-  expect(state.compat&&state.compat.matched).toBe(0);
+  for(const dark of [false,true]){
+    const {analysis,reference}=await page.evaluate(dark=>{
+      document.documentElement.classList.toggle('dark',dark);
+      document.body.classList.toggle('dark',dark);
+      function colors(id){
+        const style=getComputedStyle(document.getElementById(id));
+        return {background:style.backgroundColor,color:style.color};
+      }
+      return {analysis:colors('aiAnalysisToggle'),reference:colors('nav4')};
+    },dark);
+    expect(analysis).toEqual(reference);
+  }
   expect(errors).toEqual([]);
 });
 
@@ -359,10 +363,10 @@ test('トップページは外部shellと機能manifestの最新版確認をno-s
     fetch('/insight_payload_source_v1.html?e2e-shell-check=1',{cache:'no-store'}).then(r=>r.text())
   ]));
   const [source,boot,loader,payload]=sources;
-  expect(source).toContain('name="insight-shell-version" content="20261129-settings-details-build-148"');
-  expect(source).toContain('insight_shell_boot_v1.js?v=20261129-settings-details-build-148');
-  expect(source).toContain('insight_shell_loader_v1.js?v=20261129-settings-details-2');
-  expect(source).toContain('insight_shell_v1.css?v=20261129-settings-details-build-148');
+  expect(source).toContain('name="insight-shell-version" content="20261129-legacy-cleanup-build-149"');
+  expect(source).toContain('insight_shell_boot_v1.js?v=20261129-legacy-cleanup-build-149');
+  expect(source).toContain('insight_shell_loader_v1.js?v=20261129-legacy-cleanup-1');
+  expect(source).toContain('insight_shell_v1.css?v=20261129-legacy-cleanup-build-149');
   expect(source).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/i);
   expect(source).not.toMatch(/<style\b/i);
   expect(source).not.toMatch(/script-src[^;]*'unsafe-inline'/);
@@ -371,13 +375,13 @@ test('トップページは外部shellと機能manifestの最新版確認をno-s
   expect(source).not.toMatch(/style-src[^;]*'unsafe-inline'/);
   expect(boot).toContain("fetch('./Index.html?insight_probe='+Date.now(),{cache:'no-store'})");
   expect(loader).toContain("fetch('./insight_shell_loader_v1.js?insight_manifest_probe='+Date.now(),{cache:'no-store'})");
-  expect(loader).toContain("fetch('./insight_payload_source_v1.html?v=20261129-settings-details-2',{cache:'no-store'})");
+  expect(loader).toContain("fetch('./insight_payload_source_v1.html?v=20261129-legacy-cleanup-1',{cache:'no-store'})");
   expect(loader).toContain('function featureSignature(entries)');
   expect(source).toContain('https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js');
   expect(source).toContain('integrity="sha512-CQBWl4fJHWbryGE+Pc7UAxWMUMNMWzWxF4SQo9CgkJIN1kx6djDQZjh3Y8SZ1d+6I+1zze6Z7kHXO7q3UyZAWw=="');
   expect(loader).not.toContain('stripPayloadChartScript');
   expect(payload).toContain('insight_payload_core_v1.css?v=20261129-settings-details-2');
-  expect(payload).toContain('insight_payload_core_v1.js?v=20261127-monthly-save-feedback-1');
+  expect(payload).toContain('insight_payload_core_v1.js?v=20261129-legacy-cleanup-1');
   expect(payload).toContain('insight_payload_ai_legacy_v1.js?v=20261020-ai-panel-smooth-1');
   expect(payload).toContain('insight_payload_bindings_v1.js?v=20261030-step4-gate3-ab-1');
   expect(payload).not.toMatch(/\son(?:click|change)\s*=/i);
