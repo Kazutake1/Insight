@@ -31,6 +31,10 @@ jobs:
         with:
           source: .
           destination: ./_site
+      - name: Verify the isolated IndexedDB sales fixture is excluded
+        run: |
+          test ! -e _site/insight_indexeddb_sales_preview_v1.js
+          test ! -e _site/tests/e2e/fixtures/_indexeddb/insight_indexeddb_sales_preview_v1.js
       - name: Verify both Insight entry points in the Pages output
         run: |
           cmp Index.html _site/Index.html

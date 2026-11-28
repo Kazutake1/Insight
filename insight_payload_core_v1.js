@@ -486,43 +486,6 @@ function blankMonthData(mi,fy){
 }
 function blankYearData(fy){const d={};MONTHS.forEach((m,mi)=>{d[m]=blankMonthData(mi,fy);});return d;}
 
-function sampleYearData(factor){
-  const base={
-    売上:[82000,94000,78000,105000,112000,99000,124000,131000,156000,118000,129000,142000],
-    客数:[1640,1880,1560,2100,2240,1980,2480,2620,3120,2360,2580,2840],
-    買上点数:[5248,5828,4836,6510,6944,6138,7688,8122,9672,7316,7998,8804],
-    廃棄金額:[328000,376000,390000,315000,280000,360000,290000,305000,260000,340000,310000,275000],
-  };
-  const hRatio=[0.28,0.18,0.16,0.14,0.13,0.11];
-  const wxList=["快晴","晴","晴","晴曇","曇","小雨","雨","晴"];
-  const daily={};
-  MONTHS.forEach((m,mi)=>{
-    const days=DAYS_IN_MONTH[mi];
-    daily[m]=Array.from({length:days},(_,di)=>{
-      const d=di+1,row={d:String(d)};
-      const r1=((d*17+mi*31)%97)/97,t=d/days;
-      row.売上=Math.round(base.売上[mi]*factor/days*(0.5+r1*1.2)*(0.85+t*0.3));
-      const r2=((d*17+mi*31+7)%97)/97;
-      row.客数=Math.round(base.客数[mi]*factor/days*(0.5+r2*1.2)*(0.85+t*0.3));
-      const r3=((d*17+mi*31+14)%97)/97;
-      row.買上点数=Math.round(base.買上点数[mi]*factor/days*(0.5+r3*1.2)*(0.85+t*0.3));
-      const r4=((d*17+mi*31+21)%97)/97;
-      row.廃棄金額=Math.round(base.廃棄金額[mi]*factor/days*(0.5+r4*1.2)*(0.85+t*0.3));
-      const h={};let acc=0;
-      HAIKI_CATS.forEach((c,ci)=>{
-        const nr=((d*13+mi*23+ci*11)%97)/97;
-        h[c]=ci===HAIKI_CATS.length-1?Math.max(0,row.廃棄金額-acc):Math.round(row.廃棄金額*hRatio[ci]*(0.7+nr*0.6));
-        acc+=h[c];
-      });
-      row.haiki=h;
-      row.weather=wxList[(d+mi)%wxList.length];
-      return row;
-    });
-  });
-  return daily;
-}
-
-
 /* ══ State ══ */
 let allStores=window.InsightIndexedDBCandidateV1?.isAdopted()
   ?window.InsightIndexedDBCandidateV1.initializeAdopted()
