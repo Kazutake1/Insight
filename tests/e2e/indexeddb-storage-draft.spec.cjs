@@ -4267,8 +4267,13 @@ httpsTest('Draft Index rehearses migration, editing and recovery at the release 
     expect(await printedCard.locator('.sc-day-num').evaluate(title=>{
       const range=document.createRange();
       range.selectNodeContents(title);
-      return range.getClientRects().length===1&&range.getBoundingClientRect().right<=title.parentElement.getBoundingClientRect().right+1;
-    })).toBe(true);
+      const text=range.getBoundingClientRect(),line=title.getBoundingClientRect();
+      const heading=title.parentElement.getBoundingClientRect();
+      // Font fallback can split one line into several text rectangles in WebKit.
+      return {noWrap:getComputedStyle(title).whiteSpace==='nowrap',
+        fitsWidth:text.width>0&&text.left>=heading.left-1&&text.right<=heading.right+1,
+        fitsLine:text.height<=line.height+3};
+    })).toEqual({noWrap:true,fitsWidth:true,fitsLine:true});
   }
   await checkPrintLayout();
   await page.evaluate(value=>document.documentElement.classList.toggle('dark',value),originalDark);
