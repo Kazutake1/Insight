@@ -109,23 +109,20 @@ test('納品・販売・廃棄を同じ日付カードから一括保存し再�
     document.body.classList.remove('dark');
   });
   // The input transitions its foreground for 150ms after entry and theme changes.
-  await expect.poll(()=>card.locator('.sc-waste-row input').first()
-    .evaluate(input=>getComputedStyle(input).color)).toBe('rgb(37, 99, 235)');
-  const blue=await card.evaluate(node=>{
+  const expectedBlue='rgb(37, 99, 235)';
+  await expect.poll(()=>card.evaluate((node,blue)=>{
     const color=el=>getComputedStyle(el).color;
+    const [zero,positive]=node.querySelectorAll('.sc-waste-row input');
     return {
-      zero:color(node.querySelector('.sc-waste-row input')),
-      positive:color(node.querySelectorAll('.sc-waste-row input')[1]),
+      zero:color(zero),
+      positive:color(positive),
       total:color(node.querySelector('.sc-total-waste')),
-      deliveryTotal:color(node.querySelector('.sc-total-delivery')),
-      salesTotal:color(node.querySelector('.sc-total-sales')),
+      deliveryIsDifferent:color(node.querySelector('.sc-total-delivery'))!==blue,
+      salesIsDifferent:color(node.querySelector('.sc-total-sales'))!==blue,
     };
+  },expectedBlue)).toEqual({
+    zero:expectedBlue,positive:expectedBlue,total:expectedBlue,deliveryIsDifferent:true,salesIsDifferent:true
   });
-  expect(blue.zero).toBe('rgb(37, 99, 235)');
-  expect(blue.positive).toBe(blue.zero);
-  expect(blue.total).toBe(blue.zero);
-  expect(blue.deliveryTotal).not.toBe(blue.total);
-  expect(blue.salesTotal).not.toBe(blue.total);
   await expect(page.locator('#scSave')).toBeEnabled();
   await page.locator('#scSave').click();
   await expect(page.locator('#scSave')).toBeDisabled();
