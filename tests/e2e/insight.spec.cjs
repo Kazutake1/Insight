@@ -186,19 +186,22 @@ test('売上・客数・廃棄の曜日別グラフ下部余白を統一して�
   for(const [nav,canvas] of checks){
     await page.locator(nav).click();
     await page.waitForFunction(sel=>{const node=document.querySelector(sel);return node&&Chart.getChart(node)&&Math.abs(node.getBoundingClientRect().height-node.parentElement.getBoundingClientRect().height)<2;},canvas);
-    await expect.poll(()=>page.locator(canvas).evaluate(node=>{
-      const gap=Math.round(node.parentElement.parentElement.getBoundingClientRect().bottom-node.getBoundingClientRect().bottom);
-      return gap>=0&&gap<=12;
-    })).toBe(true);
-    const spacing=await page.locator(canvas).evaluate(node=>({
-      canvasMarginBottom:getComputedStyle(node).marginBottom,
-      parentPaddingBottom:getComputedStyle(node.parentElement).paddingBottom,
-      parentMarginBottom:getComputedStyle(node.parentElement).marginBottom,
-      bottomGap:Math.round(node.parentElement.parentElement.getBoundingClientRect().bottom-node.getBoundingClientRect().bottom)
-    }));
-    expect(spacing).toMatchObject({canvasMarginBottom:'0px',parentPaddingBottom:'0px',parentMarginBottom:'0px'});
-    expect(spacing.bottomGap).toBeGreaterThanOrEqual(0);
-    expect(spacing.bottomGap).toBeLessThanOrEqual(12);
+    // Chart.js can resize between measurements. Check the complete layout across consecutive frames.
+    await expect.poll(()=>page.locator(canvas).evaluate(async node=>{
+      const samples=[];
+      for(let frame=0;frame<3;frame++){
+        await new Promise(requestAnimationFrame);
+        const parent=node.parentElement;
+        const gap=Math.round(parent.parentElement.getBoundingClientRect().bottom-node.getBoundingClientRect().bottom);
+        samples.push({canvasMarginBottom:getComputedStyle(node).marginBottom,
+          parentPaddingBottom:getComputedStyle(parent).paddingBottom,
+          parentMarginBottom:getComputedStyle(parent).marginBottom,
+          gapOutsideRange:gap<0||gap>12?gap:null});
+      }
+      return samples;
+    }),{message:canvas+' bottom spacing across three frames'}).toEqual(Array.from({length:3},()=>({
+      canvasMarginBottom:'0px',parentPaddingBottom:'0px',parentMarginBottom:'0px',gapOutsideRange:null
+    })));
   }
   expect(errors).toEqual([]);
 });
