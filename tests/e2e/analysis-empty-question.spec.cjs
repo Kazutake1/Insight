@@ -1,7 +1,14 @@
 const {test,expect}=require('@playwright/test');
 require('./helpers/verified-chart.cjs')(test);
 
-test('分析AIは空の質問で回答枠を表示せず、有効な質問には回答する',async({page})=>{
+test('分析AIは空の質問で回答枠を表示せず、有効な質問には回答する',async({page,browserName})=>{
+  if(browserName==='webkit'){
+    await page.route('**/Index.html*',async route=>{
+      const response=await route.fetch();
+      const body=(await response.text()).replace(/;?\s*upgrade-insecure-requests/g,'');
+      await route.fulfill({response,body});
+    });
+  }
   await page.goto('/Index.html');
   const toggle=page.locator('#aiAnalysisToggle');
   await toggle.click();
