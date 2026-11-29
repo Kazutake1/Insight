@@ -70,7 +70,7 @@
     nav.innerHTML='<button type="button" class="iqd-btn iqd-arrow" id="iqdPrev" aria-label="前日へ">‹</button>'+
       '<div class="iqd-btn iqd-date">'+
         '<svg class="iqd-date-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18M7 14h3M14 14h3M7 18h3"/></svg>'+
-        '<div class="iqd-date-text"><span class="iqd-date-main">'+dateLabel+'</span><span class="iqd-date-sub">タップして日付を選択</span></div>'+
+        '<div class="iqd-date-text"><span class="iqd-date-main">'+dateLabel+'</span></div>'+
         '<input id="iqdDateInput" class="iqd-date-input" type="date" value="'+dateContext.iso(date)+'" aria-label="入力する日付を選択">'+
       '</div>'+
       '<button type="button" class="iqd-btn iqd-arrow" id="iqdNext" aria-label="翌日へ">›</button>'+
