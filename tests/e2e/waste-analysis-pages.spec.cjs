@@ -5,6 +5,13 @@ test.use({hasTouch:true});
 test('廃棄分析の3面は保存済み実績を読み込み、カード寸法とランキング操作を維持する',async({page,browserName})=>{
   await page.setViewportSize({width:1194,height:834});
   await page.clock.setFixedTime(new Date(2026,1,5,12));
+  if(browserName==='webkit'){
+    await page.route('**/Index.html*',async route=>{
+      const response=await route.fetch();
+      const body=(await response.text()).replace(/;?\s*upgrade-insecure-requests/g,'');
+      await route.fulfill({response,body});
+    });
+  }
   await page.goto('/Index.html');
   await page.waitForFunction(()=>window.InsightWasteInsights&&window.InsightStorage);
   await page.evaluate(()=>{
