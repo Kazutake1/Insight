@@ -71,8 +71,10 @@
       return;
     }
     if(typeof restart==='function'){
+      let recoveryAssets;
+      const loadRecovery=()=>recoveryAssets??=prepareRecovery?.();
       const showRecovery=async mode=>{
-        if(prepareRecovery)await prepareRecovery();
+        await loadRecovery();
         const preview=root.InsightIndexedDBRecoveryPreviewV1;
         if(!preview)return false;
         container.removeAttribute('role');
@@ -80,6 +82,16 @@
         preview.mount(container,{mode,onCommitted:restart});
         return true;
       };
+      if(prepareRecovery&&allowMissingRestore&&
+         ['history-only','database-missing','record-unverified','preparing'].includes(diagnostic.reason)){
+        await loadRecovery();
+        if(await storage().getEmptyStartState()==='resume'){
+          container.removeAttribute('role');
+          container.replaceChildren();
+          root.InsightIndexedDBRecoveryPreviewV1.mount(container,{mode:'initialize',onCommitted:restart});
+          return;
+        }
+      }
       if(diagnostic.reason==='writing'||diagnostic.reason==='preparing'){
         let checked;
         try{checked=await storage().diagnose({verifyInterrupted:true});}

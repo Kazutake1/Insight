@@ -41,14 +41,14 @@ test('廃棄入力の8分類は今日の入力のデザインを使い、式入�
 
   await page.locator('#nav4').click();
   await expect(field).toBeVisible();
-  expect(await styles(field)).toEqual(darkQuick);
+  await expect.poll(()=>styles(field)).toEqual(darkQuick);
   await field.focus();
   await settle(field);
-  expect(await styles(field)).toEqual(focusQuick);
+  await expect.poll(()=>styles(field)).toEqual(focusQuick);
   await field.blur();
   await dark(false);
   await settle(field);
-  expect(await styles(field)).toEqual(lightQuick);
+  await expect.poll(()=>styles(field)).toEqual(lightQuick);
   expect(await labelStyles(field)).toEqual(quickLabel);
   await expect(page.locator('#haikiForm .hf-waste-grid input')).toHaveCount(8);
   await expect(page.locator('#haikiForm')).not.toContainText('廃棄内訳（円）');

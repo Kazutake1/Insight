@@ -8,7 +8,7 @@
   const recordKey='current';
   const storeName='snapshots';
   // Pin the version exercised by the Draft migration. It must be updated with the release that enables it.
-  const migrationBuild='20261129-empty-ai-question-build-165';
+  const migrationBuild='20261129-first-start-build-167';
   const migrationFeatures='94b12780';
 
   function parse(raw){
@@ -586,7 +586,135 @@
     });
   }
 
+  // Initialization is separate from backup recovery. The existing history record
+  // carries its own intent and completion evidence without changing the snapshot format.
+  const initializationKind='empty-start-v1';
+
+  function requireInitializationSource(markerRaw){
+    const storage=root.localStorage;
+    if(storage.getItem(markerKey)!==markerRaw||!sourceMatches({sourceRaw:null}))
+      throw new Error('Initialization storage changed');
+    const count=storage.length;
+    for(let index=0;index<count;index++){
+      const key=storage.key(index);
+      if(key===null||(/^insight[_-]/i.test(key)&&key!==markerKey))
+        throw new Error('Existing Insight storage requires review');
+    }
+    if(storage.length!==count||storage.getItem(markerKey)!==markerRaw)
+      throw new Error('Initialization storage changed');
+  }
+
+  async function initializationDatabases(markerRaw){
+    requireInitializationSource(markerRaw);
+    if(typeof root.indexedDB?.databases!=='function')
+      throw new Error('IndexedDB inventory is unavailable');
+    const names=(await root.indexedDB.databases()).map(entry=>entry.name);
+    if(names.some(name=>typeof name!=='string'||(/^insight[_-]/i.test(name)&&name!==database&&name!==historyDatabase)))
+      throw new Error('Existing Insight databases require review');
+    requireInitializationSource(markerRaw);
+    return {hasHistory:names.includes(historyDatabase),hasSnapshot:names.includes(database)};
+  }
+
+  function initializationMarker(id,state){
+    return JSON.stringify({state,id,operation:state==='preparing'?{kind:initializationKind}:undefined});
+  }
+
+  async function initializationEvidence(){
+    const markerRaw=root.localStorage.getItem(markerKey);
+    const {hasHistory,hasSnapshot}=await initializationDatabases(markerRaw);
+    if(!hasHistory){
+      if(markerRaw!==null||hasSnapshot)throw new Error('Existing Insight history requires review');
+      await requireFirstMigration();
+      requireInitializationSource(null);
+      return {state:'empty'};
+    }
+    const history=await transact('readonly',record=>record,false,historyDatabase);
+    const intent=history?.initialization;
+    if(!intent||typeof history.id!=='string'||!history.id||intent.kind!==initializationKind||
+       !['intent','writing','complete'].includes(intent.state)||typeof intent.raw!=='string'||
+       typeof intent.digest!=='string'||await digest(intent.raw)!==intent.digest)
+      throw new Error('Initialization history could not be verified');
+    const year=parse(intent.raw).stores.store_1?.years?.[0];
+    if(typeof year!=='string'||!/^\d{4}$/.test(year)||
+       JSON.stringify(root.InsightInitialSnapshotV1.createCommitted(year))!==intent.raw)
+      throw new Error('Initialization data is not an empty shop');
+    const preparing=initializationMarker(history.id,'preparing');
+    if(markerRaw!==preparing&&(markerRaw!==null||intent.state!=='intent'))
+      throw new Error('Initialization marker could not be verified');
+    const initial={id:history.id,sourceRaw:null,raw:intent.raw,revision:0,previous:null};
+    if(intent.state==='intent'){
+      if(hasSnapshot)throw new Error('Existing snapshot requires review');
+    }else{
+      if(!hasSnapshot||JSON.stringify(await readRecord())!==JSON.stringify(initial))
+        throw new Error('Initialization snapshot could not be verified');
+    }
+    requireInitializationSource(markerRaw);
+    return {state:'resume',history,initial,markerRaw,preparing};
+  }
+
+  async function getEmptyStartState(){
+    try{return await exclusive(async()=>(await initializationEvidence()).state);}
+    catch(_){return null;}
+  }
+
+  async function enterEmptyStore({legacyClientsClosed,resume}){
+    return exclusive(async()=>{
+      await requireMigrationEnvironment(legacyClientsClosed,{requireManualMigration:true});
+      let evidence=await initializationEvidence();
+      if(evidence.state!==(resume?'resume':'empty'))throw new Error('Initialization state changed');
+      if(evidence.state==='empty'){
+        const raw=JSON.stringify(root.InsightInitialSnapshotV1.createCommitted());
+        const history={id:root.crypto.randomUUID(),initialization:{kind:initializationKind,state:'intent',raw,digest:await digest(raw)}};
+        await requireMigrationEnvironment(legacyClientsClosed,{requireManualMigration:true});
+        if((await initializationEvidence()).state!=='empty')throw new Error('Existing Insight storage requires review');
+        await transact('readwrite',(record,records)=>{
+          requireInitializationSource(null);
+          if(record)throw new Error('Existing Insight history requires review');
+          records.add(history,recordKey);
+        },true,historyDatabase);
+        evidence=await initializationEvidence();
+        if(evidence.state!=='resume'||JSON.stringify(evidence.history)!==JSON.stringify(history))
+          throw new Error('Initialization intent could not be read back');
+      }
+      let {history}=evidence;
+      const {initial,preparing}=evidence;
+      async function advance(state){
+        const previous=history;
+        const next={...previous,initialization:{...previous.initialization,state}};
+        await transact('readwrite',(record,records)=>{
+          requireInitializationSource(preparing);
+          if(JSON.stringify(record)!==JSON.stringify(previous))throw new Error('Initialization history changed');
+          records.put(next,recordKey);
+        },false,historyDatabase);
+        const saved=await transact('readonly',record=>record,false,historyDatabase);
+        if(JSON.stringify(saved)!==JSON.stringify(next))throw new Error('Initialization history could not be read back');
+        history=next;
+      }
+      if(history.initialization.state==='intent'){
+        if((await initializationDatabases(evidence.markerRaw)).hasSnapshot)throw new Error('Existing snapshot requires review');
+        if(evidence.markerRaw===null)writeMarker('preparing',initial.id,{kind:initializationKind});
+        await advance('writing');
+        if((await initializationDatabases(preparing)).hasSnapshot)throw new Error('Existing snapshot requires review');
+        await transact('readwrite',(record,records)=>{
+          requireInitializationSource(preparing);
+          if(record)throw new Error('Existing snapshot requires review');
+          records.add(initial,recordKey);
+        },true);
+      }
+      if(JSON.stringify(await readRecord())!==JSON.stringify(initial))
+        throw new Error('Initialization snapshot could not be read back');
+      if(history.initialization.state==='writing')await advance('complete');
+      await requireMigrationEnvironment(legacyClientsClosed,{requireManualMigration:true});
+      const complete=await initializationEvidence();
+      if(complete.state!=='resume'||JSON.stringify(complete.history)!==JSON.stringify(history)||
+         history.initialization.state!=='complete')throw new Error('Initialization completion changed');
+      requireInitializationSource(preparing);
+      writeMarker('active',initial.id);
+      return {revision:0};
+    });
+  }
+
   root.InsightIndexedDBStorageV1=Object.freeze({
-    migrate,read,save,diagnose,diagnoseStartup,checkMigrationEnvironment,reviewRecovery,reviewHistoryOnlyBackup,reviewMissingStorageBackup,restoreMissingStorage,restoreBackup,resumeRecovery,downloadCommittedBackup
+    migrate,read,save,diagnose,diagnoseStartup,checkMigrationEnvironment,reviewRecovery,reviewHistoryOnlyBackup,reviewMissingStorageBackup,restoreMissingStorage,restoreBackup,resumeRecovery,downloadCommittedBackup,getEmptyStartState,enterEmptyStore
   });
 })(globalThis);

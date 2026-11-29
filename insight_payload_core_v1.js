@@ -1,7 +1,7 @@
 /* ══ Constants ══ */
 const MONTHS=["1月","2月","3月","4月","5月","6月","7月","8月","9月","10月","11月","12月"];
-const DAYS_IN_MONTH=[31,28,31,30,31,30,31,31,30,31,30,31];
-const HAIKI_CATS=["米飯","調理パン","麺類・その他","デリカテッセン","スイーツ","FF","その他デイリー","パン・ペストリー"];
+const DAYS_IN_MONTH=window.InsightInitialSnapshotV1.daysInMonth;
+const HAIKI_CATS=window.InsightInitialSnapshotV1.wasteCategories;
 const HAIKI_COLORS=["#7f1d1d","#991b1b","#b91c1c","#dc2626","#ef4444","#f87171","#fca5a5","#fecaca"];
 const WEEKDAYS=["日","月","火","水","木","金","土"];
 const WX_KEYS=["快晴","晴","晴曇","曇","小雨","雨","大雨","みぞれ","雪"];
@@ -106,9 +106,7 @@ function loadAll(){
       catch(e){return failStoredDataLoad(e);}
     }
   }
-  const t=todayFY();
-  const sid="store_1";
-  return{current:sid,stores:{[sid]:{name:"店舗1",years:[t.fy],data:{[t.fy]:blankYearData(t.fy)}}}};
+  return window.InsightInitialSnapshotV1.create(todayFY().fy);
 }
 
 function persist(){
@@ -256,8 +254,8 @@ function todayFY(){
 }
 
 /* ══ Data ══ */
-function blankHaiki(){const h={};HAIKI_CATS.forEach(c=>{h[c]=0;});return h;}
-function blankRow(d){return{d:String(d),売上:0,客数:0,買上点数:0,廃棄金額:0,haiki:blankHaiki(),weather:""};}
+function blankHaiki(){return window.InsightInitialSnapshotV1.blankHaiki();}
+function blankRow(d){return window.InsightInitialSnapshotV1.blankRow(d);}
 
 /* ══ KPI Calculation Engine v1 ══
    既存UI・保存形式には影響を与えず、store.data の日別データから
@@ -479,12 +477,8 @@ window.ManagementCommentEngine={
   generate:generateManagementCommentFromYoY,
   getPeriod:getPeriodManagementComment
 };
-function blankMonthData(mi,fy){
-  // 2月（mIdx=1）のうるう年対応
-  const days=(mi===1&&fy&&parseInt(fy)%4===0&&(parseInt(fy)%100!==0||parseInt(fy)%400===0))?29:DAYS_IN_MONTH[mi];
-  return Array.from({length:days},(_,di)=>blankRow(di+1));
-}
-function blankYearData(fy){const d={};MONTHS.forEach((m,mi)=>{d[m]=blankMonthData(mi,fy);});return d;}
+function blankMonthData(mi,fy){return window.InsightInitialSnapshotV1.blankMonthData(mi,fy);}
+function blankYearData(fy){return window.InsightInitialSnapshotV1.blankYearData(fy);}
 
 /* ══ State ══ */
 let allStores=window.InsightIndexedDBCandidateV1?.isAdopted()
