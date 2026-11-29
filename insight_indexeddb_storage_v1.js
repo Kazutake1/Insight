@@ -8,8 +8,8 @@
   const recordKey='current';
   const storeName='snapshots';
   // Pin the version exercised by the Draft migration. It must be updated with the release that enables it.
-  const migrationBuild='20261129-audit-structure-build-150';
-  const migrationFeatures='a298e944';
+  const migrationBuild='20261129-waste-analysis-pages-build-153';
+  const migrationFeatures='179ee57e';
 
   function parse(raw){
     const snapshot=JSON.parse(raw);
