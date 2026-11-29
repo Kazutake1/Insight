@@ -16,7 +16,49 @@
     form.append(wrapper);
   }
 
+  function addEmptyStart(fields,closed,status,restart,{resuming=false,committed}={}){
+    const button=element('button',resuming?'初期設定を再開':'スキップ');
+    button.type='button';
+    fields.append(button);
+    button.addEventListener('click',async()=>{
+      if(fields.disabled)return;
+      if(!closed.checked){closed.reportValidity();return;}
+      fields.disabled=true;
+      if(!root.confirm(resuming?'確認済みの空の店舗データで初期設定を再開しますか？':
+        'この端末の保存データが確認できません。空の状態で開始しますか？')){
+        fields.disabled=false;
+        return;
+      }
+      status.textContent='初期設定を確認しています。';
+      try{
+        const {revision}=await root.InsightIndexedDBStorageV1.enterEmptyStore({
+          legacyClientsClosed:closed.checked,resume:resuming
+        });
+        committed?.();
+        status.textContent='利用を開始します。';
+        await restart(revision);
+      }catch(_){
+        status.textContent='初期設定を確認できませんでした。画面を開き直して保存状態を確認してください。';
+      }
+    });
+  }
+
+  function mountInitialization(container,restart){
+    const section=element('section');
+    const fields=element('fieldset');
+    const closed=element('input');
+    closed.type='checkbox';
+    closed.required=true;
+    field(fields,'旧版のInsightをすべて閉じました',closed);
+    const status=element('p');
+    status.setAttribute('role','status');
+    addEmptyStart(fields,closed,status,restart,{resuming:true});
+    section.append(element('h2','初期設定を再開'),fields,status);
+    container.append(section);
+  }
+
   function mount(container,{mode='inspect',onCommitted}={}){
+    if(mode==='initialize')return mountInitialization(container,onCommitted);
     if(!['inspect','restore','resume','missing'].includes(mode))throw new Error('Unknown recovery preview mode');
     const restoring=mode==='restore',resuming=mode==='resume';
     const missing=mode==='missing';
@@ -62,6 +104,11 @@
     summary.hidden=true;
     section.append(title,note,form,summary,status);
     container.append(section);
+    if(missing){
+      void root.InsightIndexedDBStorageV1.getEmptyStartState().then(state=>{
+        if(state==='empty')addEmptyStart(fields,closed,status,onCommitted,{committed:()=>{committed=true;}});
+      });
+    }
 
     function review(info){
       const heading=element('h3','選択したバックアップ');
