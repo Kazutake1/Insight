@@ -1700,7 +1700,7 @@ body.ai-analysis-open #main{margin-right:0!important}
 #iwcRow .iwc-slide-track{display:flex;height:100%;transition:transform .2s ease}
 #iwcRow .iwc-analysis-pages[data-page="1"] .iwc-slide-track{transform:translateX(-100%)}
 #iwcRow .iwc-analysis-pages[data-page="2"] .iwc-slide-track{transform:translateX(-200%)}
-#iwcRow .iwc-analysis-page{box-sizing:border-box;flex:0 0 100%;min-width:0;overflow:auto;overscroll-behavior:contain}
+#iwcRow .iwc-analysis-page{box-sizing:border-box;flex:0 0 100%;min-width:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
 #iwcRow .iwc-actual{display:flex;flex-direction:column}
 #iwcRow .iwc-page-dots{display:flex;justify-content:center;flex:none;gap:7px;padding-top:2px}
 #iwcRow .iwc-page-dots button{display:grid;place-items:center;border:0;border-radius:5px;background:transparent;color:var(--text4);width:32px;height:25px;cursor:pointer}

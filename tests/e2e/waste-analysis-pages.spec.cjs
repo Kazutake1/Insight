@@ -1,7 +1,8 @@
 const {test,expect}=require('@playwright/test');
 require('./helpers/verified-chart.cjs')(test);
+test.use({hasTouch:true});
 
-test('廃棄分析の3面は保存済み実績を読み込み、カード寸法とランキング操作を維持する',async({page})=>{
+test('廃棄分析の3面は保存済み実績を読み込み、カード寸法とランキング操作を維持する',async({page,browserName})=>{
   await page.setViewportSize({width:1194,height:834});
   await page.clock.setFixedTime(new Date(2026,1,5,12));
   await page.goto('/Index.html');
@@ -41,7 +42,20 @@ test('廃棄分析の3面は保存済み実績を読み込み、カード寸法�
   expect((await card.boundingBox()).width).toBe(initial.width);
   expect(await card.locator('#iwcWeekdays').evaluate(pane=>pane.scrollHeight>pane.clientHeight)).toBe(true);
 
+  const client=browserName==='chromium'?await page.context().newCDPSession(page):null;
   async function swipe(dx,dy){
+    if(client){
+      const surface=card.locator('.iwc-slide-window');
+      await surface.scrollIntoViewIfNeeded();
+      const bounds=await surface.boundingBox();
+      const x=bounds.x+bounds.width/2,y=bounds.y+45;
+      await client.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+      for(let i=1;i<=5;i++){
+        await client.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+dx*i/5,y:y+dy*i/5}]});
+      }
+      await client.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+      return;
+    }
     await card.locator('.iwc-slide-window').evaluate((panel,{dx,dy})=>{
       const start={pointerId:1,pointerType:'touch',isPrimary:true,button:0,bubbles:true,clientX:120,clientY:120};
       panel.dispatchEvent(new PointerEvent('pointerdown',start));
