@@ -204,6 +204,7 @@ test('first start allows only one commit from two tabs and holds after snapshot 
   }));
   expect(outcomes.filter(Boolean)).toHaveLength(1);
   const active=tabs[outcomes.indexOf(true)];
+  await active.waitForFunction(()=>window.InsightIndexedDBCandidateV1?.isAdopted()&&!document.body.inert);
   expect(await active.evaluate(async()=>[localStorage.getItem('insight_v11'),
     (await InsightIndexedDBStorageV1.read()).revision])).toEqual([null,0]);
   await active.evaluate(()=>new Promise((resolve,reject)=>{
