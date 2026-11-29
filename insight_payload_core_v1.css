@@ -1715,7 +1715,7 @@ body.ai-analysis-open #main{margin-right:0!important}
 #iwcRow .iwc-page-dots button:focus-visible{outline:2px solid var(--text);outline-offset:-2px}
 #iwcRow .iwc-forecast-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:1px 0 5px}
 #iwcRow .iwc-forecast-metrics>div{padding:4px 6px;border:1px solid var(--border);border-radius:7px;overflow-wrap:anywhere}
-#iwcRow .iwc-forecast-metrics dt,#iwcRow .iwc-forecast-metrics{
+#iwcRow .iwc-forecast-metrics{
   --iwc-budget-green:#067447;
   --iwc-budget-orange:#a34806;
   --iwc-budget-red:#b42318;
@@ -1740,7 +1740,7 @@ body.ai-analysis-open #main{margin-right:0!important}
 #iwcRow .iwc-budget-usage-track::-webkit-progress-bar{background:var(--surface2)}
 #iwcRow .iwc-budget-usage-track::-webkit-progress-value{background:var(--iwc-budget-fill);border-radius:8px}
 #iwcRow .iwc-budget-usage-track::-moz-progress-bar{background:var(--iwc-budget-fill);border-radius:8px}
-#iwcRow .iwc-panel-note{font-size:12px;color:var(--text3)}
+#iwcRow .iwc-forecast-metrics dt,#iwcRow .iwc-panel-note{font-size:12px;color:var(--text3)}
 #iwcRow .iwc-forecast-metrics dd{font-size:15px;font-weight:750;margin:0;color:var(--text)}
 #iwcRow .iwc-panel-note{margin:4px 2px;line-height:1.4}
 #iwcRow .iwc-weekday-table{border-collapse:collapse;width:100%;font-size:12px;color:var(--text)}

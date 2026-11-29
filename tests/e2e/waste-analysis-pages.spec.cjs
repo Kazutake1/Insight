@@ -37,6 +37,21 @@ test('廃棄分析の3面は保存済み実績を読み込み、カード寸法�
   await expect(card.getByRole('tab',{name:'廃棄額増加 上位3'})).toHaveAttribute('aria-selected','true');
   await forecast.click();
   await expect(card.locator('#iwcForecast')).toContainText('¥1,400');
+  const forecastLabels=card.locator('#iwcForecast dt');
+  async function checkForecastLabelStyle(){
+    const expected=await forecastLabels.evaluateAll(labels=>{
+      const color=document.createElement('canvas').getContext('2d');
+      return labels.map(label=>{
+        const style=getComputedStyle(label);
+        color.fillStyle=style.color;
+        const computedColor=color.fillStyle;
+        color.fillStyle=style.getPropertyValue('--text3').trim();
+        return {fontSize:style.fontSize,usesSecondaryColor:computedColor===color.fillStyle};
+      });
+    });
+    expect(expected).toEqual(Array.from({length:5},()=>({fontSize:'12px',usesSecondaryColor:true})));
+  }
+  await checkForecastLabelStyle();
   const forecastValues=card.locator('#iwcForecast dd');
   await expect(forecastValues.nth(2)).toHaveText('¥400');
   await expect(forecastValues.nth(2)).toHaveCSS('color','rgb(180, 35, 24)');
@@ -103,6 +118,7 @@ test('廃棄分析の3面は保存済み実績を読み込み、カード寸法�
   await page.setViewportSize({width:740,height:850});
   const usage=card.locator('.iwc-budget-usage');
   await page.evaluate(()=>document.documentElement.classList.add('dark'));
+  await checkForecastLabelStyle();
   for(const [amount,tone,shown] of [[799,'green','79.9%'],[800,'orange','80.0%'],
     [999,'orange','99.9%'],[1000,'red','100.0%'],[1050,'red','105.0%']]){
     await page.evaluate(amount=>{
