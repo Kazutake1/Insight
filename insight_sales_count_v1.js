@@ -858,7 +858,8 @@
           });
         });
         card.querySelectorAll('.sc-totals b').forEach(function(total,index){
-          total.prepend(el('span',metrics[index]+'計'));
+          total.classList.toggle('sc-print-total-present',total.textContent!=='—');
+          total.prepend(el('span',metrics[index]+'計','sc-print-total-caption'));
         });
         return card;
       }
