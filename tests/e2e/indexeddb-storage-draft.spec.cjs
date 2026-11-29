@@ -4270,10 +4270,15 @@ httpsTest('Draft Index rehearses migration, editing and recovery at the release 
       const text=range.getBoundingClientRect(),line=title.getBoundingClientRect();
       const heading=title.parentElement.getBoundingClientRect();
       // Font fallback can split one line into several text rectangles in WebKit.
+      const dateSize=parseFloat(getComputedStyle(title).fontSize);
+      const card=title.closest('.sc-day');
+      const tripSize=parseFloat(getComputedStyle(card.querySelector('.sc-col-head')).fontSize);
+      const totalSize=parseFloat(getComputedStyle(card.querySelector('.sc-totals b')).fontSize);
       return {noWrap:getComputedStyle(title).whiteSpace==='nowrap',
         fitsWidth:text.width>0&&text.left>=heading.left-1&&text.right<=heading.right+1,
-        fitsLine:text.height<=line.height+3};
-    })).toEqual({noWrap:true,fitsWidth:true,fitsLine:true});
+        fitsLine:text.height<=line.height+3,dateBetweenTripAndTotal:tripSize<dateSize&&dateSize<totalSize,
+        measuredWidth:text.width,availableWidth:heading.width};
+    })).toMatchObject({noWrap:true,fitsWidth:true,fitsLine:true,dateBetweenTripAndTotal:true});
   }
   await checkPrintLayout();
   await page.evaluate(value=>document.documentElement.classList.toggle('dark',value),originalDark);
