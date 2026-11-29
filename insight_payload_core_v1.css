@@ -1695,6 +1695,12 @@ body.ai-analysis-open #main{margin-right:0!important}
   #scPrintSheet .sc-print-start,#scPrintSheet .sc-print-row{break-inside:avoid;page-break-inside:avoid}
 }
 
+/* Use the quick-input presentation for the waste category fields only. */
+#pageHaiki #haikiForm .hf-waste-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+#pageHaiki #haikiForm .hf-waste-grid .qs-field{min-width:0}
+#pageHaiki #haikiForm .hf-waste-grid .qs-label{white-space:normal;overflow-wrap:anywhere}
+#pageHaiki #haikiForm .hf-waste-grid .qs-input{min-width:0;flex:0 1 110px;font-size:14px!important}
+
 /* Fixed-size waste analysis pages. Only these panes scroll or slide. */
 #iwcRow .iwc-slide-window{flex:1;min-height:0;overflow:clip;touch-action:pan-y}
 #iwcRow .iwc-slide-track{display:flex;height:100%;transition:transform .2s ease}
