@@ -1560,12 +1560,13 @@ function saveBudget(){
     const tot=document.getElementById("be_total");
     budget.total=tot?fromComma(tot.value):0;
     store.haikibudget=budget;
-    persist();
+    const saved=persist();
     closeBudgetModal();
     // フォームを再描画して予算セクションを更新
     const fy=editYear.haiki;
     const mi=MONTHS.indexOf(editMonth.haiki);
     if(window.haikiSelDay)renderHaikiForm(fy,mi,window.haikiSelDay);
+    if(saved===true)window.InsightWasteInsights?.refreshBreakdown();
   });
 }
 

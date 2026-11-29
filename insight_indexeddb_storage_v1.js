@@ -8,8 +8,8 @@
   const recordKey='current';
   const storeName='snapshots';
   // Pin the version exercised by the Draft migration. It must be updated with the release that enables it.
-  const migrationBuild='20261129-waste-input-layout-build-154';
-  const migrationFeatures='a298e944';
+  const migrationBuild='20261129-waste-analysis-r155-build-155';
+  const migrationFeatures='6b3c1ae1';
 
   function parse(raw){
     const snapshot=JSON.parse(raw);

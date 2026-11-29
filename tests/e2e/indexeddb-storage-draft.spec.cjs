@@ -6,7 +6,7 @@ test.beforeEach(async({page})=>{
     if(!location.pathname.endsWith('-fixture'))return;
     window.__INSIGHT_SHELL_VERSION__=build;
     window.__INSIGHT_FEATURE_SIGNATURE__=features;
-  },{build:'20261129-waste-input-layout-build-154',features:'a298e944'});
+  },{build:'20261129-waste-analysis-r155-build-155',features:'6b3c1ae1'});
   await page.route(/https:\/\/(www\.jma\.go\.jp|[^/]*api\.open-meteo\.com)\//,route=>route.abort());
 });
 // The fixture server uses HTTP; keep the rest of the shell's CSP in effect.
@@ -2240,6 +2240,17 @@ test('monthly KPIs and waste budget update only the selected store and scope',as
   }};
   expect(await committedInput(page)).toEqual({revision:3,snapshot:expected});
 
+  const wasteView=await page.evaluate(seed=>{
+    const preview=InsightIndexedDBSalesInputPreviewV1;
+    const first=preview.readCommittedWaste(seed.year,seed.month,seed.active);
+    first.rows[0].haiki[HAIKI_CATS[0]]=999999;
+    const second=preview.readCommittedWaste(seed.year,seed.month,seed.active);
+    return {budget:second.budget,amount:second.rows[0].haiki[HAIKI_CATS[0]]||0,
+      unrelated:preview.readCommittedWaste(seed.year,seed.month,'fictional_other_store')};
+  },seed);
+  expect(wasteView).toEqual({budget:30000,amount:shop.data[seed.year][seed.month][0].haiki?.[seed.category]||0,unrelated:null});
+
+
   const observer=await openStoreSwitchPeer(context);
   try{
     const record=await readStoreSwitchRecord(observer);
@@ -3278,8 +3289,8 @@ test('a fully restarted browser keeps the adopted revision and holds the legacy 
       const page=context.pages()[0]??await context.newPage();
       await page.goto(url);
       await page.evaluate(()=>{
-        window.__INSIGHT_SHELL_VERSION__='20261129-waste-input-layout-build-154';
-        window.__INSIGHT_FEATURE_SIGNATURE__='a298e944';
+        window.__INSIGHT_SHELL_VERSION__='20261129-waste-analysis-r155-build-155';
+        window.__INSIGHT_FEATURE_SIGNATURE__='6b3c1ae1';
       });
       await page.addScriptTag({url:new URL('/insight_indexeddb_storage_v1.js',url).href});
       return {context,page};
@@ -3315,7 +3326,7 @@ async function openLegacyPwaFixture(page){
     contentType:'text/html',body:'<!doctype html><title>Fictional online migration page</title>'
   }));
   await page.route('**/tests/e2e/fixtures/Index.html?insight_migration_probe=*',route=>route.fulfill({
-    contentType:'text/html',body:'<!doctype html><meta name="insight-shell-version" content="20261129-waste-input-layout-build-154">'
+    contentType:'text/html',body:'<!doctype html><meta name="insight-shell-version" content="20261129-waste-analysis-r155-build-155">'
   }));
   await page.goto(legacyPwaFixture);
   await page.addScriptTag({url:'/insight_indexeddb_storage_v1.js'});
@@ -3540,7 +3551,7 @@ test('cached legacy shell runs with its origin unavailable and adopted startup s
 });
 
 test('migration enforces the pinned environment before and after backup confirmation',async({page})=>{
-  const fixture='/forced-migration-gate-fixture',build='20261129-waste-input-layout-build-154';
+  const fixture='/forced-migration-gate-fixture',build='20261129-waste-analysis-r155-build-155';
   await page.route('**'+fixture,route=>route.fulfill({
     contentType:'text/html',body:'<!doctype html><title>Fictional forced migration fixture</title>'
   }));

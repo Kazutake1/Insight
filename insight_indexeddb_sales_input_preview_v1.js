@@ -3,7 +3,7 @@
   'use strict';
 
   let connectedType=null,connectedStatus=null,allowConnectedNavigation=null,allowConnectedPeriod=null,yearManagement=null;
-  let readCommittedView=null;
+  let readCommittedView=null,readCommittedWaste=null;
   const screens={
     sales:{route:2,button:'salesSaveBtn',label:'売上'},
     kyaku:{route:3,button:'kyakuSaveBtn',label:'客数'},
@@ -272,6 +272,7 @@
         updateMissingBadge();
         status.textContent='';
         root.showMonthlySaveFeedback(type);
+        if(type==='haiki')root.InsightWasteInsights?.refreshBreakdown();
         return 'completed';
       }catch(_){
         stop('保存結果を確認できないため、追加の保存を停止しました。');
@@ -803,6 +804,7 @@
           },()=>{
             root.closeBudgetModal();
             root.renderHaikiForm(editYear.haiki,MONTHS.indexOf(editMonth.haiki),root.haikiSelDay);
+            root.InsightWasteInsights?.refreshBreakdown();
           },budgetStatus,()=>budgetDialog()===dialog&&input().every((value,index)=>value===values[index]));
         };
         const openBudget=root.openBudgetModal;
@@ -1045,6 +1047,11 @@
     allowConnectedNavigation=allowNavigation;
     connectedType=quick?null:type;
     connectedStatus=getStatus;
+    if(management)readCommittedWaste=(year,month,id)=>{
+      if(state.held||state.storeId!==id)return null;
+      const shop=state.committed.snapshot.stores[id];
+      return shop?structuredClone({rows:shop.data?.[year]?.[month],budget:shop.haikibudget?.total}):null;
+    };
     if(management)readCommittedView=async ()=>{
       if(blocked())throw new Error('The committed snapshot is unavailable');
       const expected=state.committed;
@@ -1060,6 +1067,7 @@
   root.InsightIndexedDBSalesInputPreviewV1=Object.freeze({
     connect,
     readCommittedView:()=>readCommittedView?.()??null,
+    readCommittedWaste:(year,month,id)=>readCommittedWaste?.(year,month,id)??null,
     getConnectedStatus:(type=connectedType)=>type===connectedType?connectedStatus?.()??null:null,
     allowPeriod:(type,year)=>allowConnectedPeriod?.(type,year)??null,
     allowNavigation:(type,question)=>type===connectedType?allowConnectedNavigation(question):true,
