@@ -18,7 +18,7 @@ var orderedFeatureLoads=[
   './insight_weather_icon_compat_v1.js?v=20261019-weather-all-svg-1',
   './insight_weather_keys_compat_v1.js?v=20261019-weather-keys-1',
   './insight_yoy_policy_v1.js?v=20260930-1',
-  './insight_ai_compat_core_v1.js?v=20261003-ai-pipeline-1',
+  './insight_ai_compat_core_v1.js?v=20261129-empty-ai-question',
   './insight_date_context_v1.js?v=20260930-1',
   './insight_hooks_v1.js?v=20261126-quick-save-feedback-1',
   './insight_storage_v1.js?v=20261124-indexeddb-preview-7',
@@ -145,7 +145,7 @@ async function start(){
   if(!workers||workers.controller||await workers.getRegistration(location.href))
     throw new Error('旧版のキャッシュ状態を確認できないため、起動と保存を停止しています。');
   await Promise.all([
-    import('./insight_indexeddb_storage_v1.js?v=20261129-first-start-166'),
+    import('./insight_indexeddb_storage_v1.js?v=20261129-first-start-167'),
     import('./insight_indexeddb_migration_preview_v1.js?v=20261129-first-start-161'),
     import('./draft/insight_indexeddb_candidate_v1.js?v=20261129-first-start-161')
   ]);
