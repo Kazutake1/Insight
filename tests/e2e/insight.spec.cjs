@@ -318,14 +318,18 @@ test('売上・客数・廃棄の日別グラフは指定された補助文だ�
 test('分析AIのナビボタンはライトとダークで通常ナビと同じ配色になる',async({page})=>{
   const errors=await openInsight(page);
   for(const dark of [false,true]){
-    const {analysis,reference}=await page.evaluate(dark=>{
+    const {analysis,reference}=await page.evaluate(async dark=>{
       document.documentElement.classList.toggle('dark',dark);
       document.body.classList.toggle('dark',dark);
-      function colors(id){
-        const style=getComputedStyle(document.getElementById(id));
+      const analysisButton=document.getElementById('aiAnalysisToggle');
+      const referenceButton=document.getElementById('nav4');
+      const animations=[analysisButton,referenceButton].flatMap(button=>button.getAnimations());
+      await Promise.all(animations.map(animation=>animation.finished));
+      function colors(button){
+        const style=getComputedStyle(button);
         return {background:style.backgroundColor,color:style.color};
       }
-      return {analysis:colors('aiAnalysisToggle'),reference:colors('nav4')};
+      return {analysis:colors(analysisButton),reference:colors(referenceButton)};
     },dark);
     expect(analysis).toEqual(reference);
   }
@@ -371,13 +375,13 @@ test('トップページは外部shellと機能manifestの最新版確認をno-s
   expect(source).not.toMatch(/style-src[^;]*'unsafe-inline'/);
   expect(boot).toContain("fetch('./Index.html?insight_probe='+Date.now(),{cache:'no-store'})");
   expect(loader).toContain("fetch('./insight_shell_loader_v1.js?insight_manifest_probe='+Date.now(),{cache:'no-store'})");
-  expect(loader).toContain("fetch('./insight_payload_source_v1.html?v=20261129-legacy-cleanup-1',{cache:'no-store'})");
+  expect(loader).toContain("fetch('./insight_payload_source_v1.html?v=20261129-waste-analysis-r155',{cache:'no-store'})");
   expect(loader).toContain('function featureSignature(entries)');
   expect(source).toContain('https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js');
   expect(source).toContain('integrity="sha512-CQBWl4fJHWbryGE+Pc7UAxWMUMNMWzWxF4SQo9CgkJIN1kx6djDQZjh3Y8SZ1d+6I+1zze6Z7kHXO7q3UyZAWw=="');
   expect(loader).not.toContain('stripPayloadChartScript');
-  expect(payload).toContain('insight_payload_core_v1.css?v=20261129-settings-details-2');
-  expect(payload).toContain('insight_payload_core_v1.js?v=20261129-legacy-cleanup-1');
+  expect(payload).toContain('insight_payload_core_v1.css?v=20261129-waste-analysis-r155');
+  expect(payload).toContain('insight_payload_core_v1.js?v=20261129-waste-analysis-r155');
   expect(payload).toContain('insight_payload_ai_legacy_v1.js?v=20261020-ai-panel-smooth-1');
   expect(payload).toContain('insight_payload_bindings_v1.js?v=20261030-step4-gate3-ab-1');
   expect(payload).not.toMatch(/\son(?:click|change)\s*=/i);

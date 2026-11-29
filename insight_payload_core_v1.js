@@ -1560,12 +1560,13 @@ function saveBudget(){
     const tot=document.getElementById("be_total");
     budget.total=tot?fromComma(tot.value):0;
     store.haikibudget=budget;
-    persist();
+    const saved=persist();
     closeBudgetModal();
     // フォームを再描画して予算セクションを更新
     const fy=editYear.haiki;
     const mi=MONTHS.indexOf(editMonth.haiki);
     if(window.haikiSelDay)renderHaikiForm(fy,mi,window.haikiSelDay);
+    if(saved===true)window.InsightWasteInsights?.refreshBreakdown();
   });
 }
 
@@ -2208,17 +2209,15 @@ function renderHaikiForm(fy,mi,day){
   const wd=getWeekday(fy,mi,day);
   const wdLabel=WEEKDAYS[wd];
   form.innerHTML=`<div class="hf-title">${editMonth.haiki} ${day}日（${wdLabel}曜日）</div>`+
+    `<div class="qs-title">廃棄内訳（円）</div><div class="qs-waste-grid hf-waste-grid">`+
     HAIKI_CATS.map(c=>`
-      <div class="hf-field">
-        <span class="hf-label">${c}</span>
-        <div class="hf-input-wrap">
-          <input type="text" inputmode="numeric"
-            value="${(row.haiki?.[c]||0)>0?(row.haiki[c]).toLocaleString():""}"
-            placeholder="0"
-            data-ri="${ri}" data-hc="${c}" id="hf_${c}">
-          <span class="hf-unit">円</span>
-        </div>
-      </div>`).join("")+
+      <div class="qs-field">
+        <label class="qs-label qs-waste-label" for="hf_${c}">${c}</label>
+        <input class="qs-input" type="text" inputmode="numeric"
+          value="${(row.haiki?.[c]||0)>0?(row.haiki[c]).toLocaleString():""}"
+          placeholder="0"
+          data-ri="${ri}" data-hc="${c}" id="hf_${c}">
+      </div>`).join("")+"</div>"+
     `<div class="hf-total">
       <span class="hf-total-label">合計廃棄金額</span>
       <span class="hf-total-val" id="hfTotalVal">¥${HAIKI_CATS.reduce((s,c)=>s+(Number(row.haiki?.[c])||0),0).toLocaleString()}円</span>

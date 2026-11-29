@@ -14,7 +14,7 @@
     (rows||[]).forEach(function(row){cats().forEach(function(cat,i){totals[i]+=number(row&&row.haiki&&row.haiki[cat]);});});
     return totals;
   }
-  window.InsightWasteInsights={sumCategories:sums};
+  window.InsightWasteInsights={sumCategories:sums, summarize, refreshBreakdown};
 
   function context(){
     var year=String(editYear.haiki||''),month=editMonth.haiki||'',previousYear=String(Number(year)-1);
@@ -90,6 +90,152 @@
     }).filter(function(item){return item.diff>0;}).sort(function(a,b){return b.diff-a.diff||a.index-b.index;});}
     ranks('iwcIncrease',rising,function(item){return item.displayAmount;},c.throughDay===0?note:prevOK?(curOK?'増加カテゴリなし':'当年データなし'):'前年の比較データなし');
   }
+  function summarize(rows,categories,year,month,budget,today){
+    var days=new Date(year,month+1,0).getDate();
+    var monthStart=new Date(year,month,1);
+    var currentStart=new Date(today.getFullYear(),today.getMonth(),1);
+    var period=monthStart<currentStart?'past':monthStart>currentStart?'future':'current';
+    var throughDay=period==='past'?days:period==='current'?today.getDate()-1:0;
+    var byDay=new Map((Array.isArray(rows)?rows:[]).filter(Boolean).map(row=>[Number(row.d),row]));
+    var totals=categories.map(()=>Array(7).fill(0)),counts=Array(7).fill(0),total=0;
+    for(var day=1;day<=throughDay;day++){
+      var weekday=(getWeekday(String(year),month,day)+6)%7;
+      counts[weekday]++;
+      categories.forEach(function(category,index){
+        var amount=number(byDay.get(day)?.haiki?.[category]);
+        total+=amount;
+        totals[index][weekday]+=amount;
+      });
+    }
+    var limit=period==='current'?number(budget):0;
+    var remainingDays=days-throughDay;
+    var forecast=period==='current'&&total>0?total/throughDay*days:null;
+    return {period,throughDay,days,counts,total,forecast,budget:limit||null,
+      gap:limit&&forecast!==null?forecast-limit:null,
+      used:limit&&total>0?total/limit*100:null,
+      remaining:limit&&total>0&&remainingDays>0?(limit-total)/remainingDays:null,
+      averages:totals.map(values=>values.map((value,index)=>total>0&&counts[index]?value/counts[index]:null))};
+  }
+
+  function committedAnalysis(){
+    var year=Number(editYear.haiki),month=MONTHS.indexOf(editMonth.haiki);
+    if(!Number.isInteger(year)||year<1000||year>9999||month<0)return null;
+    try{
+      var committed;
+      if(window.InsightIndexedDBCandidateV1?.isAdopted()){
+        committed=window.InsightIndexedDBSalesInputPreviewV1?.readCommittedWaste(String(year),MONTHS[month],allStores.current);
+      }else{
+        var snapshot=window.InsightStorage.readSnapshot();
+        var shop=snapshot.stores[allStores.current];
+        if(shop)committed={rows:shop.data?.[year]?.[MONTHS[month]],budget:shop.haikibudget?.total};
+      }
+      return committed?summarize(committed.rows,cats(),year,month,committed.budget,new Date()):null;
+    }catch(_){return null;}
+  }
+
+  function renderForecast(panel,result){
+    if(!result){panel.replaceChildren(el('p','iwc-panel-note','保存データを確認できません'));return;}
+    var available=result.total>0;
+    var isPast=result.period==='past';
+    var heading=isPast?'月間実績':'月末予測';
+    var main=isPast?(available?yen(result.total):'—'):(result.forecast===null?'—':yen(result.forecast));
+    var stats=[[heading,main]];
+    if(!isPast&&result.period==='current'){
+      stats.push(['月間予算',result.budget===null?'—':yen(result.budget)],
+        ['予算との差',result.gap===null?'—':(result.gap>0?'超過 ':'')+yen(result.gap)],
+        ['予算消化率',result.used===null?'—':result.used.toFixed(1)+'%'],
+        ['残り1日当たり予算',result.remaining===null?'—':result.remaining<0?'予算超過':yen(result.remaining)]);
+    }
+    var grid=el('dl','iwc-forecast-metrics');
+    stats.forEach(function(stat){
+      var item=el('div');
+      item.append(el('dt','',stat[0]),el('dd','',stat[1]));
+      grid.append(item);
+    });
+    var note=result.period==='future'?'未来月の予測はありません。':!result.throughDay?'月初のため対象日がありません。':
+      !available?'廃棄額は未確定です。0円と未入力を区別できません。':
+      isPast?'保存済みの廃棄額':'1〜'+result.throughDay+'日の廃棄額 ÷ '+result.throughDay+'日 × '+result.days+'日。未入力は0円相当のため、予測が低めに出る場合があります。';
+    panel.replaceChildren(grid,el('p','iwc-panel-note',note));
+  }
+
+  function renderWeekdays(panel,result){
+    if(!result){panel.replaceChildren(el('p','iwc-panel-note','保存データを確認できません'));return;}
+    var table=el('table','iwc-weekday-table'),head=table.createTHead().insertRow(),body=table.createTBody();
+    var header=['分類','月','火','水','木','金','土','日'];
+    header.forEach(function(label,index){
+      var cell=el('th',index===6?'iwc-saturday':index===7?'iwc-sunday':'',label);
+      cell.scope='col';
+      head.append(cell);
+    });
+    table.createCaption().textContent='曜日別平均（円）';
+    var maximum=Math.max(0,...result.averages.flat());
+    cats().forEach(function(category,index){
+      var row=body.insertRow();
+      var label=el('th','',category);
+      label.scope='row';
+      row.append(label);
+      result.averages[index].forEach(function(value){
+        var cell=row.insertCell();
+        cell.textContent=value===null?'—':Math.round(value).toLocaleString('ja-JP');
+        if(value>0)cell.dataset.level=String(Math.ceil(4*value/maximum));
+        if(value===null)cell.setAttribute('aria-label','未確定');
+      });
+    });
+    var note=!result.throughDay?'対象日がありません。':!result.total?'廃棄額は未確定です。0円と未入力を区別できません。':
+      '1〜'+result.throughDay+'日。未入力は0円相当。—は対象日なし。';
+    panel.replaceChildren(el('p','iwc-panel-note',note),table);
+  }
+
+  function refreshBreakdown(){
+    var card=document.querySelector('#iwcRow .iwc-analysis-pages');
+    if(!card||card.dataset.page==='0'||currentNav!==4)return;
+    var result=committedAnalysis();
+    if(card.dataset.page==='1')renderForecast(card.querySelector('#iwcForecast'),result);
+    else renderWeekdays(card.querySelector('#iwcWeekdays'),result);
+  }
+
+  function mountPages(card){
+    var slide=card.querySelector('.iwc-slide-window');
+    var pages=Array.from(slide.querySelectorAll('.iwc-analysis-page'));
+    var buttons=Array.from(card.querySelectorAll('[data-iwc-page]'));
+    var pageIndex=0,start=null;
+    function select(index){
+      if(index<0||index>=pages.length||index===pageIndex)return;
+      if(pages[pageIndex].contains(document.activeElement))buttons[index].focus({preventScroll:true});
+      pageIndex=index;
+      card.dataset.page=String(index);
+      pages.forEach(function(page,i){
+        page.inert=i!==index;
+        page.setAttribute('aria-hidden',String(i!==index));
+      });
+      buttons.forEach((button,i)=>button.setAttribute('aria-current',String(i===index)));
+      refreshBreakdown();
+    }
+    buttons.forEach(function(button,index){
+      button.addEventListener('click',()=>select(index));
+      button.addEventListener('keydown',function(event){
+        if(event.key!=='ArrowLeft'&&event.key!=='ArrowRight')return;
+        var target=index+(event.key==='ArrowLeft'?-1:1);
+        if(!buttons[target])return;
+        event.preventDefault();
+        buttons[target].focus({preventScroll:true});
+        select(target);
+      });
+    });
+    slide.addEventListener('pointerdown',function(event){
+      start=event.isPrimary&&event.button===0&&!event.target.closest('button,input,select,textarea,a')
+        ?{id:event.pointerId,x:event.clientX,y:event.clientY}:null;
+    });
+    slide.addEventListener('pointercancel',()=>{start=null;});
+    slide.addEventListener('pointerup',function(event){
+      var point=start;
+      start=null;
+      if(!point||point.id!==event.pointerId)return;
+      var dx=event.clientX-point.x,dy=event.clientY-point.y;
+      if(Math.abs(dx)>=36&&Math.abs(dx)>Math.abs(dy)*1.5)select(pageIndex+(dx<0?1:-1));
+    });
+  }
+
   function syncHeight(){
     var bar=document.getElementById('haikiChartCard'),row=document.getElementById('iwcRow');if(!bar||!row)return;
     var height=bar.getBoundingClientRect().height;
@@ -101,8 +247,19 @@
     if(document.getElementById('iwcRow'))return true;
     var row=el('div');row.id='iwcRow';
     row.innerHTML=`<section class="iwc-card" aria-label="廃棄内訳"><div class="iwc-head"><div><div class="iwc-title">廃棄内訳</div><div class="iwc-sub" id="iwcMonth">月合計（保存済み）</div></div><div class="iwc-switch"><button type="button" data-iwc-mode="amount" class="active">金額</button><button type="button" data-iwc-mode="percent">割合</button></div></div><div class="iwc-donut-inner"><div class="iwc-donut-wrap"><canvas id="iwcDonut" role="img" aria-label="カテゴリ別廃棄内訳"></canvas></div><div id="iwcLegend" class="iwc-legends"></div></div></section>
-    <section class="iwc-card" aria-label="廃棄分析"><div class="iwc-head"><div class="iwc-title">廃棄分析</div><div class="iwc-sub" id="iwcAnalysisSub"></div></div><div class="iwc-kpis"><div class="iwc-kpi"><div class="iwc-kpi-label">廃棄額</div><div id="iwcWasteAmount" class="iwc-kpi-value">—</div></div><div class="iwc-kpi"><div class="iwc-kpi-label">廃棄率</div><div id="iwcWasteRate" class="iwc-kpi-value">—</div></div><div class="iwc-kpi"><div class="iwc-kpi-label">前年比</div><div id="iwcWasteYoy" class="iwc-kpi-value">—</div></div></div><div class="iwc-rank-grid"><div class="iwc-rank-tabs" role="tablist" aria-label="廃棄カテゴリのランキング"><button type="button" id="iwcShareTab" data-iwc-rank-tab="share" role="tab" aria-selected="true" aria-controls="iwcSharePanel" class="active">構成比 上位3</button><button type="button" id="iwcIncreaseTab" data-iwc-rank-tab="increase" role="tab" aria-selected="false" aria-controls="iwcIncreasePanel">廃棄額増加 上位3</button></div><div class="iwc-rank" id="iwcSharePanel" data-iwc-rank-panel="share" role="tabpanel" aria-labelledby="iwcShareTab"><div class="iwc-rank-title">構成比カテゴリ上位3項目</div><div id="iwcShare" class="iwc-rank-lines"></div></div><div class="iwc-rank" id="iwcIncreasePanel" data-iwc-rank-panel="increase" role="tabpanel" aria-labelledby="iwcIncreaseTab" hidden><div id="iwcIncrease" class="iwc-rank-lines"></div></div></div></section>`;
+    <section class="iwc-card iwc-analysis-pages" aria-label="廃棄分析" data-page="0">
+    <div class="iwc-slide-window"><div class="iwc-slide-track">
+    <div class="iwc-analysis-page iwc-actual" id="iwcActual"><div class="iwc-head"><div class="iwc-title">廃棄分析</div><div class="iwc-sub" id="iwcAnalysisSub"></div></div><div class="iwc-kpis"><div class="iwc-kpi"><div class="iwc-kpi-label">廃棄額</div><div id="iwcWasteAmount" class="iwc-kpi-value">—</div></div><div class="iwc-kpi"><div class="iwc-kpi-label">廃棄率</div><div id="iwcWasteRate" class="iwc-kpi-value">—</div></div><div class="iwc-kpi"><div class="iwc-kpi-label">前年比</div><div id="iwcWasteYoy" class="iwc-kpi-value">—</div></div></div><div class="iwc-rank-grid"><div class="iwc-rank-tabs" role="tablist" aria-label="廃棄カテゴリのランキング"><button type="button" id="iwcShareTab" data-iwc-rank-tab="share" role="tab" aria-selected="true" aria-controls="iwcSharePanel" class="active">構成比 上位3</button><button type="button" id="iwcIncreaseTab" data-iwc-rank-tab="increase" role="tab" aria-selected="false" aria-controls="iwcIncreasePanel">廃棄額増加 上位3</button></div><div class="iwc-rank" id="iwcSharePanel" data-iwc-rank-panel="share" role="tabpanel" aria-labelledby="iwcShareTab"><div class="iwc-rank-title">構成比カテゴリ上位3項目</div><div id="iwcShare" class="iwc-rank-lines"></div></div><div class="iwc-rank" id="iwcIncreasePanel" data-iwc-rank-panel="increase" role="tabpanel" aria-labelledby="iwcIncreaseTab" hidden><div id="iwcIncrease" class="iwc-rank-lines"></div></div></div></div>
+    <div class="iwc-analysis-page" id="iwcForecast" inert aria-hidden="true"></div>
+    <div class="iwc-analysis-page" id="iwcWeekdays" inert aria-hidden="true"></div>
+    </div></div>
+    <div class="iwc-page-dots" role="group" aria-label="廃棄分析の切り替え">
+      <button type="button" data-iwc-page="0" aria-controls="iwcActual" aria-label="実績" aria-current="true"></button>
+      <button type="button" data-iwc-page="1" aria-controls="iwcForecast" aria-label="月末予測" aria-current="false"></button>
+      <button type="button" data-iwc-page="2" aria-controls="iwcWeekdays" aria-label="カテゴリー・曜日別" aria-current="false"></button>
+    </div></section>`;
     form.parentNode.insertBefore(row,form);
+    mountPages(row.querySelector('.iwc-analysis-pages'));
     row.querySelectorAll('[data-iwc-mode]').forEach(function(button){button.addEventListener('click',function(){
       mode=button.dataset.iwcMode;
       row.querySelectorAll('[data-iwc-mode]').forEach(function(other){other.classList.toggle('active',other===button);});
@@ -121,7 +278,7 @@
   function refresh(){
     if(typeof store==='undefined'||typeof editYear==='undefined'||!editYear.haiki||!editMonth.haiki||!mount())return;
     var data=context(),subtitle=document.getElementById('iwcMonth');if(subtitle)subtitle.textContent=data.month+' 月合計（保存済み）';
-    legend(data);analysis(data);
+    legend(data);analysis(data);refreshBreakdown();
     requestAnimationFrame(function(){syncHeight();graph(data);});
   }
   if(window.InsightHooks){

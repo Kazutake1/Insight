@@ -152,6 +152,7 @@ jobs:
           - backup_restore_runtime.test.cjs
           - backup_crypto_v1.test.cjs
           - storage_layer.test.cjs
+          - waste_analysis_pages.test.cjs
           - report_preview.test.cjs
           - weather_future_guard.test.cjs
           - weather_municipality_sync.test.cjs
