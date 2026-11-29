@@ -33,7 +33,7 @@ test('Index shellはinline script/styleを持たず外部assetへ分離する',(
   assert.match(boot,/fetch\('\.\/Index\.html\?insight_probe='/);
   assert.match(loader,/fetch\('\.\/insight_shell_loader_v1\.js\?insight_manifest_probe='/);
   assert.match(loader,/document\.open\(\);document\.write\(html\);document\.close\(\)/);
-  assert.match(loader,/fetch\('\.\/insight_payload_source_v1\.html\?v=20261129-input-hints-1'/);
+  assert.match(loader,/fetch\('\.\/insight_payload_source_v1\.html\?v=20261129-redline-copy-1'/);
   assert.doesNotMatch(index+loader,/pako|insight_payload_v1_part0/);
   assert.match(css,/#loading\{/);
 });
@@ -46,7 +46,7 @@ test('canonical payloadはinline script/styleを持たず外部assetを順序固
   const readability=read('insight_readability_v1.js');
   const css=read('insight_payload_core_v1.css');
   assert.match(payload,/insight_payload_core_v1\.css\?v=20261129-input-hints-1/);
-  assert.match(payload,/insight_payload_core_v1\.js\?v=20261129-waste-analysis-r155/);
+  assert.match(payload,/insight_payload_core_v1\.js\?v=20261129-redline-copy-1/);
   assert.doesNotMatch(core,/label\.style\.color/);
   assert.doesNotMatch(core,/msg\.style\.display/);
   assert.doesNotMatch(core,/badge\.style\.display/);
@@ -576,7 +576,7 @@ test('年度管理ボタンは設定へ移動し月ボタンはダッシュボ�
   const index=readShell();
   const layout=read('insight_year_controls_layout_v1.js');
   const css=read('insight_payload_core_v1.css');
-  assert.match(index,/insight_year_controls_layout_v1\.js\?v=20261006-csp-style-year-controls-1/);
+  assert.match(index,/insight_year_controls_layout_v1\.js\?v=20261129-redline-copy-1/);
   assert.ok(index.indexOf('insight_settings_v1.js')<index.indexOf('insight_year_controls_layout_v1.js'));
   assert.match(layout,/insightSettingsYearSection/);
   assert.match(layout,/insightSettingsYearActions/);
@@ -1139,7 +1139,7 @@ test('STEP5完了: bootstrap文字列patch依存は0件',()=>{
 test('分析AI workspace assetはcache bustされている',()=>{
   const index=readShell();
   assert.match(index,/insight_ai_presentation_v1\.js\?v=20261009-ai-left-scroll-js-1/);
-  assert.match(index,/insight_ops_v1\.js\?v=20260930-step5-2/);
+  assert.match(index,/insight_ops_v1\.js\?v=20261129-redline-copy-1/);
 });
 
 test('分析AIの位置は外部CSSだけで決まりruntime inline styleを使わない',()=>{
