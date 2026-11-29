@@ -32,18 +32,21 @@ test('廃棄分析の3面は保存済み実績を読み込み、カード寸法�
     .map(name=>card.getByRole('button',{name,exact:true}));
   await expect(actual).toHaveAttribute('aria-current','true');
   const initial=await card.boundingBox();
+  await expect(card.locator('#iwcSharePanel .iwc-rank-title')).toHaveCount(0);
   await card.getByRole('tab',{name:'廃棄額増加 上位3'}).click();
   await expect(card.getByRole('tab',{name:'廃棄額増加 上位3'})).toHaveAttribute('aria-selected','true');
   await forecast.click();
   await expect(card.locator('#iwcForecast')).toContainText('¥1,400');
-  await expect(card.locator('#iwcForecast')).toContainText('1〜4日');
+  await expect(card.locator('#iwcForecast')).toContainText('月末予測（未入力は0円扱い）');
+  await expect(card.locator('#iwcForecast .iwc-panel-note')).toHaveCount(0);
   await expect(card.locator('#iwcActual')).toHaveAttribute('inert','');
   await expect(card.getByRole('tab',{name:'廃棄額増加 上位3'})).toHaveCount(0);
 
   await forecast.press('ArrowRight');
   await expect(weekdays).toHaveAttribute('aria-current','true');
-  const table=card.getByRole('table',{name:'曜日別平均（円）'});
+  const table=card.getByRole('table',{name:'曜日別平均（円・未入力は0円扱い）'});
   await expect(table.getByRole('row')).toHaveCount(9);
+  await expect(card.locator('#iwcWeekdays .iwc-panel-note')).toHaveCount(0);
   await expect(table.getByRole('row',{name:/米飯/})).toContainText('100');
   expect((await card.boundingBox()).height).toBe(initial.height);
   expect((await card.boundingBox()).width).toBe(initial.width);
