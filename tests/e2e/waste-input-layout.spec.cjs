@@ -1,8 +1,15 @@
 const {test,expect}=require('@playwright/test');
 require('./helpers/verified-chart.cjs')(test);
 
-test('廃棄入力の8分類は今日の入力のデザインを使い、式入力と合計表示を維持する',async({page})=>{
+test('廃棄入力の8分類は今日の入力のデザインを使い、式入力と合計表示を維持する',async({page,browserName})=>{
   await page.setViewportSize({width:1194,height:834});
+  if(browserName==='webkit'){
+    await page.route('**/Index.html*',async route=>{
+      const response=await route.fetch();
+      const body=(await response.text()).replace(/;?\s*upgrade-insecure-requests/g,'');
+      await route.fulfill({response,body});
+    });
+  }
   await page.goto('/Index.html');
   const field=page.locator('[id="hf_米飯"]');
   const quick=page.locator('[id="qi_h_米飯"]');
