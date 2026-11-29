@@ -310,7 +310,7 @@ test('売上・客数・廃棄の日別グラフは指定された補助文だ�
   await page.locator('#nav4').click();
   await expect(page.locator('#pageHaiki')).toHaveClass(/show/);
   await expect(page.locator('#pageHaiki').getByText('月合計',{exact:true})).toHaveCount(0);
-  await expect(page.locator('#pageHaiki').getByText('棒をタップで日付選択',{exact:true})).toBeVisible();
+  await expect(page.locator('#pageHaiki').getByText('棒をタップで日付選択',{exact:true})).toHaveCount(0);
 
   expect(errors).toEqual([]);
 });
