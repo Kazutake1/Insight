@@ -1266,7 +1266,7 @@ test('曜日別平均も対象外便をダッシュ＋グレー表示に統一�
 test('分析AI互換コアはIndexインラインから分離し新パイプラインのフォールバックに限定する',()=>{
   const index=readShell();
   const compat=read('insight_ai_compat_core_v1.js');
-  assert.match(index,/insight_ai_compat_core_v1\.js\?v=20261003-ai-pipeline-1/);
+  assert.match(index,/insight_ai_compat_core_v1\.js\?v=20261129-empty-ai-question/);
   assert.ok(index.indexOf('insight_yoy_policy_v1.js')<index.indexOf('insight_ai_compat_core_v1.js'));
   assert.ok(index.indexOf('insight_ai_compat_core_v1.js')<index.indexOf('insight_hooks_v1.js'));
   assert.doesNotMatch(index,/var extra='<script>/);
