@@ -136,6 +136,31 @@
     }catch(_){return null;}
   }
 
+  function budgetUsage(used){
+    var item=el('div','iwc-budget-usage');
+    var valid=Number.isFinite(used)&&used>=0;
+    var label=valid?used.toFixed(1)+'%':'—';
+    item.dataset.tone=!valid?'unknown':used>=100?'red':used>=80?'orange':'green';
+    var detail=el('dd');
+    detail.append(el('span','iwc-budget-usage-value',label));
+    if(valid){
+      var progress=el('progress','iwc-budget-usage-track');
+      progress.max=100;
+      progress.value=Math.min(used,100);
+      progress.setAttribute('aria-label','予算消化率');
+      progress.setAttribute('aria-valuetext',label);
+      detail.append(progress);
+    }else{
+      detail.firstElementChild.setAttribute('role','img');
+      detail.firstElementChild.setAttribute('aria-label','未確定');
+      var empty=el('span','iwc-budget-usage-track');
+      empty.setAttribute('aria-hidden','true');
+      detail.append(empty);
+    }
+    item.append(el('dt','','予算消化率'),detail);
+    return item;
+  }
+
   function renderForecast(panel,result){
     if(!result){panel.replaceChildren(el('p','iwc-panel-note','保存データを確認できません'));return;}
     var isPast=result.period==='past';
@@ -145,18 +170,18 @@
     var stats=[[heading,main]];
     if(result.period!=='future'){
       stats.push(['月間予算',result.budget===null?'—':yen(result.budget)],
-        ['予算との差',result.gap===null?'—':(result.gap>0?'超過 ':'')+yen(result.gap)],
-        ['予算消化率',result.used===null?'—':result.used.toFixed(1)+'%']);
+        ['予算との差',result.gap===null?'—':yen(result.gap),result.gap>0]);
     }
     if(result.period==='current'){
-      stats.push(['残り1日当たり予算',result.remaining===null?'—':result.remaining<0?'予算超過':yen(result.remaining)]);
+      stats.push(['残り1日当たり予算',result.remaining===null?'—':yen(Math.max(0,result.remaining)),result.remaining<0]);
     }
     var grid=el('dl','iwc-forecast-metrics');
     stats.forEach(function(stat){
       var item=el('div');
-      item.append(el('dt','',stat[0]),el('dd','',stat[1]));
+      item.append(el('dt','',stat[0]),el('dd',stat[2]?'iwc-budget-over':'',stat[1]));
       grid.append(item);
     });
+    if(result.period!=='future')grid.append(budgetUsage(result.used));
     var note=result.period==='future'?'未来月の予測はありません。':!result.throughDay?'月初のため対象日がありません。':'';
     panel.replaceChildren(grid);
     if(note)panel.append(el('p','iwc-panel-note',note));

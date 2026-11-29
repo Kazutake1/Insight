@@ -9,7 +9,7 @@
   const storeName='snapshots';
   // Pin the version exercised by the Draft migration. It must be updated with the release that enables it.
   const migrationBuild='20261129-print-card-style-build-169';
-  const migrationFeatures='c139d915';
+  const migrationFeatures='abc25e89';
 
   function parse(raw){
     const snapshot=JSON.parse(raw);
