@@ -33,7 +33,7 @@ test('Index shellはinline script/styleを持たず外部assetへ分離する',(
   assert.match(boot,/fetch\('\.\/Index\.html\?insight_probe='/);
   assert.match(loader,/fetch\('\.\/insight_shell_loader_v1\.js\?insight_manifest_probe='/);
   assert.match(loader,/document\.open\(\);document\.write\(html\);document\.close\(\)/);
-  assert.match(loader,/fetch\('\.\/insight_payload_source_v1\.html\?v=20261129-waste-budget-bars-2'/);
+  assert.match(loader,/fetch\('\.\/insight_payload_source_v1\.html\?v=20261129-print-card-style-3'/);
   assert.doesNotMatch(index+loader,/pako|insight_payload_v1_part0/);
   assert.match(css,/#loading\{/);
 });
@@ -45,7 +45,7 @@ test('canonical payloadはinline script/styleを持たず外部assetを順序固
   const aiPresentation=read('insight_ai_presentation_v1.js');
   const readability=read('insight_readability_v1.js');
   const css=read('insight_payload_core_v1.css');
-  assert.match(payload,/insight_payload_core_v1\.css\?v=20261129-waste-budget-bars-2/);
+  assert.match(payload,/insight_payload_core_v1\.css\?v=20261129-print-card-style-3/);
   assert.match(payload,/insight_payload_core_v1\.js\?v=20261129-first-start-166/);
   assert.doesNotMatch(core,/label\.style\.color/);
   assert.doesNotMatch(core,/msg\.style\.display/);
@@ -381,7 +381,7 @@ test('STEP17の可読性CSSは独立moduleで主要ページへ横展開する',
   assert.match(css,/#pageSales \.table-card,#pageKyaku \.table-card,#pageHaiki \.table-card\{font-size:13px!important\}/);
   assert.match(css,/#pageSales \.table-card th,#pageSales \.table-card td,#pageKyaku \.table-card th,#pageKyaku \.table-card td,#pageHaiki \.table-card th,#pageHaiki \.table-card td\{font-size:12\.5px!important\}/);
   assert.match(css,/#pageSales \.table-card input,#pageSales \.table-card select,#pageSales \.table-card button,#pageKyaku \.table-card input,#pageKyaku \.table-card select,#pageKyaku \.table-card button,#pageHaiki \.table-card input,#pageHaiki \.table-card select,#pageHaiki \.table-card button\{font-size:13px!important\}/);
-  assert.match(css,/#pageSalesCount \.sc-col-head,#pageSalesCount \.sc-average-head\{font-size:12\.5px!important/);
+  assert.match(css,/#pageSalesCount \.sc-col-head:not\(\.sc-print-sheet \*\),#pageSalesCount \.sc-average-head\{font-size:12\.5px!important/);
   assert.doesNotMatch(readability,/#pageSalesCount |\.sc-dialog|\.hourly-/);
   assert.match(css,/#pageSalesCount \.sc-toolbar\{font-size:13\.5px\}/);
   assert.match(css,/#pageSalesCount \.sc-trip input\.sc-not-applicable\{font-size:11\.5px!important\}/);
@@ -487,7 +487,7 @@ test('分析AIの対象年月をサイドバー切替後も固定し各ページ
   assert.ok(!tripInference.includes('localStorage.setItem')&&!tripInference.includes('InsightStorage.writeSnapshot')&&!tripInference.includes('persist('));
   assert.doesNotThrow(()=>new vm.Script(tripInference),'trip inference module should parse as JavaScript');
   assert.match(index,/insight_analysis_period_lock_v1\.js\?v=20261001-sync-owner/);
-  assert.match(index,/insight_sales_count_v1\.js\?v=20261128-daily-wording-1/);
+  assert.match(index,/insight_sales_count_v1\.js\?v=20261129-print-card-style-1/);
   assert.match(index,/insight_numeric_caret_v1\.js\?v=20261018-caret-end-1/);
   assert.match(presentation,/aiAnalysisTarget/);
   assert.match(css,/\.ai-workspace-period-label\{display:none!important\}/);
@@ -1020,7 +1020,7 @@ test('セール実績ページは販売数入力直後に読み込み同一日�
   const index=readShell();
   const saleResults=read('insight_sale_results_v1.js');
   const sales=read('insight_sales_count_v1.js');
-  assert.match(index,/insight_sales_count_v1\.js\?v=20261128-daily-wording-1/);
+  assert.match(index,/insight_sales_count_v1\.js\?v=20261129-print-card-style-1/);
   assert.match(index,/insight_sale_results_v1\.js\?v=20261128-analysis-wording-1/);
   assert.ok(index.indexOf('insight_sales_count_v1.js')<index.indexOf('insight_sale_results_v1.js'));
   assert.ok(index.indexOf('insight_sale_results_v1.js')<index.indexOf('insight_page_period_sync_v1.js'));
@@ -1203,7 +1203,7 @@ test('販売数カテゴリーの対象便設定を全関連層で共有する',
   const analysis=read('insight_analysis_context_v1.js');
   const saleResults=read('insight_sale_results_v1.js');
   const pageAI=read('insight_ai_page_comments_v1.js');
-  assert.match(index,/insight_sales_count_v1\.js\?v=20261128-daily-wording-1/);
+  assert.match(index,/insight_sales_count_v1\.js\?v=20261129-print-card-style-1/);
   assert.match(index,/insight_sale_results_v1\.js\?v=20261128-analysis-wording-1/);
   assert.match(index,/insight_analysis_context_v1\.js\?v=20261004-special-demand/);
   assert.match(index,/insight_ai_page_comments_v1\.js\?v=20261001-decision-analysis/);

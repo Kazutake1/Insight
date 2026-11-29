@@ -6,7 +6,7 @@ test.beforeEach(async({page})=>{
     if(!location.pathname.endsWith('-fixture'))return;
     window.__INSIGHT_SHELL_VERSION__=build;
     window.__INSIGHT_FEATURE_SIGNATURE__=features;
-  },{build:'20261129-waste-budget-bars-build-168',features:'b590960c'});
+  },{build:'20261129-print-card-style-build-169',features:'abc25e89'});
   await page.route(/https:\/\/(www\.jma\.go\.jp|[^/]*api\.open-meteo\.com)\//,route=>route.abort());
 });
 // The fixture server uses HTTP; keep the rest of the shell's CSP in effect.
@@ -3289,8 +3289,8 @@ test('a fully restarted browser keeps the adopted revision and holds the legacy 
       const page=context.pages()[0]??await context.newPage();
       await page.goto(url);
       await page.evaluate(()=>{
-        window.__INSIGHT_SHELL_VERSION__='20261129-waste-budget-bars-build-168';
-        window.__INSIGHT_FEATURE_SIGNATURE__='b590960c';
+        window.__INSIGHT_SHELL_VERSION__='20261129-print-card-style-build-169';
+        window.__INSIGHT_FEATURE_SIGNATURE__='abc25e89';
       });
       await page.addScriptTag({url:new URL('/insight_indexeddb_storage_v1.js',url).href});
       return {context,page};
@@ -3326,7 +3326,7 @@ async function openLegacyPwaFixture(page){
     contentType:'text/html',body:'<!doctype html><title>Fictional online migration page</title>'
   }));
   await page.route('**/tests/e2e/fixtures/Index.html?insight_migration_probe=*',route=>route.fulfill({
-    contentType:'text/html',body:'<!doctype html><meta name="insight-shell-version" content="20261129-waste-budget-bars-build-168">'
+    contentType:'text/html',body:'<!doctype html><meta name="insight-shell-version" content="20261129-print-card-style-build-169">'
   }));
   await page.goto(legacyPwaFixture);
   await page.addScriptTag({url:'/insight_indexeddb_storage_v1.js'});
@@ -3551,7 +3551,7 @@ test('cached legacy shell runs with its origin unavailable and adopted startup s
 });
 
 test('migration enforces the pinned environment before and after backup confirmation',async({page})=>{
-  const fixture='/forced-migration-gate-fixture',build='20261129-waste-budget-bars-build-168';
+  const fixture='/forced-migration-gate-fixture',build='20261129-print-card-style-build-169';
   await page.route('**'+fixture,route=>route.fulfill({
     contentType:'text/html',body:'<!doctype html><title>Fictional forced migration fixture</title>'
   }));
@@ -4257,6 +4257,30 @@ httpsTest('Draft Index rehearses migration, editing and recovery at the release 
   await expect(printSheet.locator('.sc-print-category').nth(1).locator('.sc-delivery-row .sc-print-value').first()).toHaveText('6');
   await expect(printDialog.locator('.sc-delivery-row .sc-print-value').first()).toHaveText('12');
   await expect(printDialog.locator('.sc-sales-row .sc-print-value').first()).toHaveText('9');
+  const printedCard=printSheet.locator('.sc-day').first();
+  for(const dark of [false,true]){
+    await page.evaluate(value=>document.documentElement.classList.toggle('dark',value),dark);
+    await expect(printedCard).toHaveCSS('background-color','rgb(255, 255, 255)');
+    await expect(printedCard.locator('.sc-delivery-row .sc-print-value').first()).toHaveCSS('background-color','rgb(240, 253, 244)');
+    await expect(printedCard.locator('.sc-sales-row .sc-print-value').first()).toHaveCSS('background-color','rgb(255, 247, 237)');
+    await expect(printedCard.locator('.sc-print-label')).toHaveText(['納品','販売','廃棄']);
+    await expect(printedCard.locator('.sc-print-total-caption')).toHaveText(['納品計','販売計','廃棄計']);
+    expect(await printedCard.locator('.sc-day-num').evaluate(title=>{
+      const range=document.createRange();
+      range.selectNodeContents(title);
+      const text=range.getBoundingClientRect(),line=title.getBoundingClientRect();
+      const heading=title.parentElement.getBoundingClientRect();
+      // Font fallback can split one line into several text rectangles in WebKit.
+      const dateSize=parseFloat(getComputedStyle(title).fontSize);
+      const card=title.closest('.sc-day');
+      const tripSize=parseFloat(getComputedStyle(card.querySelector('.sc-col-head')).fontSize);
+      const totalSize=parseFloat(getComputedStyle(card.querySelector('.sc-totals b')).fontSize);
+      return {noWrap:getComputedStyle(title).whiteSpace==='nowrap',
+        fitsWidth:text.width>0&&text.left>=heading.left-1&&text.right<=heading.right+1,
+        fitsLine:text.height<=line.height+3,dateBetweenTripAndTotal:tripSize<dateSize&&dateSize<totalSize,
+        measuredWidth:text.width,availableWidth:heading.width};
+    })).toMatchObject({noWrap:true,fitsWidth:true,fitsLine:true,dateBetweenTripAndTotal:true});
+  }
   await checkPrintLayout();
   await page.evaluate(value=>document.documentElement.classList.toggle('dark',value),originalDark);
   await page.setViewportSize(originalViewport);

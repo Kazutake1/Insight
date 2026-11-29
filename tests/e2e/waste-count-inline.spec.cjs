@@ -1,5 +1,6 @@
 const {test,expect}=require('@playwright/test');
 const {inflateSync}=require('node:zlib');
+require('./helpers/verified-chart.cjs')(test);
 
 test('販売数入力の納品・販売・廃棄欄は先頭のゼロを除去し保存後も数値を維持する',async({page})=>{
   const errors=[];
@@ -406,7 +407,7 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
     store.salesCounts={
       '2021-03-20':{cat_onigiri:record(31)},
       '2026-01-30':{cat_onigiri:record(66)},
-      '2026-01-31':{cat_onigiri:record(1234),cat_sandwich:record(77)},
+      '2026-01-31':{cat_onigiri:{trips:[record(1234).trips[0],{delivery:0,sales:0},{delivery:0,sales:0}]},cat_sandwich:record(77)},
       '2026-02-02':{cat_onigiri:record(21),cat_noodles:record(55)},
       '2026-02-03':{cat_onigiri:record(22)},
       '2026-02-04':{cat_onigiri:record(23)},
@@ -464,6 +465,10 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
   await expect(cards.nth(0).locator('.sc-delivery-row .sc-print-value').first()).toHaveText('1234');
   await expect(cards.nth(0).locator('.sc-sales-row .sc-print-value').first()).toHaveText('0');
   await expect(cards.nth(1).locator('.sc-waste-row .sc-print-value').first()).toHaveText('0');
+  await expect(cards.first().locator('.sc-print-label')).toHaveText(['納品','販売','廃棄']);
+  await expect(cards.first().locator('.sc-print-total-caption')).toHaveText(['納品計','販売計','廃棄計']);
+  await expect(cards.first().locator('.sc-print-label').first()).toHaveCSS('border-top-width','0px');
+  await expect(cards.first().locator('.sc-history-weather')).toBeVisible();
   await expect(sheet).not.toContainText(/55|66|77|88|99/);
   await sandwich.check();
   await expect(print).toBeDisabled();
@@ -479,6 +484,24 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
   await page.evaluate(()=>{window.print=()=>{window.fixturePrintCalled=true;};});
   const originalViewport=page.viewportSize();
   const printed=page.locator('#scPrintSheet');
+  async function checkPrintPalette(container){
+    const first=container.locator('.sc-day').first();
+    const wasteZero=container.locator('.sc-day').nth(1).locator('.sc-waste-row .sc-print-value').first();
+    const delivery=first.locator('.sc-delivery-row .sc-print-value').first();
+    const sales=first.locator('.sc-sales-row .sc-print-value').first();
+    for(const [field,fill,border] of [[delivery,'rgb(240, 253, 244)','rgb(134, 239, 172)'],
+      [sales,'rgb(255, 247, 237)','rgb(253, 186, 116)'],
+      [wasteZero,'rgb(255, 228, 230)','rgb(251, 113, 133)']]){
+      await expect(field).toHaveCSS('background-color',fill);
+      await expect(field).toHaveCSS('border-top-color',border);
+      await expect(field).toHaveCSS('color','rgb(17, 17, 17)');
+      await expect(field).toHaveCSS('border-radius','7px');
+    }
+    await expect(first.locator('.sc-total-delivery')).toHaveCSS('color','rgb(21, 128, 61)');
+    await expect(first.locator('.sc-total-sales')).toHaveCSS('color','rgb(194, 65, 12)');
+    await expect(container.locator('.sc-day').nth(1).locator('.sc-total-waste')).toHaveCSS('color','rgb(37, 99, 235)');
+    await expect(first.locator('.sc-print-total-caption').first()).toHaveCSS('color','rgb(85, 85, 85)');
+  }
   async function checkCardColors(container,expected){
     const days=await container.locator('.sc-day').evaluateAll(cards=>Object.fromEntries(cards.map(card=>{
       const title=card.querySelector('.sc-day-num');
@@ -548,7 +571,7 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
         inks.add([r,g,b].map(channel=>Math.round(Number(channel)*255)).join(','));
       }
     }
-    expect([...inks]).toEqual(expect.arrayContaining(['29,78,216','185,28,28']));
+    expect([...inks]).toEqual(expect.arrayContaining(['29,78,216','185,28,28','240,253,244','255,247,237','255,228,230']));
     if(pageCount===1)expect(pages).toHaveLength(1);
     else expect(pages.length).toBeGreaterThan(1);
     const markerPages=new Map();
@@ -585,6 +608,7 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
     for(const dark of [false,true]){
       await page.evaluate(value=>document.documentElement.classList.toggle('dark',value),dark);
       await checkCardColors(sheet,shortColors);
+      await checkPrintPalette(sheet);
     }
     await page.evaluate(()=>document.documentElement.classList.remove('dark'));
     await print.click();
@@ -625,6 +649,7 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
     });
     await expect(page.locator('#app')).toBeHidden();
     await checkCardColors(printed,shortColors);
+    await checkPrintPalette(printed);
     await checkPDFPages(1);
     await page.evaluate(()=>{window.fixturePrintCalled=false;window.dispatchEvent(new Event('afterprint'));});
     await expect(printed).toHaveCount(0);
@@ -649,6 +674,14 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
     await expect(printed).toBeVisible();
     await checkCardColors(printed,[['2021/3/20',red,red],['2026/2/11',red,red]]);
     await checkHolidayAlignment(printed);
+    const longHeadingFits=await printed.locator('h2').last().evaluate(heading=>{
+      heading.append(' 長いカテゴリー名'.repeat(10));
+      const range=document.createRange();
+      range.selectNodeContents(heading);
+      const box=heading.getBoundingClientRect(),lines=[...range.getClientRects()];
+      return lines.length>1&&lines.every(line=>line.left>=box.left&&line.right<=box.right+1);
+    });
+    expect(longHeadingFits).toBe(true);
     await checkPDFPages();
     await page.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
     await expect(printed).toHaveCount(0);
