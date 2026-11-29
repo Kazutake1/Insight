@@ -145,7 +145,7 @@ test('過去月の廃棄実績は選択店舗の保存済み現行予算と比�
 
   await picker.fill('2026-01-05');
   await card.getByRole('button',{name:'月末予測',exact:true}).click();
-  await expect(metrics).toHaveText(['月間実績','月間予算（現設定）','予算との差','予算消化率']);
+  await expect(metrics).toHaveText(['月間実績','月間予算','予算との差','予算消化率']);
   await expect(values).toHaveText(['¥600','¥1,000','¥-400','60.0%']);
   expect(await panel.locator('.iwc-forecast-metrics').evaluate(grid=>
     getComputedStyle(grid).gridTemplateColumns.split(' ').length)).toBe(2);
@@ -168,11 +168,64 @@ test('過去月の廃棄実績は選択店舗の保存済み現行予算と比�
   await expect(values).toHaveText(['¥350','¥500','¥-150','70.0%']);
   await page.setViewportSize({width:740,height:850});
   await page.evaluate(()=>document.documentElement.classList.add('dark'));
-  await expect(panel.getByText('月間予算（現設定）',{exact:true})).toBeVisible();
+  await expect(panel.getByText('月間予算',{exact:true})).toBeVisible();
   await picker.fill('2026-02-05');
   await expect(metrics).toHaveText(['月末予測','月間予算','予算との差','予算消化率','残り1日当たり予算']);
   await expect(values).toHaveText(['—','¥500','—','—','—']);
+  await expect(panel.locator('.iwc-panel-note')).toHaveCount(0);
+  const weekdays=card.getByRole('button',{name:'カテゴリー・曜日別'});
+  await weekdays.click();
+  await expect(card.locator('#iwcWeekdays .iwc-panel-note')).toHaveCount(0);
+  await expect(card.locator('#iwcWeekdays td').first()).toHaveText('—');
+  await card.getByRole('button',{name:'月末予測',exact:true}).click();
   await picker.fill('2026-03-01');
   await expect(metrics).toHaveText(['月末予測']);
   await expect(panel).toContainText('未来月');
+});
+
+test('赤線指定の見出しを削除して日別の売上月計と前年比、年度選択を維持する',async({page,browserName})=>{
+  await page.setViewportSize({width:1194,height:834});
+  await page.clock.setFixedTime(new Date(2026,1,15,12));
+  if(browserName==='webkit'){
+    await page.route('**/Index.html*',async route=>{
+      const response=await route.fetch();
+      await route.fulfill({response,body:(await response.text()).replace(/;?\s*upgrade-insecure-requests/g,'')});
+    });
+  }
+  await page.goto('/Index.html');
+  await page.waitForFunction(()=>window.InsightYearControlsLayout);
+  await page.evaluate(()=>{
+    store.years=['2025','2026'];
+    for(const [year,sales] of [['2025',100],['2026',200]]){
+      store.data[year]=blankYearData(year);
+      store.data[year]['2月'][0].売上=sales;
+    }
+    InsightStorage.persistCurrent(allStores);
+  });
+  await page.locator('#nav0').click();
+  const quick=page.locator('#pageQuick');
+  for(const heading of ['売上・点数','客数','店舗状況']){
+    await expect(quick.locator('.qs-title').filter({hasText:new RegExp('^'+heading+'$')})).toHaveCount(0);
+  }
+  for(const label of ['売上','買上点数','客数','廃棄内訳（円）','店舗メモ']){
+    await expect(quick.getByText(label,{exact:true}).first()).toBeVisible();
+  }
+  await page.locator('#nav1').click();
+  await expect(page.locator('#pageDash .insight-dashboard-inline-months > button')).toHaveCount(12);
+  await expect(page.locator('#pageDash .year-sel-label')).toHaveCount(0);
+  await page.getByRole('combobox',{name:'基準年',exact:true}).selectOption('2026');
+  await page.getByRole('combobox',{name:'比較年',exact:true}).selectOption('2025');
+  await page.locator('#pageDash').getByRole('button',{name:'2月',exact:true}).click();
+  const subtitle=page.locator('#chartSub');
+  await page.locator('#tabDay').click();
+  await expect(subtitle).toContainText('売上月計');
+  await expect(subtitle).toContainText('前年比');
+  await expect(subtitle).not.toContainText('売上（棒）');
+  await page.evaluate(()=>document.documentElement.classList.add('dark'));
+  await page.locator('#tabMonth').click();
+  await expect(subtitle).toBeHidden();
+
+  await page.locator('#nav4').click();
+  await expect(page.locator('#haikiChartSub')).toHaveCount(0);
+  await expect(page.locator('#haikiChartTitle')).toBeVisible();
 });

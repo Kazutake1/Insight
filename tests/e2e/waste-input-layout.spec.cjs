@@ -51,17 +51,19 @@ test('廃棄入力の8分類は今日の入力のデザインを使い、式入�
   expect(await styles(field)).toEqual(lightQuick);
   expect(await labelStyles(field)).toEqual(quickLabel);
   await expect(page.locator('#haikiForm .hf-waste-grid input')).toHaveCount(8);
-  await expect(page.locator('#haikiForm')).toContainText('廃棄内訳（円）');
+  await expect(page.locator('#haikiForm')).not.toContainText('廃棄内訳（円）');
+  await expect(page.locator('#hfTotalVal')).toHaveText('0円');
   await expect(page.locator('#haikiBudgetEditBtn')).toBeVisible();
 
   await field.fill('1000+234');
   await field.blur();
   await expect(field).toHaveValue('1,234');
-  await expect(page.locator('#hfTotalVal')).toHaveText('¥1,234円');
+  await expect(page.locator('#hfTotalVal')).toHaveText('1,234円');
   await page.locator('#haikiSaveBtn').click();
   await page.reload();
   await page.locator('#nav4').click();
   await expect(field).toHaveValue('1,234');
+  await expect(page.locator('#hfTotalVal')).toHaveText('1,234円');
 
   for(const width of [1194,740]){
     await page.setViewportSize({width,height:850});

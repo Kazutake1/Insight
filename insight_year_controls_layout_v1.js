@@ -52,7 +52,7 @@
       for(var i=0;i<candidates.length;i++){
         var node=candidates[i];
         if(node===monthRow)continue;
-        if(node.querySelectorAll('select').length>=2&&normalized(node).indexOf('基準年')>=0&&normalized(node).indexOf('比較年')>=0)return node;
+        if(node.querySelector('#baseYearSel')&&node.querySelector('#cmpYearSel'))return node;
       }
     }
     return null;
