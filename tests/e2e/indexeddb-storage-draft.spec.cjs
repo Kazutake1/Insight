@@ -4203,6 +4203,7 @@ httpsTest('Draft Index rehearses migration, editing and recovery at the release 
   await page.getByRole('button',{name:'月末予測',exact:true}).click();
   await expect(page.locator('#iwcForecast dt')).toHaveText(['月間実績','月間予算','予算との差','予算消化率']);
   await expect(page.locator('#iwcForecast dd')).toHaveText(['¥600','¥1,000','¥-400','60.0%']);
+  await expect(page.locator('#iwcForecast').getByRole('progressbar',{name:'予算消化率'})).toHaveAttribute('value','60');
   expect(await committedInput(page)).toEqual({revision:0,snapshot:JSON.parse(raw)});
 
   await page.locator('#navSalesCount').click();
