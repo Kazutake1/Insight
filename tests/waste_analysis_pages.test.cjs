@@ -48,12 +48,31 @@ test('month start, all-zero values, future month and missing budgets have no inf
   assert.equal(over.used,200);
 });
 
-test('past periods report saved actuals and do not use the current budget as historical data',()=>{
+test('past periods compare saved actuals with the selected store’s current budget',()=>{
   const result=summarize([row(1,60),row(8,40),row(29,25),row(30,999)],categories,2024,1,1000,new Date(2025,1,3));
   assert.equal(result.throughDay,29);
   assert.equal(result.total,125);
-  assert.equal(result.budget,null);
+  assert.equal(result.budget,1000);
+  assert.equal(result.gap,-875);
+  assert.equal(result.used,12.5);
+  assert.equal(result.remaining,null);
   assert.equal(result.forecast,null);
   assert.equal(result.averages[0][3],25);
   assert.equal(result.averages[1][3],0);
+});
+
+test('past budget differences cover exact and exceeded limits and require a confirmed amount and budget',()=>{
+  const past=(rows,budget)=>summarize(rows,categories,2026,0,budget,new Date(2026,1,5));
+  for(const [budget,gap,used] of [[250,0,100],[200,50,125],[0,null,null],[undefined,null,null],[Infinity,null,null]]){
+    const result=past([row(1,250)],budget);
+    assert.equal(result.gap,gap);
+    assert.equal(result.used,used);
+    assert.equal(result.remaining,null);
+  }
+  for(const rows of [undefined,[row(1,0)]]){
+    const result=past(rows,200);
+    assert.equal(result.budget,200);
+    assert.equal(result.gap,null);
+    assert.equal(result.used,null);
+  }
 });

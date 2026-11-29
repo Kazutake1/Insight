@@ -99,3 +99,80 @@ test('廃棄分析の3面は保存済み実績を読み込み、カード寸法�
   await expect(table).toBeVisible();
   await expect(weekdays).toBeInViewport();
 });
+
+test('過去月の廃棄実績は選択店舗の保存済み現行予算と比較する',async({page,browserName})=>{
+  await page.setViewportSize({width:1194,height:834});
+  await page.clock.setFixedTime(new Date(2026,1,5,12));
+  if(browserName==='webkit'){
+    await page.route('**/Index.html*',async route=>{
+      const response=await route.fetch();
+      const body=(await response.text()).replace(/;?\s*upgrade-insecure-requests/g,'');
+      await route.fulfill({response,body});
+    });
+  }
+  await page.goto('/Index.html');
+  await page.waitForFunction(()=>window.InsightWasteInsights&&window.InsightInputDayNav);
+  await page.evaluate(()=>{
+    store.years=['2026'];
+    store.data={'2026':blankYearData('2026')};
+    const january=store.data['2026']['1月'][0];
+    january.haiki[HAIKI_CATS[0]]=600;
+    january.廃棄金額=600;
+    store.haikibudget={total:1000,cats:blankHaiki()};
+    const peer=structuredClone(store);
+    peer.name='架空の別店舗';
+    peer.data['2026']['1月'][0].haiki[HAIKI_CATS[0]]=350;
+    peer.data['2026']['1月'][0].廃棄金額=350;
+    peer.haikibudget.total=500;
+    allStores.stores['waste-budget-other-shop']=peer;
+    InsightStorage.persistCurrent(allStores);
+    renderStoreSel();
+  });
+  await page.locator('#nav4').click();
+  const card=page.getByRole('region',{name:'廃棄分析',exact:true});
+  const picker=page.getByLabel('廃棄入力の日付を選択');
+  const panel=card.locator('#iwcForecast');
+  const metrics=panel.locator('dt');
+  const values=panel.locator('dd');
+  const budgetModal=page.locator('#budgetModalBg');
+  const editBudget=async value=>{
+    await page.locator('#haikiBudgetEditBtn').click();
+    const input=budgetModal.locator('#be_total');
+    await input.fill('');
+    await input.fill(value);
+    await expect(input).toHaveValue(value);
+  };
+
+  await picker.fill('2026-01-05');
+  await card.getByRole('button',{name:'月末予測',exact:true}).click();
+  await expect(metrics).toHaveText(['月間実績','月間予算（現設定）','予算との差','予算消化率']);
+  await expect(values).toHaveText(['¥600','¥1,000','¥-400','60.0%']);
+  expect(await panel.locator('.iwc-forecast-metrics').evaluate(grid=>
+    getComputedStyle(grid).gridTemplateColumns.split(' ').length)).toBe(2);
+  await editBudget('500');
+  await expect(values).toHaveText(['¥600','¥1,000','¥-400','60.0%']);
+  await budgetModal.getByRole('button',{name:'キャンセル'}).click();
+  await expect(values).toHaveText(['¥600','¥1,000','¥-400','60.0%']);
+  for(const [budget,expected] of [
+    ['500',['¥600','¥500','超過 ¥100','120.0%']],
+    ['600',['¥600','¥600','¥0','100.0%']],
+    ['0',['¥600','—','—','—']]
+  ]){
+    await editBudget(budget);
+    await budgetModal.getByRole('button',{name:'保存する'}).click();
+    await expect(values).toHaveText(expected);
+  }
+
+  await page.locator('#storeSel').selectOption('waste-budget-other-shop');
+  await picker.fill('2026-01-05');
+  await expect(values).toHaveText(['¥350','¥500','¥-150','70.0%']);
+  await page.setViewportSize({width:740,height:850});
+  await page.evaluate(()=>document.documentElement.classList.add('dark'));
+  await expect(panel.getByText('月間予算（現設定）',{exact:true})).toBeVisible();
+  await picker.fill('2026-02-05');
+  await expect(metrics).toHaveText(['月末予測','月間予算','予算との差','予算消化率','残り1日当たり予算']);
+  await expect(values).toHaveText(['—','¥500','—','—','—']);
+  await picker.fill('2026-03-01');
+  await expect(metrics).toHaveText(['月末予測']);
+  await expect(panel).toContainText('未来月');
+});

@@ -107,12 +107,15 @@
         totals[index][weekday]+=amount;
       });
     }
-    var limit=period==='current'?number(budget):0;
+    var limit=period==='future'?0:number(budget);
     var remainingDays=days-throughDay;
     var forecast=period==='current'&&total>0?total/throughDay*days:null;
+    var actual=period==='past'&&!Number.isFinite(total)?0:total;
+    var comparison=period==='past'?(actual>0?actual:null):forecast;
+    var used=limit&&actual>0?actual/limit*100:null;
     return {period,throughDay,days,counts,total,forecast,budget:limit||null,
-      gap:limit&&forecast!==null?forecast-limit:null,
-      used:limit&&total>0?total/limit*100:null,
+      gap:limit&&comparison!==null?comparison-limit:null,
+      used:period==='past'&&!Number.isFinite(used)?null:used,
       remaining:limit&&total>0&&remainingDays>0?(limit-total)/remainingDays:null,
       averages:totals.map(values=>values.map((value,index)=>total>0&&counts[index]?value/counts[index]:null))};
   }
@@ -135,16 +138,18 @@
 
   function renderForecast(panel,result){
     if(!result){panel.replaceChildren(el('p','iwc-panel-note','保存データを確認できません'));return;}
-    var available=result.total>0;
     var isPast=result.period==='past';
+    var available=result.total>0&&(!isPast||Number.isFinite(result.total));
     var heading=isPast?'月間実績':result.forecast===null?'月末予測':'月末予測（未入力は0円扱い）';
     var main=isPast?(available?yen(result.total):'—'):(result.forecast===null?'—':yen(result.forecast));
     var stats=[[heading,main]];
-    if(!isPast&&result.period==='current'){
-      stats.push(['月間予算',result.budget===null?'—':yen(result.budget)],
+    if(result.period!=='future'){
+      stats.push([isPast?'月間予算（現設定）':'月間予算',result.budget===null?'—':yen(result.budget)],
         ['予算との差',result.gap===null?'—':(result.gap>0?'超過 ':'')+yen(result.gap)],
-        ['予算消化率',result.used===null?'—':result.used.toFixed(1)+'%'],
-        ['残り1日当たり予算',result.remaining===null?'—':result.remaining<0?'予算超過':yen(result.remaining)]);
+        ['予算消化率',result.used===null?'—':result.used.toFixed(1)+'%']);
+    }
+    if(result.period==='current'){
+      stats.push(['残り1日当たり予算',result.remaining===null?'—':result.remaining<0?'予算超過':yen(result.remaining)]);
     }
     var grid=el('dl','iwc-forecast-metrics');
     stats.forEach(function(stat){
