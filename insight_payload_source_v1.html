@@ -117,13 +117,11 @@
       </div>
       <div class="year-bar">
         <div class="year-sel-group">
-          <span class="year-sel-label">基準年</span>
-          <select id="baseYearSel"></select>
+          <select id="baseYearSel" aria-label="基準年"></select>
         </div>
         <span class="payload-year-vs">vs</span>
         <div class="year-sel-group">
-          <span class="year-sel-label">比較年</span>
-          <select id="cmpYearSel"></select>
+          <select id="cmpYearSel" aria-label="比較年"></select>
         </div>
         <button id="addYearBtn" type="button" title="年度を追加">＋ 追加</button>
         <div id="addYearInlineWrap"></div>
@@ -142,7 +140,7 @@
             <div class="chart-hd">
               <div>
                 <div class="chart-title" id="chartTitle">月次推移</div>
-                <div class="chart-sub" id="chartSub"></div>
+                <div class="chart-sub" id="chartSub" hidden></div>
               </div>
               <div class="chart-controls">
                 <button class="tab-btn" id="tabDay">日別</button>
@@ -287,7 +285,6 @@
           <div class="haiki-chart-header">
             <div>
               <div class="haiki-chart-title" id="haikiChartTitle">廃棄金額 日別推移</div>
-              <div class="haiki-chart-sub" id="haikiChartSub"></div>
             </div>
             <div class="haiki-chart-total" id="haikiChartTotal"></div>
           </div>
@@ -336,7 +333,7 @@
 </div>
 
 <script src="./insight_initial_snapshot_v1.js?v=20261129-first-start-1"></script>
-<script src="./insight_payload_core_v1.js?v=20261129-first-start-1"></script>
+<script src="./insight_payload_core_v1.js?v=20261129-first-start-166"></script>
 
 
 <!-- Split View 経営分析AIパネル（既存画面から独立） -->

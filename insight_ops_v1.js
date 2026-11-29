@@ -48,7 +48,7 @@
     wrap.id="opsDailyWrap";
     wrap.className="quick-section wide";
     var memo=String(r.storeMemo||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
-    wrap.innerHTML='<div class="qs-title">店舗状況</div><div class="ops-daily-wrap"><div class="ops-field-card ops-field-card-wide"><div class="ops-field-title">店舗メモ</div><textarea id="qi_storeMemo" class="ops-memo" placeholder="例：近隣イベント、大量注文、機器故障など">'+memo+'</textarea></div></div>';
+    wrap.innerHTML='<div class="ops-daily-wrap"><div class="ops-field-card ops-field-card-wide"><div class="ops-field-title">店舗メモ</div><textarea id="qi_storeMemo" class="ops-memo" placeholder="例：近隣イベント、大量注文、機器故障など">'+memo+'</textarea></div></div>';
     grid.appendChild(wrap);
   }
 

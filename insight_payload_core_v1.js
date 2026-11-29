@@ -719,8 +719,7 @@ function renderQuickPage(){
 
   // 売上 + 買上点数
   const secSales=document.createElement("div");secSales.className="quick-section";
-  secSales.innerHTML=`<div class="qs-title">売上・点数</div>
-    <div class="qs-field"><span class="qs-label">売上</span>
+  secSales.innerHTML=`<div class="qs-field"><span class="qs-label">売上</span>
       <div class="qs-input-unit-row">
         <input class="qs-input" id="qi_売上" type="text" inputmode="numeric"
           value="${existingRow.売上>0?existingRow.売上.toLocaleString():""}"
@@ -744,8 +743,7 @@ function renderQuickPage(){
 
   // 客数
   const secKyaku=document.createElement("div");secKyaku.className="quick-section";
-  secKyaku.innerHTML=`<div class="qs-title">客数</div>
-    <div class="qs-field"><span class="qs-label">客数</span>
+  secKyaku.innerHTML=`<div class="qs-field"><span class="qs-label">客数</span>
       <div class="qs-input-unit-row">
         <input class="qs-input" id="qi_客数" type="text" inputmode="numeric" pattern="[0-9]*"
           value="${existingRow.客数>0?existingRow.客数:""}"
@@ -1226,10 +1224,10 @@ function refreshMainChart(){
   const mc売上=isDaily&&cmpD?cmpD.reduce((s,d)=>s+(Number(d.売上)||0),0):null;
   const yoyInfo=mt売上!=null&&mc売上?yoy(mt売上,mc売上):null;
   document.getElementById("chartTitle").textContent=isDaily?`${selMonth} 日別推移`:"月次推移";
-  document.getElementById("chartSub").textContent=
-    "売上（棒）＆ 客数（折れ線）"+
-    (mt売上!=null?`　売上月計: ${mSales.fmt(mt売上)}`:"")
-    +(yoyInfo?`　前年比: ${yoyInfo.str}`:"");
+  const chartSub=document.getElementById("chartSub");
+  chartSub.hidden=mt売上==null;
+  chartSub.textContent=mt売上==null?"":`売上月計: ${mSales.fmt(mt売上)}`+
+    (yoyInfo?`　前年比: ${yoyInfo.str}`:"");
 
   // datasets: 今年売上（棒）、前年売上（棒・薄）、今年客数（折れ線）、前年客数（折れ線・破線）
   const ds=[
@@ -1893,7 +1891,6 @@ function refreshHaikiBarChart(fy,mi){
   // タイトル・合計更新
   const month=editMonth.haiki;
   document.getElementById("haikiChartTitle").textContent=`${month} 廃棄金額 日別`;
-  document.getElementById("haikiChartSub").textContent="棒をタップで日付選択";
   document.getElementById("haikiChartTotal").innerHTML=
     `<div class="haiki-chart-total-label">月合計</div>
      <div class="haiki-chart-total-val">¥${grand.toLocaleString()}</div>`;
@@ -2203,7 +2200,7 @@ function renderHaikiForm(fy,mi,day){
   const wd=getWeekday(fy,mi,day);
   const wdLabel=WEEKDAYS[wd];
   form.innerHTML=`<div class="hf-title">${editMonth.haiki} ${day}日（${wdLabel}曜日）</div>`+
-    `<div class="qs-title">廃棄内訳（円）</div><div class="qs-waste-grid hf-waste-grid">`+
+    `<div class="qs-waste-grid hf-waste-grid">`+
     HAIKI_CATS.map(c=>`
       <div class="qs-field">
         <label class="qs-label qs-waste-label" for="hf_${c}">${c}</label>
@@ -2214,7 +2211,7 @@ function renderHaikiForm(fy,mi,day){
       </div>`).join("")+"</div>"+
     `<div class="hf-total">
       <span class="hf-total-label">合計廃棄金額</span>
-      <span class="hf-total-val" id="hfTotalVal">¥${HAIKI_CATS.reduce((s,c)=>s+(Number(row.haiki?.[c])||0),0).toLocaleString()}円</span>
+      <span class="hf-total-val" id="hfTotalVal">${HAIKI_CATS.reduce((s,c)=>s+(Number(row.haiki?.[c])||0),0).toLocaleString()}円</span>
     </div>`+
     renderHaikiBudgetSection(
       HAIKI_CATS.reduce((s,c)=>s+(Number(row.haiki?.[c])||0),0),
@@ -2234,7 +2231,7 @@ function renderHaikiForm(fy,mi,day){
       drafts.haiki[ri2].haiki[c]=n;
       const total=HAIKI_CATS.reduce((s,cat)=>s+(Number(drafts.haiki[ri2].haiki?.[cat])||0),0);
       const tv=document.getElementById("hfTotalVal");
-      if(tv)tv.textContent=`¥${total.toLocaleString()}円`;
+      if(tv)tv.textContent=`${total.toLocaleString()}円`;
       const btnEl=document.querySelector(`.haiki-day-btn:nth-child(${ri2+1})`);
       if(btnEl){
         btnEl.classList.toggle("has-data",total>0);
@@ -2269,7 +2266,7 @@ function renderHaikiForm(fy,mi,day){
       drafts.haiki[ri2].haiki[c]=fromComma(e.target.value);
       const total=HAIKI_CATS.reduce((s,cat)=>s+(Number(drafts.haiki[ri2].haiki?.[cat])||0),0);
       const tv=document.getElementById("hfTotalVal");
-      if(tv)tv.textContent=`¥${total.toLocaleString()}円`;
+      if(tv)tv.textContent=`${total.toLocaleString()}円`;
       // update day list total
       const btnEl=document.querySelector(`.haiki-day-btn:nth-child(${ri2+1})`);
       if(btnEl){

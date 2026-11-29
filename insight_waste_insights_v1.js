@@ -144,7 +144,7 @@
     var main=isPast?(available?yen(result.total):'—'):(result.forecast===null?'—':yen(result.forecast));
     var stats=[[heading,main]];
     if(result.period!=='future'){
-      stats.push([isPast?'月間予算（現設定）':'月間予算',result.budget===null?'—':yen(result.budget)],
+      stats.push(['月間予算',result.budget===null?'—':yen(result.budget)],
         ['予算との差',result.gap===null?'—':(result.gap>0?'超過 ':'')+yen(result.gap)],
         ['予算消化率',result.used===null?'—':result.used.toFixed(1)+'%']);
     }
@@ -157,8 +157,7 @@
       item.append(el('dt','',stat[0]),el('dd','',stat[1]));
       grid.append(item);
     });
-    var note=result.period==='future'?'未来月の予測はありません。':!result.throughDay?'月初のため対象日がありません。':
-      !available?'廃棄額は未確定です。0円と未入力を区別できません。':'';
+    var note=result.period==='future'?'未来月の予測はありません。':!result.throughDay?'月初のため対象日がありません。':'';
     panel.replaceChildren(grid);
     if(note)panel.append(el('p','iwc-panel-note',note));
   }
@@ -186,9 +185,8 @@
         if(value===null)cell.setAttribute('aria-label','未確定');
       });
     });
-    var note=!result.throughDay?'対象日がありません。':!result.total?'廃棄額は未確定です。0円と未入力を区別できません。':'';
     panel.replaceChildren(table);
-    if(note)panel.prepend(el('p','iwc-panel-note',note));
+    if(!result.throughDay)panel.prepend(el('p','iwc-panel-note','対象日がありません。'));
   }
 
   function refreshBreakdown(){
