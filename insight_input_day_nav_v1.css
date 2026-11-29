@@ -6,7 +6,6 @@
 .insight-shared-day-nav .iqd-date-icon{width:20px;height:20px;flex-shrink:0;color:var(--text4)}
 .insight-shared-day-nav .iqd-date-text{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:0}
 .insight-shared-day-nav .iqd-date-main{font-size:12px;line-height:1.25;font-weight:800;white-space:nowrap;color:var(--text)}
-.insight-shared-day-nav .iqd-date-sub{font-size:9px;line-height:1.2;font-weight:500;white-space:nowrap;color:var(--text4)}
 .insight-shared-day-nav .iqd-date-input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;z-index:1}
 .insight-shared-day-nav .iqd-today{padding:0 14px;font-size:12px;font-weight:800;white-space:nowrap;flex-shrink:0}
 .insight-shared-day-nav .iqd-btn:active{background:var(--surface2)}

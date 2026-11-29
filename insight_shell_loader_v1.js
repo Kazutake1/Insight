@@ -27,7 +27,7 @@ var orderedFeatureLoads=[
   './insight_year_manager_v1.js?v=20261011-waste-inline-1',
   './insight_ops_v1.js?v=20260930-step5-2',
   './insight_preserve_dailyops_v1.js?v=20261125-input-backup-1',
-  './insight_quick_date_nav_v1.js?v=20261127-quick-future-date-1',
+  './insight_quick_date_nav_v1.js?v=20261129-input-hints-1',
   './insight_ops_kpifix_v1.js?v=20260930-hooks1',
   './insight_ai_ops_v1.js?v=20260930-hooks2',
   './insight_backup_crypto_v1.js?v=20261126-backup-usage-1',
@@ -35,7 +35,7 @@ var orderedFeatureLoads=[
   './insight_backup_guard_v1.js?v=20261126-backup-usage-1',
   './insight_data_health_v1.js?v=20261128-daily-wording-1',
   './insight_prediction_data_health_v1.js?v=20261129-settings-details-1',
-  './insight_waste_insights_v1.js?v=20261129-waste-analysis-r155',
+  './insight_waste_insights_v1.js?v=20261129-input-hints-1',
   './insight_dashboard_year_fix_v1.js?v=20261011-waste-inline-year-warning-1',
   './insight_kyaku_insights_v1.js?v=20260930-hooks2',
   './insight_sales_insights_v1.js?v=20260930-hooks2',
@@ -60,7 +60,7 @@ var orderedFeatureLoads=[
   './insight_page_title_layout_v1.js?v=20261002-title-align',
   './insight_page_period_sync_v1.js?v=20261001-route-order',
   './insight_sales_period_selector_v1.js?v=20261006-input-period-runtime-2',
-  './insight_input_day_nav_v1.js?v=20261014-today-outline-only-1',
+  './insight_input_day_nav_v1.js?v=20261129-input-hints-1',
   './insight_analysis_period_lock_v1.js?v=20261001-sync-owner',
   './insight_analysis_context_v1.js?v=20261004-special-demand',
   './insight_weather_sales_readiness_v1.js?v=20261022-step3-quality-1',
@@ -102,7 +102,7 @@ function featureSignature(entries){
 var currentFeatureSignature=featureSignature(orderedFeatureLoads);
 window.__INSIGHT_FEATURE_SIGNATURE__=currentFeatureSignature;
 function loadShell(){
-return fetch('./insight_payload_source_v1.html?v=20261129-waste-analysis-r155',{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('Insight payload の取得に失敗しました ('+r.status+')');return r.text();}).then(function(html){
+return fetch('./insight_payload_source_v1.html?v=20261129-input-hints-1',{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('Insight payload の取得に失敗しました ('+r.status+')');return r.text();}).then(function(html){
 if(html.indexOf('<!DOCTYPE html>')!==0&&html.indexOf('<!doctype html>')!==0)throw new Error('HTMLデータの検証に失敗しました');
 // STEP5 complete: payload source is self-contained; feature modules are inserted before document.write().
 
@@ -145,7 +145,7 @@ async function start(){
   if(!workers||workers.controller||await workers.getRegistration(location.href))
     throw new Error('旧版のキャッシュ状態を確認できないため、起動と保存を停止しています。');
   await Promise.all([
-    import('./insight_indexeddb_storage_v1.js?v=20261129-empty-ai-question'),
+    import('./insight_indexeddb_storage_v1.js?v=20261129-empty-ai-question-160'),
     import('./insight_indexeddb_migration_preview_v1.js?v=20261129-settings-details-2'),
     import('./draft/insight_indexeddb_candidate_v1.js?v=20261129-waste-analysis-r155')
   ]);

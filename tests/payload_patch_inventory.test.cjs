@@ -33,7 +33,7 @@ test('Index shellはinline script/styleを持たず外部assetへ分離する',(
   assert.match(boot,/fetch\('\.\/Index\.html\?insight_probe='/);
   assert.match(loader,/fetch\('\.\/insight_shell_loader_v1\.js\?insight_manifest_probe='/);
   assert.match(loader,/document\.open\(\);document\.write\(html\);document\.close\(\)/);
-  assert.match(loader,/fetch\('\.\/insight_payload_source_v1\.html\?v=20261129-waste-analysis-r155'/);
+  assert.match(loader,/fetch\('\.\/insight_payload_source_v1\.html\?v=20261129-input-hints-1'/);
   assert.doesNotMatch(index+loader,/pako|insight_payload_v1_part0/);
   assert.match(css,/#loading\{/);
 });
@@ -45,7 +45,7 @@ test('canonical payloadはinline script/styleを持たず外部assetを順序固
   const aiPresentation=read('insight_ai_presentation_v1.js');
   const readability=read('insight_readability_v1.js');
   const css=read('insight_payload_core_v1.css');
-  assert.match(payload,/insight_payload_core_v1\.css\?v=20261129-waste-analysis-r155/);
+  assert.match(payload,/insight_payload_core_v1\.css\?v=20261129-input-hints-1/);
   assert.match(payload,/insight_payload_core_v1\.js\?v=20261129-waste-analysis-r155/);
   assert.doesNotMatch(core,/label\.style\.color/);
   assert.doesNotMatch(core,/msg\.style\.display/);
@@ -850,7 +850,7 @@ test('今日の入力は未登録年度の日付移動前に正式年度追加�
   const index=readShell();
   const quick=read('insight_quick_date_nav_v1.js');
   const css=read('insight_payload_core_v1.css');
-  assert.match(index,/insight_quick_date_nav_v1\.js\?v=20261127-quick-future-date-1/);
+  assert.match(index,/insight_quick_date_nav_v1\.js\?v=20261129-input-hints-1/);
   assert.match(quick,/function ensureRegisteredYear\(/);
   assert.match(quick,/InsightYearManager/);
   assert.match(quick,/年度を追加してこの日付を入力しますか/);

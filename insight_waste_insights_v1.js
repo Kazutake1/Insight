@@ -137,7 +137,7 @@
     if(!result){panel.replaceChildren(el('p','iwc-panel-note','保存データを確認できません'));return;}
     var available=result.total>0;
     var isPast=result.period==='past';
-    var heading=isPast?'月間実績':'月末予測';
+    var heading=isPast?'月間実績':result.forecast===null?'月末予測':'月末予測（未入力は0円扱い）';
     var main=isPast?(available?yen(result.total):'—'):(result.forecast===null?'—':yen(result.forecast));
     var stats=[[heading,main]];
     if(!isPast&&result.period==='current'){
@@ -153,9 +153,9 @@
       grid.append(item);
     });
     var note=result.period==='future'?'未来月の予測はありません。':!result.throughDay?'月初のため対象日がありません。':
-      !available?'廃棄額は未確定です。0円と未入力を区別できません。':
-      isPast?'保存済みの廃棄額':'1〜'+result.throughDay+'日の廃棄額 ÷ '+result.throughDay+'日 × '+result.days+'日。未入力は0円相当のため、予測が低めに出る場合があります。';
-    panel.replaceChildren(grid,el('p','iwc-panel-note',note));
+      !available?'廃棄額は未確定です。0円と未入力を区別できません。':'';
+    panel.replaceChildren(grid);
+    if(note)panel.append(el('p','iwc-panel-note',note));
   }
 
   function renderWeekdays(panel,result){
@@ -167,7 +167,7 @@
       cell.scope='col';
       head.append(cell);
     });
-    table.createCaption().textContent='曜日別平均（円）';
+    table.createCaption().textContent=result.total>0?'曜日別平均（円・未入力は0円扱い）':'曜日別平均（円）';
     var maximum=Math.max(0,...result.averages.flat());
     cats().forEach(function(category,index){
       var row=body.insertRow();
@@ -181,9 +181,9 @@
         if(value===null)cell.setAttribute('aria-label','未確定');
       });
     });
-    var note=!result.throughDay?'対象日がありません。':!result.total?'廃棄額は未確定です。0円と未入力を区別できません。':
-      '1〜'+result.throughDay+'日。未入力は0円相当。—は対象日なし。';
-    panel.replaceChildren(el('p','iwc-panel-note',note),table);
+    var note=!result.throughDay?'対象日がありません。':!result.total?'廃棄額は未確定です。0円と未入力を区別できません。':'';
+    panel.replaceChildren(table);
+    if(note)panel.prepend(el('p','iwc-panel-note',note));
   }
 
   function refreshBreakdown(){
@@ -249,7 +249,7 @@
     row.innerHTML=`<section class="iwc-card" aria-label="廃棄内訳"><div class="iwc-head"><div><div class="iwc-title">廃棄内訳</div><div class="iwc-sub" id="iwcMonth">月合計（保存済み）</div></div><div class="iwc-switch"><button type="button" data-iwc-mode="amount" class="active">金額</button><button type="button" data-iwc-mode="percent">割合</button></div></div><div class="iwc-donut-inner"><div class="iwc-donut-wrap"><canvas id="iwcDonut" role="img" aria-label="カテゴリ別廃棄内訳"></canvas></div><div id="iwcLegend" class="iwc-legends"></div></div></section>
     <section class="iwc-card iwc-analysis-pages" aria-label="廃棄分析" data-page="0">
     <div class="iwc-slide-window"><div class="iwc-slide-track">
-    <div class="iwc-analysis-page iwc-actual" id="iwcActual"><div class="iwc-head"><div class="iwc-title">廃棄分析</div><div class="iwc-sub" id="iwcAnalysisSub"></div></div><div class="iwc-kpis"><div class="iwc-kpi"><div class="iwc-kpi-label">廃棄額</div><div id="iwcWasteAmount" class="iwc-kpi-value">—</div></div><div class="iwc-kpi"><div class="iwc-kpi-label">廃棄率</div><div id="iwcWasteRate" class="iwc-kpi-value">—</div></div><div class="iwc-kpi"><div class="iwc-kpi-label">前年比</div><div id="iwcWasteYoy" class="iwc-kpi-value">—</div></div></div><div class="iwc-rank-grid"><div class="iwc-rank-tabs" role="tablist" aria-label="廃棄カテゴリのランキング"><button type="button" id="iwcShareTab" data-iwc-rank-tab="share" role="tab" aria-selected="true" aria-controls="iwcSharePanel" class="active">構成比 上位3</button><button type="button" id="iwcIncreaseTab" data-iwc-rank-tab="increase" role="tab" aria-selected="false" aria-controls="iwcIncreasePanel">廃棄額増加 上位3</button></div><div class="iwc-rank" id="iwcSharePanel" data-iwc-rank-panel="share" role="tabpanel" aria-labelledby="iwcShareTab"><div class="iwc-rank-title">構成比カテゴリ上位3項目</div><div id="iwcShare" class="iwc-rank-lines"></div></div><div class="iwc-rank" id="iwcIncreasePanel" data-iwc-rank-panel="increase" role="tabpanel" aria-labelledby="iwcIncreaseTab" hidden><div id="iwcIncrease" class="iwc-rank-lines"></div></div></div></div>
+    <div class="iwc-analysis-page iwc-actual" id="iwcActual"><div class="iwc-head"><div class="iwc-title">廃棄分析</div><div class="iwc-sub" id="iwcAnalysisSub"></div></div><div class="iwc-kpis"><div class="iwc-kpi"><div class="iwc-kpi-label">廃棄額</div><div id="iwcWasteAmount" class="iwc-kpi-value">—</div></div><div class="iwc-kpi"><div class="iwc-kpi-label">廃棄率</div><div id="iwcWasteRate" class="iwc-kpi-value">—</div></div><div class="iwc-kpi"><div class="iwc-kpi-label">前年比</div><div id="iwcWasteYoy" class="iwc-kpi-value">—</div></div></div><div class="iwc-rank-grid"><div class="iwc-rank-tabs" role="tablist" aria-label="廃棄カテゴリのランキング"><button type="button" id="iwcShareTab" data-iwc-rank-tab="share" role="tab" aria-selected="true" aria-controls="iwcSharePanel" class="active">構成比 上位3</button><button type="button" id="iwcIncreaseTab" data-iwc-rank-tab="increase" role="tab" aria-selected="false" aria-controls="iwcIncreasePanel">廃棄額増加 上位3</button></div><div class="iwc-rank" id="iwcSharePanel" data-iwc-rank-panel="share" role="tabpanel" aria-labelledby="iwcShareTab"><div id="iwcShare" class="iwc-rank-lines"></div></div><div class="iwc-rank" id="iwcIncreasePanel" data-iwc-rank-panel="increase" role="tabpanel" aria-labelledby="iwcIncreaseTab" hidden><div id="iwcIncrease" class="iwc-rank-lines"></div></div></div></div>
     <div class="iwc-analysis-page" id="iwcForecast" inert aria-hidden="true"></div>
     <div class="iwc-analysis-page" id="iwcWeekdays" inert aria-hidden="true"></div>
     </div></div>
