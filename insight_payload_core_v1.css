@@ -1706,8 +1706,6 @@ body.ai-analysis-open #main{margin-right:0!important}
 @page insightSalesCardsB5{size:182mm 257mm;margin:10mm}
 @media print{
   html:has(body.sc-printing-cards),body.sc-printing-cards{height:auto;overflow:visible;background:#fff}
-  html:has(body.sc-printing-cards){page:insightSalesCards}
-  html:has(body.sc-printing-cards>#scPrintSheet.sc-print-b5){page:insightSalesCardsB5}
   body.sc-printing-cards>*:not(#scPrintSheet){display:none!important}
   body.sc-printing-cards>#scPrintSheet{display:block;page:insightSalesCards;padding:0}
   body.sc-printing-cards>#scPrintSheet.sc-print-b5{page:insightSalesCardsB5}

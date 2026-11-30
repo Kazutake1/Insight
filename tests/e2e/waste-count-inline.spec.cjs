@@ -570,7 +570,7 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
   }
   const blue='rgb(29, 78, 216)',red='rgb(185, 28, 28)';
   const shortColors=[['2026/1/31',blue,blue],['2026/2/1',red,red],['2026/2/2','rgb(17, 17, 17)','rgb(170, 170, 170)']];
-  async function checkPDFPages(pageCount){
+  async function checkPDFPages(paperType,pageCount){
     // Link annotations locate the actual printed positions without depending on font encoding.
     // These markers are added to the isolated print copy only.
     const expected=await printed.evaluate(sheet=>{
@@ -592,7 +592,7 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
     const pdf=(await page.pdf({preferCSSPageSize:true})).toString('latin1');
     const objects=new Map([...pdf.matchAll(/\b(\d+) 0 obj\s+([\s\S]*?)\s+endobj/g)].map(match=>[match[1],match[2]]));
     const pages=[...objects.values()].filter(object=>/\/Type\s*\/Page\b/.test(object));
-    const paperSize=(await paper.inputValue())==='b5'?[182,257]:[210,297];
+    const paperSize=paperType==='b5'?[182,257]:[210,297];
     for(const object of pages){
       const mediaBox=object.match(/\/MediaBox\s*\[0\s+0\s+([\d.]+)\s+([\d.]+)\]/);
       expect(mediaBox).not.toBeNull();
@@ -689,7 +689,7 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
     await expect(page.locator('#app')).toBeHidden();
     await checkCardColors(printed,shortColors);
     await checkPrintPalette(printed);
-    await checkPDFPages(1);
+    await checkPDFPages(value,1);
     await page.evaluate(()=>{window.fixturePrintCalled=false;window.dispatchEvent(new Event('afterprint'));});
     await expect(printed).toHaveCount(0);
     await page.emulateMedia({media:'screen'});
@@ -721,7 +721,7 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
       return lines.length>1&&lines.every(line=>line.left>=box.left&&line.right<=box.right+1);
     });
     expect(longHeadingFits).toBe(true);
-    await checkPDFPages();
+    await checkPDFPages(value);
     await page.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
     await expect(printed).toHaveCount(0);
     await page.emulateMedia({media:'screen'});
