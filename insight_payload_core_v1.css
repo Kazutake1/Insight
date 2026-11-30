@@ -1729,6 +1729,18 @@ body.ai-analysis-open #main{margin-right:0!important}
 #iwcRow .iwc-page-dots button:focus-visible{outline:2px solid var(--text);outline-offset:-2px}
 #iwcRow .iwc-forecast-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:1px 0 5px}
 #iwcRow .iwc-forecast-metrics>div{padding:4px 6px;border:1px solid var(--border);border-radius:7px;overflow-wrap:anywhere}
+#iwcRow #iwcForecast{display:flex;flex-direction:column}
+#iwcRow #iwcForecast .iwc-forecast-metrics:has(>.iwc-budget-usage){
+  flex:1 0 auto;grid-auto-rows:minmax(min-content,1fr);margin-bottom:1px;
+}
+#iwcRow #iwcForecast .iwc-forecast-metrics:has(>.iwc-budget-usage)>div:not(.iwc-budget-usage){
+  display:grid;align-content:center;gap:3px;padding:5px 8px;
+}
+#iwcRow #iwcForecast .iwc-forecast-metrics:has(>.iwc-budget-usage)>div:nth-child(3):nth-last-child(2){
+  grid-column:1/-1;
+}
+#iwcRow #iwcForecast .iwc-budget-usage{align-content:center;row-gap:5px;padding:5px 8px}
+#iwcRow #iwcForecast .iwc-budget-usage-track{height:9px}
 #iwcRow .iwc-forecast-metrics{
   --iwc-budget-green:#067447;
   --iwc-budget-orange:#a34806;

@@ -2,6 +2,32 @@ const {test,expect}=require('@playwright/test');
 require('./helpers/verified-chart.cjs')(test);
 test.use({hasTouch:true});
 
+async function budgetLayout(panel){
+  return panel.evaluate(node=>{
+    const bounds=node.getBoundingClientRect();
+    const grid=node.querySelector('.iwc-forecast-metrics');
+    const gridBounds=grid.getBoundingClientRect();
+    const items=[...grid.children];
+    const boxes=items.map(item=>item.getBoundingClientRect());
+    const dots=node.closest('.iwc-card').querySelector('.iwc-page-dots').getBoundingClientRect();
+    return {
+      bottomGap:Math.round(bounds.bottom-gridBounds.bottom),
+      cardToDots:Math.round(dots.top-node.closest('.iwc-card').getBoundingClientRect().top),
+      fillsThirdRow:Math.abs(boxes[2].width-gridBounds.width)<1,
+      fillsUsageRow:Math.abs(boxes.at(-1).width-gridBounds.width)<1,
+      fits:node.scrollHeight<=node.clientHeight+1&&node.scrollWidth<=node.clientWidth+1,
+      noOverlap:boxes.every((box,index)=>boxes.slice(index+1).every(other=>
+        box.right<=other.left+1||other.right<=box.left+1||box.bottom<=other.top+1||other.bottom<=box.top+1)),
+      contentsFit:items.every((item,index)=>[...item.querySelectorAll('dt,dd,progress,.iwc-budget-usage-value,.iwc-budget-usage-track')]
+        .filter(part=>getComputedStyle(part).display!=='contents')
+        .every(part=>{
+          const rect=part.getBoundingClientRect(), box=boxes[index];
+          return rect.top>=box.top&&rect.bottom<=box.bottom&&rect.left>=box.left&&rect.right<=box.right;
+        }))
+    };
+  });
+}
+
 test('廃棄分析の3面は保存済み実績を読み込み、カード寸法とランキング操作を維持する',async({page,browserName})=>{
   await page.setViewportSize({width:1194,height:834});
   await page.clock.setFixedTime(new Date(2026,1,5,12));
@@ -32,6 +58,7 @@ test('廃棄分析の3面は保存済み実績を読み込み、カード寸法�
     .map(name=>card.getByRole('button',{name,exact:true}));
   await expect(actual).toHaveAttribute('aria-current','true');
   const initial=await card.boundingBox();
+  const dotsTop=await card.locator('.iwc-page-dots').evaluate(dots=>Math.round(dots.getBoundingClientRect().top-dots.parentElement.getBoundingClientRect().top));
   await expect(card.locator('#iwcSharePanel .iwc-rank-title')).toHaveCount(0);
   await card.getByRole('tab',{name:'廃棄額増加 上位3'}).click();
   await expect(card.getByRole('tab',{name:'廃棄額増加 上位3'})).toHaveAttribute('aria-selected','true');
@@ -52,6 +79,12 @@ test('廃棄分析の3面は保存済み実績を読み込み、カード寸法�
     expect(expected).toEqual(Array.from({length:5},()=>({fontSize:'12px',usesSecondaryColor:true})));
   }
   await checkForecastLabelStyle();
+  const budgetPanel=card.locator('#iwcForecast');
+  const currentLayout=await budgetLayout(budgetPanel);
+  expect(currentLayout).toMatchObject({cardToDots:dotsTop,fillsThirdRow:false,fillsUsageRow:true,
+    fits:true,noOverlap:true,contentsFit:true});
+  expect(currentLayout.bottomGap).toBeGreaterThanOrEqual(0);
+  expect(currentLayout.bottomGap).toBeLessThanOrEqual(3);
   const forecastValues=card.locator('#iwcForecast dd');
   await expect(forecastValues).toHaveText(['¥1,400','¥28,000','¥-26,600','¥1,158','0.7%']);
   await expect(forecastValues.nth(2)).not.toHaveClass(/iwc-budget-over/);
@@ -118,6 +151,9 @@ test('廃棄分析の3面は保存済み実績を読み込み、カード寸法�
   const usage=card.locator('.iwc-budget-usage');
   await page.evaluate(()=>document.documentElement.classList.add('dark'));
   await checkForecastLabelStyle();
+  const narrowCurrentLayout=await budgetLayout(budgetPanel);
+  expect(narrowCurrentLayout).toMatchObject({fillsThirdRow:false,fillsUsageRow:true,fits:true,noOverlap:true,contentsFit:true});
+  expect(narrowCurrentLayout.bottomGap).toBeLessThanOrEqual(3);
   for(const [amount,tone,shown] of [[22372,'green','79.9%'],[22400,'orange','80.0%'],
     [27972,'orange','99.9%'],[28000,'red','100.0%'],[29400,'red','105.0%']]){
     await page.evaluate(amount=>{
@@ -199,6 +235,10 @@ test('過去月の廃棄実績は選択店舗の保存済み現行予算と比�
   await expect(metrics).toHaveText(['月間実績','月間予算','予算との差','予算消化率']);
   await expect(dailyLimit).toHaveText('/ ¥1,000');
   await expect(values).toHaveText(['¥620','¥31,000','¥-30,380','2.0%']);
+  const pastLayout=await budgetLayout(panel);
+  expect(pastLayout).toMatchObject({fillsThirdRow:true,fillsUsageRow:true,fits:true,noOverlap:true,contentsFit:true});
+  expect(pastLayout.bottomGap).toBeGreaterThanOrEqual(0);
+  expect(pastLayout.bottomGap).toBeLessThanOrEqual(3);
   expect(await panel.locator('.iwc-forecast-metrics').evaluate(grid=>
     getComputedStyle(grid).gridTemplateColumns.split(' ').length)).toBe(2);
   await editBudget('500');
@@ -226,6 +266,23 @@ test('過去月の廃棄実績は選択店舗の保存済み現行予算と比�
   await page.setViewportSize({width:740,height:850});
   await page.evaluate(()=>document.documentElement.classList.add('dark'));
   await expect(panel.getByText('月間予算',{exact:true})).toBeVisible();
+  const narrowLayout=await budgetLayout(panel);
+  expect(narrowLayout).toMatchObject({fillsThirdRow:true,fillsUsageRow:true,fits:true,noOverlap:true,contentsFit:true});
+  expect(narrowLayout.bottomGap).toBeLessThanOrEqual(3);
+  await page.evaluate(()=>{
+    const rows=store.data['2026']['1月'];
+    rows[0].haiki[HAIKI_CATS[0]]=123456789012;
+    store.haikibudget.total=987654321012;
+    InsightStorage.persistCurrent(allStores);
+    InsightWasteInsights.refreshBreakdown();
+  });
+  await expect(values).toHaveText(['¥123,456,789,012','¥30,617,283,951,372','¥-30,493,827,162,360','0.4%']);
+  expect(await budgetLayout(panel)).toMatchObject({noOverlap:true,contentsFit:true});
+  await page.evaluate(()=>{
+    store.haikibudget.total=500;
+    InsightStorage.persistCurrent(allStores);
+    InsightWasteInsights.refreshBreakdown();
+  });
   await picker.fill('2026-02-05');
   await expect(metrics).toHaveText(['月末予測','月間予算','予算との差','残り1日当たり予算','予算消化率']);
   await expect(values).toHaveText(['—','¥14,000','—','—','—']);
