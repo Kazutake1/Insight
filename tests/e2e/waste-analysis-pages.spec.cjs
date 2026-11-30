@@ -53,9 +53,8 @@ test('廃棄分析の3面は保存済み実績を読み込み、カード寸法�
   }
   await checkForecastLabelStyle();
   const forecastValues=card.locator('#iwcForecast dd');
-  await expect(forecastValues.nth(2)).toHaveText('¥400');
-  await expect(forecastValues.nth(2)).toHaveCSS('color','rgb(180, 35, 24)');
-  await expect(forecastValues.nth(3)).toHaveText('¥33');
+  await expect(forecastValues).toHaveText(['¥1,400','¥28,000','¥-26,600','¥1,158','0.7%']);
+  await expect(forecastValues.nth(2)).not.toHaveClass(/iwc-budget-over/);
   await expect(forecastValues.nth(3)).not.toHaveClass(/iwc-budget-over/);
   await expect(card.locator('#iwcForecast')).toContainText('月末予測（未入力は0円扱い）');
   await expect(card.locator('#iwcForecast .iwc-panel-note')).toHaveCount(0);
@@ -114,13 +113,13 @@ test('廃棄分析の3面は保存済み実績を読み込み、カード寸法�
   await page.locator('#haikiSaveBtn').click();
   await expect(card.locator('#iwcForecast')).toContainText('¥2,800');
 
-  // Use committed amounts and the same ¥1,000 monthly budget at each boundary.
+  // Use committed amounts and the same ¥28,000 monthly budget at each boundary.
   await page.setViewportSize({width:740,height:850});
   const usage=card.locator('.iwc-budget-usage');
   await page.evaluate(()=>document.documentElement.classList.add('dark'));
   await checkForecastLabelStyle();
-  for(const [amount,tone,shown] of [[799,'green','79.9%'],[800,'orange','80.0%'],
-    [999,'orange','99.9%'],[1000,'red','100.0%'],[1050,'red','105.0%']]){
+  for(const [amount,tone,shown] of [[22372,'green','79.9%'],[22400,'orange','80.0%'],
+    [27972,'orange','99.9%'],[28000,'red','100.0%'],[29400,'red','105.0%']]){
     await page.evaluate(amount=>{
       const rows=store.data['2026']['2月'];
       for(const row of rows.slice(0,4)){
@@ -136,12 +135,12 @@ test('廃棄分析の3面は保存済み実績を読み込み、カード寸法�
     const bar=usage.getByRole('progressbar',{name:'予算消化率'});
     await expect(bar).toBeInViewport();
     await expect(bar).toHaveAttribute('aria-valuetext',shown);
-    await expect.poll(()=>bar.evaluate(node=>node.value)).toBe(Math.min(amount/1000*100,100));
+    await expect.poll(()=>bar.evaluate(node=>node.value)).toBe(Math.min(amount/28000*100,100));
     await expect(usage.locator('.iwc-budget-usage-value')).toHaveText(shown);
-    if(amount>=1000){
+    if(amount>=28000){
       await expect(usage.locator('.iwc-budget-usage-value')).toHaveCSS('color','rgb(252, 165, 165)');
       await expect(forecastValues.nth(3)).toHaveText('¥0');
-      if(amount===1000)await expect(forecastValues.nth(3)).not.toHaveClass(/iwc-budget-over/);
+      if(amount===28000)await expect(forecastValues.nth(3)).not.toHaveClass(/iwc-budget-over/);
       else await expect(forecastValues.nth(3)).toHaveCSS('color','rgb(252, 165, 165)');
     }
   }
@@ -167,8 +166,8 @@ test('過去月の廃棄実績は選択店舗の保存済み現行予算と比�
     store.years=['2026'];
     store.data={'2026':blankYearData('2026')};
     const january=store.data['2026']['1月'][0];
-    january.haiki[HAIKI_CATS[0]]=600;
-    january.廃棄金額=600;
+    january.haiki[HAIKI_CATS[0]]=620;
+    january.廃棄金額=620;
     store.haikibudget={total:1000,cats:blankHaiki()};
     const peer=structuredClone(store);
     peer.name='架空の別店舗';
@@ -186,6 +185,7 @@ test('過去月の廃棄実績は選択店舗の保存済み現行予算と比�
   const metrics=panel.locator('dt');
   const values=panel.locator('dd');
   const budgetModal=page.locator('#budgetModalBg');
+  const dailyLimit=page.locator('#haikiForm .hf-budget-total-row .hf-budget-limit');
   const editBudget=async value=>{
     await page.locator('#haikiBudgetEditBtn').click();
     const input=budgetModal.locator('#be_total');
@@ -197,34 +197,38 @@ test('過去月の廃棄実績は選択店舗の保存済み現行予算と比�
   await picker.fill('2026-01-05');
   await card.getByRole('button',{name:'月末予測',exact:true}).click();
   await expect(metrics).toHaveText(['月間実績','月間予算','予算との差','予算消化率']);
-  await expect(values).toHaveText(['¥600','¥1,000','¥-400','60.0%']);
+  await expect(dailyLimit).toHaveText('/ ¥1,000');
+  await expect(values).toHaveText(['¥620','¥31,000','¥-30,380','2.0%']);
   expect(await panel.locator('.iwc-forecast-metrics').evaluate(grid=>
     getComputedStyle(grid).gridTemplateColumns.split(' ').length)).toBe(2);
   await editBudget('500');
-  await expect(values).toHaveText(['¥600','¥1,000','¥-400','60.0%']);
+  await expect(values).toHaveText(['¥620','¥31,000','¥-30,380','2.0%']);
   await budgetModal.getByRole('button',{name:'キャンセル'}).click();
-  await expect(values).toHaveText(['¥600','¥1,000','¥-400','60.0%']);
+  await expect(values).toHaveText(['¥620','¥31,000','¥-30,380','2.0%']);
   for(const [budget,expected] of [
-    ['500',['¥600','¥500','¥100','120.0%']],
-    ['600',['¥600','¥600','¥0','100.0%']],
-    ['0',['¥600','—','—','—']]
+    ['10',['¥620','¥310','¥310','200.0%']],
+    ['20',['¥620','¥620','¥0','100.0%']],
+    ['0',['¥620','—','—','—']]
   ]){
     await editBudget(budget);
     await budgetModal.getByRole('button',{name:'保存する'}).click();
     await expect(values).toHaveText(expected);
-    if(budget==='500')await expect(values.nth(2)).toHaveCSS('color','rgb(180, 35, 24)');
+    if(budget==='0')await expect(dailyLimit).toHaveCount(0);
+    else await expect(dailyLimit).toHaveText('/ ¥'+budget);
+    if(budget==='10')await expect(values.nth(2)).toHaveCSS('color','rgb(180, 35, 24)');
     else await expect(values.nth(2)).not.toHaveClass(/iwc-budget-over/);
   }
 
   await page.locator('#storeSel').selectOption('waste-budget-other-shop');
   await picker.fill('2026-01-05');
-  await expect(values).toHaveText(['¥350','¥500','¥-150','70.0%']);
+  await expect(values).toHaveText(['¥350','¥15,500','¥-15,150','2.3%']);
+  await expect(dailyLimit).toHaveText('/ ¥500');
   await page.setViewportSize({width:740,height:850});
   await page.evaluate(()=>document.documentElement.classList.add('dark'));
   await expect(panel.getByText('月間予算',{exact:true})).toBeVisible();
   await picker.fill('2026-02-05');
   await expect(metrics).toHaveText(['月末予測','月間予算','予算との差','残り1日当たり予算','予算消化率']);
-  await expect(values).toHaveText(['—','¥500','—','—','—']);
+  await expect(values).toHaveText(['—','¥14,000','—','—','—']);
   await expect(panel.locator('.iwc-budget-usage')).toHaveAttribute('data-tone','unknown');
   await expect(panel.locator('.iwc-budget-usage-track')).toBeVisible();
   await expect(panel.getByRole('progressbar')).toHaveCount(0);

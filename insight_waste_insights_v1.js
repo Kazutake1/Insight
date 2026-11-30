@@ -90,7 +90,7 @@
     }).filter(function(item){return item.diff>0;}).sort(function(a,b){return b.diff-a.diff||a.index-b.index;});}
     ranks('iwcIncrease',rising,function(item){return item.displayAmount;},c.throughDay===0?note:prevOK?(curOK?'増加カテゴリなし':'当年データなし'):'前年の比較データなし');
   }
-  function summarize(rows,categories,year,month,budget,today){
+  function summarize(rows,categories,year,month,dailyBudget,today){
     var days=new Date(year,month+1,0).getDate();
     var monthStart=new Date(year,month,1);
     var currentStart=new Date(today.getFullYear(),today.getMonth(),1);
@@ -107,7 +107,8 @@
         totals[index][weekday]+=amount;
       });
     }
-    var limit=period==='future'?0:number(budget);
+    var monthlyBudget=number(dailyBudget)*days;
+    var limit=period==='future'?0:number(monthlyBudget);
     var remainingDays=days-throughDay;
     var forecast=period==='current'&&total>0?total/throughDay*days:null;
     var actual=period==='past'&&!Number.isFinite(total)?0:total;
