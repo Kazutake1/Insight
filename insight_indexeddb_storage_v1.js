@@ -8,7 +8,7 @@
   const recordKey='current';
   const storeName='snapshots';
   // Pin the version exercised by the Draft migration. It must be updated with the release that enables it.
-  const migrationBuild='20261130-monthly-waste-budget-build-170';
+  const migrationBuild='20261130-waste-budget-layout-build-171';
   const migrationFeatures='e0063fc4';
 
   function parse(raw){
