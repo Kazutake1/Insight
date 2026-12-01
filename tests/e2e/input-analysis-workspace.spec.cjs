@@ -23,7 +23,7 @@ for(const dark of [false,true]){
       const current=store.data['2026']['2月'][0];
       current.売上=200;
       current.客数=300;
-      current.haiki[HAIKI_CATS[0]]=800;
+      for(const category of HAIKI_CATS)current.haiki[category]=100;
       current.廃棄金額=800;
       const peer=structuredClone(store);
       peer.name='架空の別店舗';
@@ -78,9 +78,32 @@ for(const dark of [false,true]){
     await expect(host.locator('#iwcRow')).toBeVisible();
     const donut=host.locator('#iwcDonut');
     await expect.poll(()=>donut.evaluate(canvas=>Chart.getChart(canvas)?.width??0)).toBeGreaterThan(0);
-    await expect(host.locator('#iwcLegend')).toContainText('¥800');
+    const legend=host.locator('#iwcLegend');
+    await expect(legend).toContainText('¥800');
+    await expect(legend.locator('.donut-leg')).toHaveCount(8);
+    for(const width of [1194,1600]){
+      await page.setViewportSize({width,height:834});
+      const dimensions=await host.locator('#iwcRow').evaluate(row=>{
+        const bounds=row.getBoundingClientRect();
+        const [breakdown,analysis]=[...row.children].map(card=>card.getBoundingClientRect());
+        const donut=row.querySelector('.iwc-donut-wrap').getBoundingClientRect();
+        const legend=row.querySelector('#iwcLegend');
+        return {
+          cardWidths:[breakdown.width,analysis.width],
+          fullWidth:Math.abs(bounds.width-breakdown.width)<1&&Math.abs(bounds.width-analysis.width)<1,
+          heights:[breakdown.height,analysis.height],
+          gap:analysis.top-breakdown.bottom,
+          donutWidth:donut.width,
+          legendFits:legend.scrollHeight<=legend.clientHeight+1&&legend.scrollWidth<=legend.clientWidth+1
+        };
+      });
+      expect(dimensions).toMatchObject({fullWidth:true,heights:[340,340],gap:16,legendFits:true});
+      expect(dimensions.cardWidths[0]).toBeGreaterThan(480);
+      expect(dimensions.donutWidth).toBeGreaterThanOrEqual(190);
+    }
+    await page.setViewportSize({width:1194,height:834});
     await host.getByRole('button',{name:'割合',exact:true}).click();
-    await expect(host.locator('#iwcLegend')).toContainText('100.0%');
+    await expect(legend.locator('.donut-val')).toHaveText(Array(8).fill('12.5%'));
     await host.getByRole('button',{name:'月末予測'}).click();
     await expect(host.locator('#iwcForecast')).toHaveAttribute('aria-hidden','false');
     await host.getByRole('button',{name:'カテゴリー・曜日別'}).click();

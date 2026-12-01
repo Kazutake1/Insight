@@ -33,7 +33,7 @@ test('Index shellはinline script/styleを持たず外部assetへ分離する',(
   assert.match(boot,/fetch\('\.\/Index\.html\?insight_probe='/);
   assert.match(loader,/fetch\('\.\/insight_shell_loader_v1\.js\?insight_manifest_probe='/);
   assert.match(loader,/document\.open\(\);document\.write\(html\);document\.close\(\)/);
-  assert.match(loader,/fetch\('\.\/insight_payload_source_v1\.html\?v=20261201-input-analysis-workspace-1'/);
+  assert.match(loader,/fetch\('\.\/insight_payload_source_v1\.html\?v=20261201-waste-analysis-expand-1'/);
   assert.doesNotMatch(index+loader,/pako|insight_payload_v1_part0/);
   assert.match(css,/#loading\{/);
 });
@@ -45,7 +45,7 @@ test('canonical payloadはinline script/styleを持たず外部assetを順序固
   const aiPresentation=read('insight_ai_presentation_v1.js');
   const readability=read('insight_readability_v1.js');
   const css=read('insight_payload_core_v1.css');
-  assert.match(payload,/insight_payload_core_v1\.css\?v=20261201-input-analysis-workspace-1/);
+  assert.match(payload,/insight_payload_core_v1\.css\?v=20261201-waste-analysis-expand-1/);
   assert.match(payload,/insight_payload_core_v1\.js\?v=20261201-sales-input-calendar-reference-3/);
   assert.doesNotMatch(core,/label\.style\.color/);
   assert.doesNotMatch(core,/msg\.style\.display/);
@@ -369,12 +369,12 @@ test('STEP17の可読性CSSは独立moduleで主要ページへ横展開する',
   assert.match(css,/\.monthly-ops-title\{font-size:14px!important\}/);
   assert.match(css,/\.monthly-ops-saved\{font-size:12px!important\}/);
   assert.match(css,/#aiInputAnalysisCards #issRow \.iss-stat,#aiInputAnalysisCards #ikyRow \.iky-stat\{font-size:13px!important/);
-  assert.match(css,/#iwcRow \.iwc-kpi-value\{font-size:16px!important/);
+  assert.match(css,/#iwcRow \.iwc-kpi-value\{font-size:18px!important/);
   assert.doesNotMatch(readability,/#aiInputAnalysisCards #issRow|#aiInputAnalysisCards #ikyRow|#iwcRow/);
   assert.match(css,/#aiInputAnalysisCards #issRow \.iss-title,#aiInputAnalysisCards #ikyRow \.iky-title\{font-size:15px!important\}/);
   assert.match(css,/#aiInputAnalysisCards #issRow \.iss-note,#aiInputAnalysisCards #ikyRow \.iky-note\{font-size:12px!important;line-height:1\.5!important\}/);
-  assert.match(css,/#iwcRow\{--iwc-height:178px!important\}/);
-  assert.match(css,/#iwcRow \.iwc-rank-line\{font-size:11px!important;line-height:1\.35!important\}/);
+  assert.match(css,/#iwcRow\{display:grid;grid-template-columns:minmax\(0,1fr\);gap:16px/);
+  assert.match(css,/#iwcRow \.iwc-rank-line\{font-size:13px!important;line-height:1\.35!important\}/);
   assert.doesNotMatch(readability,/#pageSales #issDailyAverage|#pageKyaku #ikyDailyAverage|#pageSales \.table-card|#pageKyaku \.table-card|#pageHaiki \.table-card/);
   assert.match(css,/#pageSales #issDailyAverage,#pageKyaku #ikyDailyAverage\{font-size:12\.5px!important;line-height:1\.45!important\}/);
   assert.match(css,/#pageSales \.table-card,#pageKyaku \.table-card,#pageHaiki \.table-card\{font-size:13px!important\}/);

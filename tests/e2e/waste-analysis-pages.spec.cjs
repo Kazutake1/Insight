@@ -84,7 +84,7 @@ test('廃棄分析の3面は保存済み実績を読み込み、カード寸法�
         return {fontSize:style.fontSize,usesSecondaryColor:computedColor===color.fillStyle};
       });
     });
-    expect(expected).toEqual(Array.from({length:5},()=>({fontSize:'12px',usesSecondaryColor:true})));
+    expect(expected).toEqual(Array.from({length:5},()=>({fontSize:'13px',usesSecondaryColor:true})));
   }
   await checkForecastLabelStyle();
   const budgetPanel=card.locator('#iwcForecast');
@@ -110,7 +110,11 @@ test('廃棄分析の3面は保存済み実績を読み込み、カード寸法�
   await expect(table.getByRole('row',{name:/米飯/})).toContainText('100');
   expect((await card.boundingBox()).height).toBe(initial.height);
   expect((await card.boundingBox()).width).toBe(initial.width);
-  expect(await card.locator('#iwcWeekdays').evaluate(pane=>pane.scrollHeight>pane.clientHeight)).toBe(true);
+  const tableLayout=await card.locator('#iwcWeekdays').evaluate(pane=>({
+    verticalOverflow:pane.scrollHeight-pane.clientHeight,
+    horizontalOverflow:pane.scrollWidth-pane.clientWidth
+  }));
+  expect(tableLayout).toEqual({verticalOverflow:0,horizontalOverflow:0});
 
   const client=browserName==='chromium'?await page.context().newCDPSession(page):null;
   async function swipe(dx,dy){
