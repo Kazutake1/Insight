@@ -92,8 +92,13 @@ test('売上入力カレンダーを表示し、日付ごとの売上・買上�
   await expect(sales(11)).toHaveValue('2,000');
   await expect(items(12)).toHaveValue('2.50');
   // Other dates remain unsaved while the selected date is cleared.
+  await sales(12).click();
   await sales(12).fill('43');
+  await items(12).click();
   await items(12).fill('2.75');
+  await items(12).blur();
+  await expect(sales(12)).toHaveValue('43');
+  await expect(items(12)).toHaveValue('2.75');
   await card(12).getByRole('button',{name:/12日 天気を変更/}).click();
   await page.locator('#salesWeatherDialog').getByRole('button',{name:'雨',exact:true}).click();
   const expectOtherDraft=async()=>{

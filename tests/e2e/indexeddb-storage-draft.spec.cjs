@@ -6,7 +6,7 @@ test.beforeEach(async({page})=>{
     if(!location.pathname.endsWith('-fixture'))return;
     window.__INSIGHT_SHELL_VERSION__=build;
     window.__INSIGHT_FEATURE_SIGNATURE__=features;
-  },{build:'20261201-sales-input-calendar-build-175',features:'0387a12c'});
+  },{build:'20261201-sales-input-calendar-clear-build-175',features:'4f9e55ab'});
   await page.route(/https:\/\/(www\.jma\.go\.jp|[^/]*api\.open-meteo\.com)\//,route=>route.abort());
 });
 // The fixture server uses HTTP; keep the rest of the shell's CSP in effect.
@@ -402,6 +402,10 @@ for(const failure of ['quota','readback','tab close']){
     await page.evaluate(iso=>InsightInputDayNav.select('sales',iso),seed.iso);
     const sales=page.locator('#sf_売上');
     await fillCombinedInput(sales,'777');
+    // Confirm only the expected sales-value validation before fault injection.
+    await page.evaluate(()=>{window.confirm=message=>message.startsWith('⚠️ 入力値の確認');});
+    await sales.blur();
+    await expect(sales).toHaveValue('777');
     const peer=await openStoreSwitchPeer(context);
     try{
       await page.evaluate(failure=>{
@@ -1244,7 +1248,7 @@ for(const screen of dailyClearScreens){
 
 for(const outcome of ['success','conflict','readback failure']){
   test('sales calendar keeps other unsaved days on selected-day clear: '+outcome,async({page,context})=>{
-    const seed=await openQuickInputPreview(page,{followMonthlyInputs:true,seedDailyClear:true});
+    const seed=await openQuickInputPreview(page,{followMonthlyInputs:true,seedDailyClear:true,seedHours:true});
     await page.locator('#nav2').click();
     await page.evaluate(iso=>InsightInputDayNav.select('sales',iso),seed.iso);
     const otherDay=seed.day+1;
@@ -3380,8 +3384,8 @@ test('a fully restarted browser keeps the adopted revision and holds the legacy 
       const page=context.pages()[0]??await context.newPage();
       await page.goto(url);
       await page.evaluate(()=>{
-        window.__INSIGHT_SHELL_VERSION__='20261201-sales-input-calendar-build-175';
-        window.__INSIGHT_FEATURE_SIGNATURE__='0387a12c';
+        window.__INSIGHT_SHELL_VERSION__='20261201-sales-input-calendar-clear-build-175';
+        window.__INSIGHT_FEATURE_SIGNATURE__='4f9e55ab';
       });
       await page.addScriptTag({url:new URL('/insight_indexeddb_storage_v1.js',url).href});
       return {context,page};
@@ -3417,7 +3421,7 @@ async function openLegacyPwaFixture(page){
     contentType:'text/html',body:'<!doctype html><title>Fictional online migration page</title>'
   }));
   await page.route('**/tests/e2e/fixtures/Index.html?insight_migration_probe=*',route=>route.fulfill({
-    contentType:'text/html',body:'<!doctype html><meta name="insight-shell-version" content="20261201-sales-input-calendar-build-175">'
+    contentType:'text/html',body:'<!doctype html><meta name="insight-shell-version" content="20261201-sales-input-calendar-clear-build-175">'
   }));
   await page.goto(legacyPwaFixture);
   await page.addScriptTag({url:'/insight_indexeddb_storage_v1.js'});
@@ -3642,7 +3646,7 @@ test('cached legacy shell runs with its origin unavailable and adopted startup s
 });
 
 test('migration enforces the pinned environment before and after backup confirmation',async({page})=>{
-  const fixture='/forced-migration-gate-fixture',build='20261201-sales-input-calendar-build-175';
+  const fixture='/forced-migration-gate-fixture',build='20261201-sales-input-calendar-clear-build-175';
   await page.route('**'+fixture,route=>route.fulfill({
     contentType:'text/html',body:'<!doctype html><title>Fictional forced migration fixture</title>'
   }));
