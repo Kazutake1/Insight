@@ -67,12 +67,13 @@ test('廃棄入力の8分類は今日の入力のデザインを使い、式入�
 
   for(const width of [1194,740]){
     await page.setViewportSize({width,height:850});
-    const layout=await page.locator('#haikiForm .hf-waste-grid').evaluate(grid=>{
-      const fields=Array.from(grid.querySelectorAll('input'),input=>input.getBoundingClientRect());
+    await expect.poll(()=>page.locator('#haikiForm .hf-waste-grid').evaluate(grid=>{
+      const inputs=Array.from(grid.querySelectorAll('input'));
+      if(!grid.isConnected||inputs.length!==8||!grid.checkVisibility({visibilityProperty:true}))return null;
+      const fields=inputs.map(input=>input.getBoundingClientRect());
       const rect=grid.getBoundingClientRect();
       return {columns:[...new Set(fields.map(field=>Math.round(field.right)))].length,
         fit:fields.every(field=>field.width>25&&field.left>=rect.left&&field.right<=rect.right+1)};
-    });
-    expect(layout).toEqual({columns:2,fit:true});
+    })).toEqual({columns:2,fit:true});
   }
 });

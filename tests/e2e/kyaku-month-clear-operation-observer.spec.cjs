@@ -10,9 +10,13 @@ async function openFictionalKyaku(page,{observerMissing=false,cancel=false}={}){
       route.fulfill({status:404,contentType:'text/plain',body:'FICTIONAL observer unavailable'}));
   }
   await page.goto('/Index.html',{waitUntil:'domcontentloaded'});
-  await page.waitForFunction(()=>typeof clearKyakuMonth==='function'&&
+  // The shell rewrites the document. The observer initializes at the payload's DOMContentLoaded.
+  await page.waitForFunction(()=>document.readyState==='complete'&&document.getElementById('pageKyaku')&&
+    typeof clearKyakuMonth==='function'&&
     typeof InsightKyakuMonthClearObserverV0!=='undefined'&&
     typeof InsightKyakuMonthClearObserverV0.getStatus==='function');
+  expect(await page.evaluate(()=>InsightKyakuMonthClearObserverV0.getStatus()))
+    .toMatchObject(observerMissing?{state:'UNAVAILABLE',activeCount:null}:{state:'IDLE_OBSERVED',activeCount:0});
   await page.evaluate(({cancel})=>{
     const initial=JSON.parse(JSON.stringify(allStores.stores[allStores.current]));
     const y=editYear.kyaku,m=editMonth.kyaku;
