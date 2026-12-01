@@ -5096,8 +5096,9 @@ for(const navigation of ['sidebar','programmatic','period']){
       if(navigation==='sidebar')await page.locator('#nav1').click();
       else if(navigation==='programmatic')await page.evaluate(()=>gotoNav(1));
       else await page.evaluate(()=>{
-        const next=new Date(Number(editYear.sales),MONTHS.indexOf(editMonth.sales)+1,1);
-        InsightInputPeriodControls.apply({type:'sales',label:'売上'},next.getFullYear(),next.getMonth()+1);
+        const month=MONTHS.indexOf(editMonth.sales)+1;
+        const otherMonth=month===12?11:month+1;
+        InsightInputPeriodControls.apply({type:'sales',label:'売上'},Number(editYear.sales),otherMonth);
       });
     }
     await navigate();

@@ -1,6 +1,7 @@
 const {test,expect}=require('@playwright/test');
 
 async function openFictionalQuickSave(page,{missingObserver=false,cancel=false}={}){
+  await page.clock.setFixedTime(new Date(2026,10,13,12));
   await page.route('**/Index.html*',async route=>{
     const response=await route.fetch();
     await route.fulfill({response,body:(await response.text()).replace(/;?\s*upgrade-insecure-requests/g,'')});
@@ -15,8 +16,7 @@ async function openFictionalQuickSave(page,{missingObserver=false,cancel=false}=
     typeof window.saveQuick==='function'&&window.InsightEvents&&window.InsightDateContext);
   await page.evaluate(({cancel})=>{
     const current=InsightDateContext.getSelectedInfo();
-    const selectedDay=current.day===1?2:1;
-    InsightDateContext.setSelectedDate(new Date(Number(current.fy),current.mIdx,selectedDay));
+    InsightDateContext.setSelectedDate(new Date(Number(current.fy),current.mIdx,1));
     const t=InsightDateContext.getSelectedInfo();
     const initial=JSON.parse(JSON.stringify(allStores.stores[allStores.current]));
     initial.name='FICTIONAL Quick Selected Day Store';
@@ -125,7 +125,7 @@ test('FICTIONAL actual Quick save button stays ACTIVE across shared weather/core
 
 test('FICTIONAL rapid legacy saves restart the two second button feedback',async({page})=>{
   await prepareForm(page);
-  const start=new Date();
+  const start=new Date(await page.evaluate(()=>Date.now()));
   await page.clock.install({time:start});
   await page.clock.pauseAt(new Date(start.getTime()+1000));
   const button=page.locator('#quickSaveBtn');

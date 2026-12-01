@@ -2997,6 +2997,7 @@ test('イベント実績の催事は場所選択なしで過去開催を参照�
 });
 
 test('催事8日間は同じ便別カードを7日ごとに折り返し、1日開催には期間一覧を表示しない',async({page})=>{
+  await page.clock.setFixedTime(new Date(2026,10,12,12));
   const errors=await openInsight(page);
   await page.evaluate(()=>{
     const store=allStores.stores[allStores.current];
