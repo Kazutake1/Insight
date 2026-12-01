@@ -134,9 +134,9 @@ test('AI legacy main margin and typography are shadowed by preserved important w
 
 test('readability important cascade wins over inactive sale/customer and AI typography at all breakpoints',()=>{
   const winners=[
-    '#pageSales #issRow .iss-title,#pageKyaku #ikyRow .iky-title{font-size:15px!important}',
-    '#pageSales #issRow .iss-stat,#pageKyaku #ikyRow .iky-stat{font-size:13px!important}',
-    '#pageSales #issRow .iss-stat strong,#pageKyaku #ikyRow .iky-stat strong{font-size:20px!important}',
+    '#aiInputAnalysisCards #issRow .iss-title,#aiInputAnalysisCards #ikyRow .iky-title{font-size:15px!important}',
+    '#aiInputAnalysisCards #issRow .iss-stat,#aiInputAnalysisCards #ikyRow .iky-stat{font-size:13px!important}',
+    '#aiInputAnalysisCards #issRow .iss-stat strong,#aiInputAnalysisCards #ikyRow .iky-stat strong{font-size:20px!important}',
     '.ai-analysis-workspace .ai-analysis-card-title{font-size:13px!important}'
   ];
   for(const rule of winners){
@@ -144,23 +144,23 @@ test('readability important cascade wins over inactive sale/customer and AI typo
   }
   const superseded=[
     '.ai-analysis-workspace .ai-analysis-card-title{margin:0 0 9px;font-size:11px!important;',
-    '#pageSales #issRow .iss-title{font-size:13px;',
-    '#pageKyaku #ikyRow .iky-title{font-size:13px;',
-    '#pageSales #issRow .iss-stat strong{font-size:19px;',
-    '#pageKyaku #ikyRow .iky-stat strong{font-size:19px;',
-    'padding:2px 12px;font-size:11px;color:var(--text3)}#pageSales #issRow .iss-stat:first-child',
-    'padding:2px 12px;font-size:11px;color:var(--text3)}#pageKyaku #ikyRow .iky-stat:first-child',
-    '#pageSales #issRow .iss-stat{padding:2px 6px;font-size:10px}',
-    '#pageKyaku #ikyRow .iky-stat{padding:2px 6px;font-size:10px}',
-    '#pageSales #issRow .iss-stat strong{font-size:15px}',
-    '#pageKyaku #ikyRow .iky-stat strong{font-size:15px}'
+    '#aiInputAnalysisCards #issRow .iss-title{font-size:13px;',
+    '#aiInputAnalysisCards #ikyRow .iky-title{font-size:13px;',
+    '#aiInputAnalysisCards #issRow .iss-stat strong{font-size:19px;',
+    '#aiInputAnalysisCards #ikyRow .iky-stat strong{font-size:19px;',
+    'padding:2px 12px;font-size:11px;color:var(--text3)}#aiInputAnalysisCards #issRow .iss-stat:first-child',
+    'padding:2px 12px;font-size:11px;color:var(--text3)}#aiInputAnalysisCards #ikyRow .iky-stat:first-child',
+    '#aiInputAnalysisCards #issRow .iss-stat{padding:2px 6px;font-size:10px}',
+    '#aiInputAnalysisCards #ikyRow .iky-stat{padding:2px 6px;font-size:10px}',
+    '#aiInputAnalysisCards #issRow .iss-stat strong{font-size:15px}',
+    '#aiInputAnalysisCards #ikyRow .iky-stat strong{font-size:15px}'
   ];
   for(const old of superseded){
     assert.equal(css.includes(old),false,'obsolete overridden declaration must not return: '+old);
   }
   for(const rule of [
-    '@media(max-width:600px){#pageSales #issRow .iss-stat{padding:2px 6px}}',
-    '@media(max-width:600px){#pageKyaku #ikyRow .iky-stat{padding:2px 6px}}'
+    '@media(max-width:600px){#aiInputAnalysisCards #issRow .iss-stat{padding:2px 6px}}',
+    '@media(max-width:600px){#aiInputAnalysisCards #ikyRow .iky-stat{padding:2px 6px}}'
   ]){
     assert.equal(css.split(rule).length-1,1,'the distinct 600px padding must remain: '+rule);
   }
@@ -257,7 +257,7 @@ test('IWC cards retain the winning spacing, flex layout and ranking dimensions',
   const first=css.indexOf(early[0]),last=css.indexOf(final[0]);
   assert.ok(first>=0 && last>first,'IWC base/override precedence must stay the same');
   // Page-specific waste adjustment and readability typography remain untouched.
-  assert.ok(css.includes('#pageHaiki #iwcRow .iwc-card{height:calc(var(--iwc-height) + 50px)}'));
+  assert.ok(css.includes('#aiInputAnalysisCards #iwcRow .iwc-card{height:calc(var(--iwc-height) + 50px)}'));
   assert.ok(css.includes('#iwcRow .iwc-kpi-label{font-size:11.5px!important;line-height:1.2!important}'));
 });
 
@@ -317,7 +317,7 @@ test('waste KPI cards inherit effective important typography without shadowed no
   const start=css.indexOf('/* STEP5 CSP: waste insights CSS externalized. */');
   const end=css.indexOf('/* STEP5 CSP: sales insights and input period selector CSS externalized. */');
   assert.ok(start>=0 && end>=0 && end<start,'waste CSS section boundaries must remain');
-  const waste=css.slice(start).split('#iwcRow.iwc-height-tall{')[0];
+  const waste=css.slice(start).split('#iwcRow .iwc-donut-color-0{')[0];
   for(const selector of [
     '.iwc-title','.iwc-sub','.iwc-total','.iwc-total strong','.iwc-kpi-label',
     '.iwc-rank-title','.iwc-rank-line','.iwc-increase-percent','.iwc-empty'
@@ -332,14 +332,14 @@ test('waste KPI cards inherit effective important typography without shadowed no
 test('waste KPI keeps 16px important font size without shadowed normal sizes',()=>{
   const winning='#iwcRow .iwc-kpi-value{font-size:16px!important}';
   const normal='#iwcRow .iwc-kpi-value{line-height:1.1}';
-  const page='#pageHaiki #iwcRow .iwc-kpi-value{line-height:1.3}';
+  const page='#aiInputAnalysisCards #iwcRow .iwc-kpi-value{line-height:1.3}';
   const final='#iwcRow .iwc-kpi-value{font-weight:800;white-space:nowrap;color:var(--text);line-height:1.2;}';
   for(const rule of [winning,normal,page,final])assert.equal(css.split(rule).length-1,1,'preserve waste KPI cascade rule: '+rule);
   assert.ok(css.indexOf(winning)<css.indexOf(normal)&&css.indexOf(normal)<css.indexOf(page)&&css.indexOf(page)<css.indexOf(final),
     'preserve original waste KPI CSS order');
   assert.equal(css.includes('#iwcRow .iwc-kpi-value{font-size:13px;'),false);
-  assert.equal(css.includes('#pageHaiki #iwcRow .iwc-kpi-value{font-size:15px;'),false);
-  const declarations=[...css.matchAll(/#(?:pageHaiki #)?iwcRow \.iwc-kpi-value\{([^}]*)\}/g)].map(match=>match[1]);
+  assert.equal(css.includes('#aiInputAnalysisCards #iwcRow .iwc-kpi-value{font-size:15px;'),false);
+  const declarations=[...css.matchAll(/#(?:aiInputAnalysisCards #)?iwcRow \.iwc-kpi-value\{([^}]*)\}/g)].map(match=>match[1]);
   assert.equal(declarations.length,4,'keep all waste KPI declarations');
   assert.deepEqual(declarations.filter(value=>/font-size:/.test(value)),['font-size:16px!important']);
 });

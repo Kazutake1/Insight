@@ -1,9 +1,9 @@
-/* 廃棄入力ページ専用。既存データとダッシュボードの廃棄カテゴリ・配色を共用する。 */
+/* 廃棄分析。ダッシュボードの廃棄カテゴリ・配色を共用する。 */
 (function(){
   'use strict';
   if(window.__insightWasteInsightsV1)return;
   window.__insightWasteInsightsV1=true;
-  var chart=null,mode='amount',rankTab='share';
+  var chart=null,pendingDonut=null,mode='amount',rankTab='share';
 
   function number(v){var n=Number(v);return Number.isFinite(n)&&n>0?n:0;}
   function yen(v){return '¥'+Math.round(v).toLocaleString('ja-JP');}
@@ -14,7 +14,7 @@
     (rows||[]).forEach(function(row){cats().forEach(function(cat,i){totals[i]+=number(row&&row.haiki&&row.haiki[cat]);});});
     return totals;
   }
-  window.InsightWasteInsights={sumCategories:sums, summarize, refreshBreakdown};
+  window.InsightWasteInsights={sumCategories:sums, summarize, refreshBreakdown, drawPendingDonut};
 
   function context(){
     var year=String(editYear.haiki||''),month=editMonth.haiki||'',previousYear=String(Number(year)-1);
@@ -265,14 +265,18 @@
     });
   }
 
-  function syncHeight(){
-    var bar=document.getElementById('haikiChartCard'),row=document.getElementById('iwcRow');if(!bar||!row)return;
-    var height=bar.getBoundingClientRect().height;
-    row.classList.toggle('iwc-height-tall',height>=198);
-    if(chart)chart.resize();
+  function drawPendingDonut(){
+    if(!pendingDonut||!document.body.classList.contains('ai-analysis-open'))return;
+    if(typeof pendingAIAnalysisRender!=='undefined'&&pendingAIAnalysisRender)return;
+    var wrap=document.querySelector('#iwcRow .iwc-donut-wrap');
+    if(!wrap||!wrap.offsetWidth||!wrap.offsetHeight)return;
+    graph(pendingDonut);
+    pendingDonut=null;
   }
+
   function mount(){
-    var page=document.getElementById('pageHaiki'),form=page&&page.querySelector('.table-card');if(!form)return false;
+    var host=document.getElementById('aiInputAnalysisCards');
+    if(!host)return false;
     if(document.getElementById('iwcRow'))return true;
     var row=el('div');row.id='iwcRow';
     row.innerHTML=`<section class="iwc-card" aria-label="廃棄内訳"><div class="iwc-head"><div><div class="iwc-title">廃棄内訳</div><div class="iwc-sub" id="iwcMonth">月合計（保存済み）</div></div><div class="iwc-switch"><button type="button" data-iwc-mode="amount" class="active">金額</button><button type="button" data-iwc-mode="percent">割合</button></div></div><div class="iwc-donut-inner"><div class="iwc-donut-wrap"><canvas id="iwcDonut" role="img" aria-label="カテゴリ別廃棄内訳"></canvas></div><div id="iwcLegend" class="iwc-legends"></div></div></section>
@@ -287,7 +291,7 @@
       <button type="button" data-iwc-page="1" aria-controls="iwcForecast" aria-label="月末予測" aria-current="false"></button>
       <button type="button" data-iwc-page="2" aria-controls="iwcWeekdays" aria-label="カテゴリー・曜日別" aria-current="false"></button>
     </div></section>`;
-    form.parentNode.insertBefore(row,form);
+    row.hidden=true;host.append(row);
     mountPages(row.querySelector('.iwc-analysis-pages'));
     row.querySelectorAll('[data-iwc-mode]').forEach(function(button){button.addEventListener('click',function(){
       mode=button.dataset.iwcMode;
@@ -301,14 +305,14 @@
       });
       row.querySelectorAll('[data-iwc-rank-panel]').forEach(function(panel){panel.hidden=panel.dataset.iwcRankPanel!==rankTab;});
     });});
-    var bar=document.getElementById('haikiChartCard');if(bar&&typeof ResizeObserver!=='undefined')new ResizeObserver(syncHeight).observe(bar);
     return true;
   }
   function refresh(){
     if(typeof store==='undefined'||typeof editYear==='undefined'||!editYear.haiki||!editMonth.haiki||!mount())return;
     var data=context(),subtitle=document.getElementById('iwcMonth');if(subtitle)subtitle.textContent=data.month+' 月合計（保存済み）';
     legend(data);analysis(data);refreshBreakdown();
-    requestAnimationFrame(function(){syncHeight();graph(data);});
+    pendingDonut=data;
+    requestAnimationFrame(drawPendingDonut);
   }
   if(window.InsightHooks){
     window.InsightHooks.on('input:table:after','waste-insights-table',function(ctx){if(ctx.args[0]==='haiki')refresh();},40);

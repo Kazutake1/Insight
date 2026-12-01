@@ -1,4 +1,4 @@
-/* 売上入力ページ専用：前年同月比較と入力済日の平均売上。 */
+/* 売上の前年同月比較と入力済日の平均売上。 */
 (function(){
   'use strict';
   if(window.__insightSalesInsightsV1)return;
@@ -17,13 +17,13 @@
     if(cls)node.classList.add(cls);
   }
   function mount(){
-    var table=page.querySelector('.table-card');
-    if(!table)return false;
+    var host=document.getElementById('aiInputAnalysisCards');
+    if(!host)return false;
     if(document.getElementById('issRow'))return true;
     var row=document.createElement('div');
     row.id='issRow';
     row.innerHTML='<section class="iss-card" aria-label="前年同月比較"><div class="iss-title">前年同月比較</div><div class="iss-stats"><div class="iss-stat"><span>売上前年比</span><strong id="issYoy">—</strong></div><div class="iss-stat"><span>入力済日数</span><strong id="issDays">—</strong></div><div class="iss-stat"><span>平均売上差</span><strong id="issAvgDiff">—</strong></div></div><div class="iss-note" id="issCompareNote"></div></section>';
-    table.parentNode.insertBefore(row,table);
+    row.hidden=true;host.append(row);
     return true;
   }
   function syncChartSummary(){

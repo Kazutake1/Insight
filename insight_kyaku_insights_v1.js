@@ -1,4 +1,4 @@
-/* 客数入力ページ専用：前年同月比較を表示する。 */
+/* 客数の前年同月比較と入力済日の平均客数。 */
 (function(){
   'use strict';
   if(window.__insightKyakuInsightsV1)return;
@@ -10,11 +10,12 @@
   function numeric(v){var n=Number(v);return Number.isFinite(n)&&n>0?n:0;}
   function label(id,value,cls){var node=document.getElementById(id);if(!node)return;node.textContent=value;node.classList.remove('up','down');if(cls)node.classList.add(cls);}
   function mount(){
-    var calendar=document.getElementById('kyakuGridWrap');if(!calendar)return false;
+    var host=document.getElementById('aiInputAnalysisCards');
+    if(!host)return false;
     if(document.getElementById('ikyRow'))return true;
     var row=document.createElement('div');row.id='ikyRow';
     row.innerHTML='<section class="iky-card" aria-label="前年同月比較"><div class="iky-title">前年同月比較</div><div class="iky-stats"><div class="iky-stat"><span>客数前年比</span><strong id="ikyYoy">—</strong></div><div class="iky-stat"><span>入力済日数</span><strong id="ikyDays">—</strong></div><div class="iky-stat"><span>平均客数差</span><strong id="ikyAvgDiff">—</strong></div></div><div class="iky-note" id="ikyCompareNote"></div></section>';
-    calendar.parentNode.insertBefore(row,calendar);
+    row.hidden=true;host.append(row);
     return true;
   }
   function syncChartSummary(){
