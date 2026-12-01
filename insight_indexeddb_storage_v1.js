@@ -8,7 +8,7 @@
   const recordKey='current';
   const storeName='snapshots';
   // Pin the version exercised by the Draft migration. It must be updated with the release that enables it.
-  const migrationBuild='20261201-sales-day-sync-build-176';
+  const migrationBuild='20261201-today-input-cards-build-177';
   const migrationFeatures='7ab2d554';
 
   function parse(raw){
