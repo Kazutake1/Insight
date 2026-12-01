@@ -337,9 +337,24 @@ test('combined input session preserves the draft at month and year boundaries',a
   const status=page.locator('#salesSaveBtn + [role=status]');
   await button.click();
   await expect(status).toHaveText('保存する変更はありません。');
+  // Accept the UI warning so the unsafe integer reaches the independent persistence guard.
+  await page.evaluate(()=>{
+    window.unsafeSalesWarnings=[];
+    window.confirm=message=>{
+      window.unsafeSalesWarnings.push(message);
+      return message.startsWith('⚠️ 入力値の確認')&&message.includes('非常に大きい値');
+    };
+  });
   await fillCombinedInput(sales,'9007199254740992');
+  await sales.blur();
+  const warnings=await page.evaluate(()=>window.unsafeSalesWarnings);
+  expect(warnings).toHaveLength(1);
+  expect(warnings[0]).toContain('非常に大きい値');
+  expect(await sales.evaluate(node=>drafts.sales[Number(node.dataset.ri)].売上)).toBe(9007199254740992);
   await button.click();
   await expect(status).toHaveText('売上の入力を確認してください。');
+  expect(await committedInput(page)).toEqual({revision:0,snapshot:JSON.parse(seed.raw)});
+  expect(await page.evaluate(()=>localStorage.getItem('insight_v11'))).toBe(seed.raw);
   await fillCombinedInput(sales,'777');
   await page.evaluate(()=>{
     window.periodPrompts=[];
