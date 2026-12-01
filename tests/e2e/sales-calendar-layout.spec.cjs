@@ -51,7 +51,7 @@ test('売上入力カレンダーを表示し、日付ごとの売上・買上�
   await expect(card(8)).toHaveClass(/sun-card/);
   await expect(calendar.getByText('祝日',{exact:true})).toHaveCount(0);
   await expect(page.locator('#salesChartCard')).toBeVisible();
-  await expect(page.locator('#issRow')).toBeVisible();
+  await expect(page.locator('#pageSales #issRow')).toHaveCount(0);
   for(const dark of [false,true]){
     await page.evaluate(enabled=>{
       document.documentElement.classList.toggle('dark',enabled);

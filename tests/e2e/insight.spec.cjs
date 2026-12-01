@@ -633,15 +633,16 @@ test('STEP17の文字階層をダッシュボード・入力・販売数・分�
   });
 
   await page.locator('#nav2').click();
-  await expect(page.locator('#pageSales #issRow .iss-card')).toBeVisible();
+  await page.locator('#aiAnalysisToggle').click();
+  await expect(page.locator('#aiInputAnalysisCards #issRow .iss-card')).toBeVisible();
   const salesType=await page.evaluate(()=>{
     const table=document.querySelector('#pageSales .table-card');
     const control=table&&table.querySelector('input,select,button');
     return {
-      title:getComputedStyle(document.querySelector('#pageSales #issRow .iss-title')).fontSize,
-      label:getComputedStyle(document.querySelector('#pageSales #issRow .iss-stat')).fontSize,
-      value:getComputedStyle(document.querySelector('#pageSales #issRow .iss-stat strong')).fontSize,
-      note:getComputedStyle(document.querySelector('#pageSales #issRow .iss-note')).fontSize,
+      title:getComputedStyle(document.querySelector('#aiInputAnalysisCards #issRow .iss-title')).fontSize,
+      label:getComputedStyle(document.querySelector('#aiInputAnalysisCards #issRow .iss-stat')).fontSize,
+      value:getComputedStyle(document.querySelector('#aiInputAnalysisCards #issRow .iss-stat strong')).fontSize,
+      note:getComputedStyle(document.querySelector('#aiInputAnalysisCards #issRow .iss-note')).fontSize,
       dailyAverage:getComputedStyle(document.querySelector('#pageSales #issDailyAverage')).fontSize,
       table:table?getComputedStyle(table).fontSize:null,
       control:control?getComputedStyle(control).fontSize:null
@@ -650,34 +651,33 @@ test('STEP17の文字階層をダッシュボード・入力・販売数・分�
   expect(salesType).toEqual({title:'15px',label:'13px',value:'20px',note:'12px',dailyAverage:'12.5px',table:'13px',control:'13px'});
 
   await page.locator('#nav3').click();
-  await expect(page.locator('#pageKyaku #ikyRow .iky-card')).toBeVisible();
+  await expect(page.locator('#aiInputAnalysisCards #ikyRow .iky-card')).toBeVisible();
   const customerType=await page.evaluate(()=>({
-    title:getComputedStyle(document.querySelector('#pageKyaku #ikyRow .iky-title')).fontSize,
-    label:getComputedStyle(document.querySelector('#pageKyaku #ikyRow .iky-stat')).fontSize,
-    value:getComputedStyle(document.querySelector('#pageKyaku #ikyRow .iky-stat strong')).fontSize,
-    note:getComputedStyle(document.querySelector('#pageKyaku #ikyRow .iky-note')).fontSize,
+    title:getComputedStyle(document.querySelector('#aiInputAnalysisCards #ikyRow .iky-title')).fontSize,
+    label:getComputedStyle(document.querySelector('#aiInputAnalysisCards #ikyRow .iky-stat')).fontSize,
+    value:getComputedStyle(document.querySelector('#aiInputAnalysisCards #ikyRow .iky-stat strong')).fontSize,
+    note:getComputedStyle(document.querySelector('#aiInputAnalysisCards #ikyRow .iky-note')).fontSize,
     dailyAverage:getComputedStyle(document.querySelector('#pageKyaku #ikyDailyAverage')).fontSize
   }));
   expect(customerType).toEqual({title:'15px',label:'13px',value:'20px',note:'12px',dailyAverage:'12.5px'});
 
-  // The 600px media rules change spacing, not readability font sizes:
-  // the base !important typography wins at both iPad and narrow widths.
+  // The narrower analysis column gives large values room to wrap.
   const priorViewport=page.viewportSize();
   await page.setViewportSize({width:600,height:834});
   const narrowType=await page.evaluate(()=>{
     const read=selector=>getComputedStyle(document.querySelector(selector));
     return {
-      salesLabel:read('#pageSales #issRow .iss-stat').fontSize,
-      salesValue:read('#pageSales #issRow .iss-stat strong').fontSize,
-      salesPadding:read('#pageSales #issRow .iss-stat').paddingRight,
-      customerLabel:read('#pageKyaku #ikyRow .iky-stat').fontSize,
-      customerValue:read('#pageKyaku #ikyRow .iky-stat strong').fontSize,
-      customerPadding:read('#pageKyaku #ikyRow .iky-stat').paddingRight
+      salesLabel:read('#aiInputAnalysisCards #issRow .iss-stat').fontSize,
+      salesValue:read('#aiInputAnalysisCards #issRow .iss-stat strong').fontSize,
+      salesPadding:read('#aiInputAnalysisCards #issRow .iss-stat').paddingRight,
+      customerLabel:read('#aiInputAnalysisCards #ikyRow .iky-stat').fontSize,
+      customerValue:read('#aiInputAnalysisCards #ikyRow .iky-stat strong').fontSize,
+      customerPadding:read('#aiInputAnalysisCards #ikyRow .iky-stat').paddingRight
     };
   });
   expect(narrowType).toEqual({
-    salesLabel:'13px',salesValue:'20px',salesPadding:'6px',
-    customerLabel:'13px',customerValue:'20px',customerPadding:'6px'
+    salesLabel:'13px',salesValue:'16px',salesPadding:'6px',
+    customerLabel:'13px',customerValue:'16px',customerPadding:'6px'
   });
   await page.setViewportSize(priorViewport);
 
@@ -694,6 +694,7 @@ test('STEP17の文字階層をダッシュボード・入力・販売数・分�
   expect(wasteType.kpiLabel).toBe('11.5px');
   expect(wasteType.kpiValue).toBe('16px');
   wasteType.cards.forEach(card=>expect(card.scroll).toBeLessThanOrEqual(card.client+2));
+  await page.locator('.ai-workspace-close').click();
 
   await page.locator('#navSalesCount').click();
   const salesCountType=await page.evaluate(()=>{
@@ -3958,6 +3959,7 @@ test('当月の廃棄前年比と増加ランキングは前年も前日まで�
   const yoy=page.locator('#iwcWasteYoy');
   const note=page.locator('#iwcAnalysisSub');
   const increase=page.locator('#iwcIncrease');
+  await page.locator('#aiAnalysisToggle').click();
   await page.locator('#iwcIncreaseTab').click();
   await expect(yoy).toHaveText('+50.0%');
   await expect(note).toHaveText('前年同月11日までと比較');

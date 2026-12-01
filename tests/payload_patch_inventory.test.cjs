@@ -291,7 +291,7 @@ test('AI表示CSSはIndexの文字列置換ではなくpresentation moduleが所
   assert.match(css,/\.ai-analysis-panel\.ai-analysis-workspace/);
   assert.match(css,/\.ai-workspace-grid/);
   assert.match(css,/\.ai-workspace-main-scroll\{[^}]*overflow-y:auto/);
-  assert.match(presentation,/scrollRegion\.append\(mainHead,historyToolbar,summaryCard\)/);
+  assert.match(presentation,/scrollRegion\.append\(mainHead,historyToolbar,summaryCard,inputCards\)/);
   assert.match(css,/\.ai-workspace-question-dock\{position:relative;flex:0 0 auto/);
   assert.match(css,/\.ai-analysis-question-row/);
   assert.match(css,/@media\(max-width:920px\)/);
@@ -368,11 +368,11 @@ test('STEP17の可読性CSSは独立moduleで主要ページへ横展開する',
   assert.match(css,/\.ops-memo,\.ops-stockout\{font-size:14px!important;line-height:1\.5\}/);
   assert.match(css,/\.monthly-ops-title\{font-size:14px!important\}/);
   assert.match(css,/\.monthly-ops-saved\{font-size:12px!important\}/);
-  assert.match(css,/#pageSales #issRow \.iss-stat,#pageKyaku #ikyRow \.iky-stat\{font-size:13px!important/);
+  assert.match(css,/#aiInputAnalysisCards #issRow \.iss-stat,#aiInputAnalysisCards #ikyRow \.iky-stat\{font-size:13px!important/);
   assert.match(css,/#iwcRow \.iwc-kpi-value\{font-size:16px!important/);
-  assert.doesNotMatch(readability,/#pageSales #issRow|#pageKyaku #ikyRow|#iwcRow/);
-  assert.match(css,/#pageSales #issRow \.iss-title,#pageKyaku #ikyRow \.iky-title\{font-size:15px!important\}/);
-  assert.match(css,/#pageSales #issRow \.iss-note,#pageKyaku #ikyRow \.iky-note\{font-size:12px!important;line-height:1\.5!important\}/);
+  assert.doesNotMatch(readability,/#aiInputAnalysisCards #issRow|#aiInputAnalysisCards #ikyRow|#iwcRow/);
+  assert.match(css,/#aiInputAnalysisCards #issRow \.iss-title,#aiInputAnalysisCards #ikyRow \.iky-title\{font-size:15px!important\}/);
+  assert.match(css,/#aiInputAnalysisCards #issRow \.iss-note,#aiInputAnalysisCards #ikyRow \.iky-note\{font-size:12px!important;line-height:1\.5!important\}/);
   assert.match(css,/#iwcRow\{--iwc-height:178px!important\}/);
   assert.match(css,/#iwcRow \.iwc-rank-line\{font-size:11px!important;line-height:1\.35!important\}/);
   assert.doesNotMatch(readability,/#pageSales #issDailyAverage|#pageKyaku #ikyDailyAverage|#pageSales \.table-card|#pageKyaku \.table-card|#pageHaiki \.table-card/);
