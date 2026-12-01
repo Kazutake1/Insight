@@ -163,7 +163,8 @@
   }
 
   function renderForecast(panel,result){
-    if(!result){panel.replaceChildren(el('p','iwc-panel-note','保存データを確認できません'));return;}
+    var title=el('h3','iwc-title iwc-forecast-title','廃棄予算');
+    if(!result){panel.replaceChildren(title,el('p','iwc-panel-note','保存データを確認できません'));return;}
     var isPast=result.period==='past';
     var available=result.total>0&&(!isPast||Number.isFinite(result.total));
     var heading=isPast?'月間実績':result.forecast===null?'月末予測':'月末予測（未入力は0円扱い）';
@@ -184,7 +185,7 @@
     });
     if(result.period!=='future')grid.append(budgetUsage(result.used));
     var note=result.period==='future'?'未来月の予測はありません。':!result.throughDay?'月初のため対象日がありません。':'';
-    panel.replaceChildren(grid);
+    panel.replaceChildren(title,grid);
     if(note)panel.append(el('p','iwc-panel-note',note));
   }
 

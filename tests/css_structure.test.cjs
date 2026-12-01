@@ -256,9 +256,9 @@ test('IWC cards retain the winning spacing, flex layout and ranking dimensions',
   for(const item of old)assert.equal(css.includes(item),false,'old redundant declarations must not reappear: '+item);
   const first=css.indexOf(early[0]),last=css.indexOf(final[0]);
   assert.ok(first>=0 && last>first,'IWC base/override precedence must stay the same');
-  // Page-specific waste adjustment and readability typography remain untouched.
-  assert.ok(css.includes('#aiInputAnalysisCards #iwcRow .iwc-card{height:calc(var(--iwc-height) + 50px)}'));
-  assert.ok(css.includes('#iwcRow .iwc-kpi-label{font-size:11.5px!important;line-height:1.2!important}'));
+  // Both cards use the same height in the analysis workspace.
+  assert.ok(css.includes('#iwcRow .iwc-card{box-sizing:border-box;height:340px;'));
+  assert.ok(css.includes('#iwcRow .iwc-kpi-label{font-size:13px!important;line-height:1.2!important}'));
 });
 
 test('event cards have only their active grid and width rules',()=>{
@@ -303,15 +303,15 @@ test('inactive sales-count styles use only the later full-module !important rule
 
 test('waste KPI cards inherit effective important typography without shadowed normal values',()=>{
   const winners=[
-    '#iwcRow .iwc-title{font-size:14px!important}',
-    '#iwcRow .iwc-sub{font-size:11.5px!important;line-height:1.35}',
-    '#iwcRow .iwc-total{font-size:11.5px!important}',
-    '#iwcRow .iwc-total strong{font-size:13px!important}',
-    '#iwcRow .iwc-kpi-label{font-size:11.5px!important;line-height:1.2!important}',
+    '#iwcRow .iwc-title{font-size:16px!important}',
+    '#iwcRow .iwc-sub{font-size:13px!important;line-height:1.35}',
+    '#iwcRow .iwc-total{font-size:13px!important}',
+    '#iwcRow .iwc-total strong{font-size:16px!important}',
+    '#iwcRow .iwc-kpi-label{font-size:13px!important;line-height:1.2!important}',
     '#iwcRow .iwc-rank-title{font-size:11px!important}',
-    '#iwcRow .iwc-rank-line{font-size:11px!important;line-height:1.35!important}',
+    '#iwcRow .iwc-rank-line{font-size:13px!important;line-height:1.35!important}',
     '#iwcRow .iwc-increase-percent{font-size:10.5px!important}',
-    '#iwcRow .iwc-empty{font-size:11.5px!important}'
+    '#iwcRow .iwc-empty{font-size:13px!important}'
   ];
   for(const rule of winners)assert.equal(css.split(rule).length-1,1,'must preserve winning waste KPI typography: '+rule);
   const start=css.indexOf('/* STEP5 CSP: waste insights CSS externalized. */');
@@ -329,11 +329,11 @@ test('waste KPI cards inherit effective important typography without shadowed no
   assert.ok(css.indexOf(winners[0])<start,'important readability typography must precede waste section');
 });
 
-test('waste KPI keeps 16px important font size without shadowed normal sizes',()=>{
-  const winning='#iwcRow .iwc-kpi-value{font-size:16px!important}';
+test('waste KPI keeps 18px important font size without shadowed normal sizes',()=>{
+  const winning='#iwcRow .iwc-kpi-value{font-size:18px!important}';
   const normal='#iwcRow .iwc-kpi-value{line-height:1.1}';
   const page='#aiInputAnalysisCards #iwcRow .iwc-kpi-value{line-height:1.3}';
-  const final='#iwcRow .iwc-kpi-value{font-weight:800;white-space:nowrap;color:var(--text);line-height:1.2;}';
+  const final='#iwcRow .iwc-kpi-value{font-weight:800;overflow-wrap:anywhere;color:var(--text);line-height:1.2;}';
   for(const rule of [winning,normal,page,final])assert.equal(css.split(rule).length-1,1,'preserve waste KPI cascade rule: '+rule);
   assert.ok(css.indexOf(winning)<css.indexOf(normal)&&css.indexOf(normal)<css.indexOf(page)&&css.indexOf(page)<css.indexOf(final),
     'preserve original waste KPI CSS order');
@@ -341,7 +341,7 @@ test('waste KPI keeps 16px important font size without shadowed normal sizes',()
   assert.equal(css.includes('#aiInputAnalysisCards #iwcRow .iwc-kpi-value{font-size:15px;'),false);
   const declarations=[...css.matchAll(/#(?:aiInputAnalysisCards #)?iwcRow \.iwc-kpi-value\{([^}]*)\}/g)].map(match=>match[1]);
   assert.equal(declarations.length,4,'keep all waste KPI declarations');
-  assert.deepEqual(declarations.filter(value=>/font-size:/.test(value)),['font-size:16px!important']);
+  assert.deepEqual(declarations.filter(value=>/font-size:/.test(value)),['font-size:18px!important']);
 });
 
 test('sales results 1200px rules preserve inherited base layout values',()=>{
