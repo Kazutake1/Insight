@@ -65,6 +65,15 @@ test('廃棄分析の3面は保存済み実績を読み込み、カード寸法�
   const [actual,forecast,weekdays]=['実績','月末予測','カテゴリー・曜日別']
     .map(name=>card.getByRole('button',{name,exact:true}));
   await expect(actual).toHaveAttribute('aria-current','true');
+  const legend=page.locator('#iwcLegend');
+  const total=legend.locator('.iwc-total strong');
+  await expect(page.locator('#iwcMonth')).toHaveText('昨日まで（保存済み）');
+  await expect(total).toHaveText('¥200');
+  await expect(page.locator('#iwcWasteAmount')).toHaveText('¥200');
+  await expect(card.locator('#iwcShare .iwc-rank-value')).toHaveText(['50.0%','50.0%']);
+  await expect.poll(()=>page.locator('#iwcDonut').evaluate(canvas=>Chart.getChart(canvas)?.data.datasets[0].data.slice(0,2))).toEqual([100,100]);
+  await page.locator('#iwcRow').getByRole('button',{name:'割合',exact:true}).click();
+  await expect(legend.locator('.donut-val')).toHaveText(['50.0%','50.0%']);
   const initial=await card.boundingBox();
   const dotsTop=await card.locator('.iwc-page-dots').evaluate(dots=>Math.round(dots.getBoundingClientRect().top-dots.parentElement.getBoundingClientRect().top));
   await expect(card.locator('#iwcSharePanel .iwc-rank-title')).toHaveCount(0);
@@ -161,6 +170,17 @@ test('廃棄分析の3面は保存済み実績を読み込み、カード寸法�
   await expect(card.locator('#iwcForecast')).toContainText('¥1,400');
   await visitWasteInput(page,()=>page.locator('#haikiSaveBtn').click());
   await expect(card.locator('#iwcForecast')).toContainText('¥2,800');
+  await expect(total).toHaveText('¥400');
+  await visitWasteInput(page,async()=>{
+    await page.getByLabel('廃棄入力の日付を選択').fill('2026-02-05');
+    const waste=page.locator('[id="hf_米飯"]');
+    await waste.fill('300');
+    await waste.blur();
+  });
+  await expect(total).toHaveText('¥400');
+  await visitWasteInput(page,()=>page.locator('#haikiSaveBtn').click());
+  await expect(total).toHaveText('¥400');
+  await expect(card.locator('#iwcForecast')).toContainText('¥2,800');
 
   // Use committed amounts and the same ¥28,000 monthly budget at each boundary.
   await page.setViewportSize({width:740,height:850});
@@ -253,6 +273,8 @@ test('過去月の廃棄実績は選択店舗の保存済み現行予算と比�
   await expect(metrics).toHaveText(['月間実績','月間予算','予算との差','予算消化率']);
   await expect(dailyLimit).toHaveText('/ ¥1,000');
   await expect(values).toHaveText(['¥620','¥31,000','¥-30,380','2.0%']);
+  await expect(page.locator('#iwcMonth')).toHaveText('1月 月合計（保存済み）');
+  await expect(page.locator('#iwcLegend .iwc-total strong')).toHaveText('¥620');
   const pastLayout=await budgetLayout(panel);
   expect(pastLayout).toMatchObject({fillsThirdRow:true,fillsUsageRow:true,fits:true,noOverlap:true,contentsFit:true});
   expect(pastLayout.bottomGap).toBeGreaterThanOrEqual(0);
@@ -339,6 +361,26 @@ test('過去月の廃棄実績は選択店舗の保存済み現行予算と比�
   await expect(panel).toContainText('保存データを確認できません');
   await expect(budgetTitle).toBeVisible();
   await expect(panel.locator('.iwc-forecast-title')).toHaveCount(1);
+
+  // A legacy total remains in the KPI, and is never assigned to a category.
+  await page.evaluate(()=>{
+    const rows=store.data['2026']['2月'];
+    rows[0].廃棄金額=500;
+    rows[1].haiki[HAIKI_CATS[0]]=200;
+    rows[1].廃棄金額=900;
+    InsightStorage.persistCurrent(allStores);
+  });
+  await visitWasteInput(page,()=>picker.fill('2026-02-05'));
+  await card.getByRole('button',{name:'実績',exact:true}).click();
+  await expect(page.locator('#iwcLegend .iwc-total strong')).toHaveText('¥200');
+  await expect(page.locator('#iwcWasteAmount')).toHaveText('¥700');
+  await expect(card.locator('#iwcShare .iwc-rank-value')).toHaveText(['100.0%']);
+
+  await page.clock.setFixedTime(new Date(2026,1,1,12));
+  await page.evaluate(()=>renderTable('haiki'));
+  await expect(page.locator('#iwcLegend')).toHaveText('データなし');
+  await expect(card.locator('#iwcShare')).toHaveText('データなし');
+  await expect(page.locator('#iwcWasteAmount')).toHaveText('¥0');
 });
 
 test('赤線指定の見出しを削除して日別の売上月計と前年比、年度選択を維持する',async({page,browserName})=>{
