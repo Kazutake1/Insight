@@ -10,6 +10,7 @@ test('売上入力カレンダーを表示し、日付ごとの売上・買上�
   });
   await page.goto('/Index.html');
   await expect(page.locator('#nav2')).toBeVisible();
+  await page.waitForFunction(()=>window.InsightInputDayNav&&document.getElementById('insightDayNav-sales'));
   const beforeFrame=await page.evaluate(async()=>{
     const raf=window.requestAnimationFrame,queued=[];
     window.requestAnimationFrame=callback=>queued.push(callback);
