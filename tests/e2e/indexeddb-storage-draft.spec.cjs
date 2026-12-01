@@ -1307,8 +1307,12 @@ for(const outcome of ['success','conflict','readback failure']){
       expect(await observer.evaluate(()=>localStorage.getItem('insight_v11'))).toBe(seed.raw);
       if(outcome==='success'){
         await page.locator('#salesSaveBtn').click();
-        await expect.poll(async()=> (await committedInput(page)).revision).toBe(2);
-        const saved=(await committedInput(page)).snapshot;
+        // Wait for the app's verified save and lock release, not a competing read during the write.
+        await expect.poll(()=>page.evaluate(()=>combinedPreview.getStatus()))
+          .toEqual({state:'IDLE_OBSERVED',hasUnsavedInput:false});
+        const committed=await committedInput(page);
+        expect(committed.revision).toBe(2);
+        const saved=committed.snapshot;
         Object.assign(expected.stores[seed.active].data[seed.year][seed.month][otherDay-1],{売上:55,買上点数:2.75});
         expected.sharedWeather??={};
         expected.sharedWeather[seed.year+'-'+seed.month+'-'+otherDay]=weather;
