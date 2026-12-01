@@ -123,16 +123,20 @@
     if(applied[spec.key]!==mark){
       applied[spec.key]=mark;
       focusDate(spec,date,false);
-    }else if(spec.key==='kyaku'||spec.kind==='count')focusDate(spec,date,false);
+    }else if(spec.key==='sales'||spec.key==='kyaku'||spec.kind==='count')focusDate(spec,date,false);
   }
   function go(spec,date,preservePicker,confirmed,scroll){
     if(!date||!Number.isFinite(date.getTime()))return false;
     var current=dateFor(spec),p=period(spec);
-    if(!p||!current||context.iso(current)===context.iso(date))return false;
+    if(!p||!current)return false;
     var crossing=Number(p.year)!==date.getFullYear()||Number(p.month)!==date.getMonth()+1;
     var management=root.InsightIndexedDBSalesInputPreviewV1;
     var preview=management?.getConnectedStatus(spec.key);
     if(preview&&preview.state!=='IDLE_OBSERVED')return false;
+    if(context.iso(current)===context.iso(date)){
+      if(spec.key==='sales')sync(spec);
+      return false;
+    }
     if(crossing&&management?.managesYears()&&!root.InsightYearManager.isCurrentRegistered(date.getFullYear())){
       if(preservePicker)nav(spec).querySelector('.iqd-date-input').value=context.iso(current);
       var route={sales:2,kyaku:3,haiki:4,salesCounts:'salesCounts'}[spec.key];
@@ -211,7 +215,14 @@
       var node=doc.getElementById(id);if(node)node.addEventListener('click',delayed);
     });
     if(root.InsightHooks){
-      root.InsightHooks.on('input:table:after','shared-input-day-nav',delayed,85);
+      root.InsightHooks.on('input:table:after','shared-input-day-nav',function(ctx){
+        if(ctx.args[0]==='sales'){
+          // Read the final route target after the synchronous navigation finishes,
+          // before another input event can use the newly rendered sales cards.
+          root.queueMicrotask(function(){sync(specs[0]);});
+        }
+        delayed();
+      },85);
       root.InsightHooks.on('input:save:before','migration-input-save-baseline',function(ctx){
         try{ctx.state.migrationSaveRevision=root.InsightStorage?.reportState().revision;}catch(_){}
       },90);

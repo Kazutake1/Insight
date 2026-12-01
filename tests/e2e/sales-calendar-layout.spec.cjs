@@ -9,7 +9,28 @@ test('売上入力カレンダーを表示し、日付ごとの売上・買上�
     await route.fulfill({response,body:(await response.text()).replace(/;?\s*upgrade-insecure-requests/g,'')});
   });
   await page.goto('/Index.html');
-  await page.locator('#nav2').click();
+  await expect(page.locator('#nav2')).toBeVisible();
+  await page.waitForFunction(()=>window.InsightInputDayNav&&document.getElementById('insightDayNav-sales'));
+  const beforeFrame=await page.evaluate(async()=>{
+    const raf=window.requestAnimationFrame,queued=[];
+    window.requestAnimationFrame=callback=>queued.push(callback);
+    try{
+      document.getElementById('nav2').click();
+      await new Promise(resolve=>queueMicrotask(resolve));
+      const state=()=>[InsightInputDayNav.getSelectedIso('sales'),
+        document.querySelector('#insightDayNav-sales input').value,salesSelDay,
+        Number(document.getElementById('sf_売上').closest('[data-sales-day]').dataset.salesDay)];
+      const initial=state();
+      selectSalesCalendarDay(1);
+      InsightInputDayNav.select('sales','2026-02-20');
+      return [initial,state()];
+    }finally{
+      window.requestAnimationFrame=raf;
+      queued.forEach(callback=>raf.call(window,callback));
+    }
+  });
+  const expectedSelection=['2026-02-20','2026-02-20',20,20];
+  expect(beforeFrame).toEqual([expectedSelection,expectedSelection]);
   const calendar=page.locator('#salesForm');
   const card=day=>calendar.locator('[data-sales-day="'+day+'"]');
   const sales=day=>card(day).getByRole('textbox',{name:day+'日 売上（千円）'});
