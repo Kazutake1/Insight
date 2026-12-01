@@ -453,12 +453,14 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
   await draft.fill('99');
   await page.getByRole('button',{name:'カードを印刷'}).click();
   const dialog=page.getByRole('dialog',{name:'納品・販売・廃棄カード'});
-  const from=dialog.getByLabel('開始日'),to=dialog.getByLabel('終了日'),paper=dialog.getByLabel('用紙');
+  const from=dialog.getByLabel('開始日'),to=dialog.getByLabel('終了日'),paper=dialog.getByLabel('用紙',{exact:true});
+  const orientation=dialog.getByLabel('用紙の向き');
   const onigiri=dialog.getByRole('checkbox',{name:'おにぎり'});
   const sandwich=dialog.getByRole('checkbox',{name:'サンドイッチ'});
   const noodles=dialog.getByRole('checkbox',{name:'麺類'});
   const preview=dialog.getByRole('button',{name:'プレビュー'}),print=dialog.getByRole('button',{name:'印刷',exact:true});
   await expect(paper).toHaveValue('a4');
+  await expect(orientation).toHaveValue('portrait');
   await expect(onigiri).toBeChecked();
   await expect(sandwich).not.toBeChecked();
   await expect(dialog.getByText('1件選択',{exact:true})).toBeVisible();
@@ -548,10 +550,10 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
       expect(days[date],date).toEqual([ink,border,border,border,border,'rgb(255, 255, 255)','rgb(26, 26, 26)']);
     }
   }
-  async function checkHolidayAlignment(container){
+  async function checkHolidayAlignment(container,columns){
     for(const date of ['2021/3/20','2026/2/11']){
       const row=container.locator('.sc-print-row').filter({has:page.locator('.sc-day-num').filter({hasText:date})});
-      await expect(row.locator('.sc-day')).toHaveCount(5);
+      await expect(row.locator('.sc-day')).toHaveCount(columns);
       await expect(row.locator('.sc-day-title small')).toHaveCount(0);
       const layout=await row.locator('.sc-day').evaluateAll(cards=>cards.map(card=>{
         const heading=card.querySelector('.sc-day-title'),title=heading.querySelector('.sc-day-num');
@@ -570,7 +572,7 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
   }
   const blue='rgb(29, 78, 216)',red='rgb(185, 28, 28)';
   const shortColors=[['2026/1/31',blue,blue],['2026/2/1',red,red],['2026/2/2','rgb(17, 17, 17)','rgb(170, 170, 170)']];
-  async function checkPDFPages(paperType,pageCount){
+  async function checkPDFPages(paperSize,pageCount){
     // Link annotations locate the actual printed positions without depending on font encoding.
     // These markers are added to the isolated print copy only.
     const expected=await printed.evaluate(sheet=>{
@@ -592,7 +594,6 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
     const pdf=(await page.pdf({preferCSSPageSize:true})).toString('latin1');
     const objects=new Map([...pdf.matchAll(/\b(\d+) 0 obj\s+([\s\S]*?)\s+endobj/g)].map(match=>[match[1],match[2]]));
     const pages=[...objects.values()].filter(object=>/\/Type\s*\/Page\b/.test(object));
-    const paperSize=paperType==='b5'?[182,257]:[210,297];
     for(const object of pages){
       const mediaBox=object.match(/\/MediaBox\s*\[0\s+0\s+([\d.]+)\s+([\d.]+)\]/);
       expect(mediaBox).not.toBeNull();
@@ -631,18 +632,22 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
     }
     expected.firstRows.forEach((row,index)=>expect(pageOf('category-'+index)).toBe(pageOf('row-'+row+'-start')));
   }
+  const layouts=[
+    {value:'a4',direction:'portrait',width:718,pageName:'insightSalesCards',size:/^a4 portrait$/i,mm:[210,297],columns:5},
+    {value:'b5',direction:'portrait',width:612,pageName:'insightSalesCardsB5',size:/^182mm 257mm$/i,mm:[182,257],columns:5},
+    {value:'a4',direction:'landscape',width:1047,pageName:'insightSalesCardsLandscape',size:/^a4 landscape$/i,mm:[297,210],columns:7},
+    {value:'b5',direction:'landscape',width:896,pageName:'insightSalesCardsB5Landscape',size:/^257mm 182mm$/i,mm:[257,182],columns:7}
+  ];
   const a4PreviewWidth=await sheet.evaluate(node=>node.getBoundingClientRect().width);
-  for(const {value,width,pageName,size} of [
-    {value:'a4',width:718,pageName:'insightSalesCards',size:/^a4 portrait$/i},
-    {value:'b5',width:612,pageName:'insightSalesCardsB5',size:/^182mm 257mm$/i}
-  ]){
-    if(value==='b5'){
-      await paper.selectOption(value);
-      await expect(print).toBeDisabled();
-      await preview.click();
-      const b5PreviewWidth=await sheet.evaluate(node=>node.getBoundingClientRect().width);
-      expect(b5PreviewWidth).toBeLessThan(a4PreviewWidth);
-      expect(await rows.first().evaluate(row=>getComputedStyle(row).gridTemplateColumns.split(' ').length)).toBe(5);
+  for(const {value,direction,width,pageName,size,mm,columns} of layouts){
+    await paper.selectOption(value);
+    await orientation.selectOption(direction);
+    await expect(print).toBeEnabled();
+    await expect(cards).toHaveCount(7);
+    await expect(rows.first().locator('.sc-day')).toHaveCount(Math.min(6,columns));
+    expect(await rows.first().evaluate(row=>getComputedStyle(row).gridTemplateColumns.split(' ').length)).toBe(columns);
+    if(value==='b5'&&direction==='portrait'){
+      expect(await sheet.evaluate(node=>node.getBoundingClientRect().width)).toBeLessThan(a4PreviewWidth);
     }
     for(const dark of [false,true]){
       await page.evaluate(value=>document.documentElement.classList.toggle('dark',value),dark);
@@ -683,13 +688,13 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
       };
     });
     expect(printLayout).toMatchObject({
-      name:pageName,size,margin:'10mm',columns:5,categoryStarts:['auto','auto'],keepRows:true,keepHeadings:true,
+      name:pageName,size,margin:'10mm',columns,categoryStarts:['auto','auto'],keepRows:true,keepHeadings:true,
       tripLabels:['1便','2便','3便'],aligned:true,wrapped:false,fits:true
     });
     await expect(page.locator('#app')).toBeHidden();
     await checkCardColors(printed,shortColors);
     await checkPrintPalette(printed);
-    await checkPDFPages(value,1);
+    await checkPDFPages(mm,1);
     await page.evaluate(()=>{window.fixturePrintCalled=false;window.dispatchEvent(new Event('afterprint'));});
     await expect(printed).toHaveCount(0);
     await page.emulateMedia({media:'screen'});
@@ -699,12 +704,15 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
   await from.fill('2021-03-20');
   await to.fill('2026-04-20');
   await page.setViewportSize({width:1194,height:834});
-  for(const [value,width] of [['a4',718],['b5',612]]){
+  await preview.click();
+  const recordedOrder=await cards.locator('.sc-day-num').allTextContents();
+  for(const {value,direction,width,mm,columns} of layouts){
     await paper.selectOption(value);
-    await preview.click();
+    await orientation.selectOption(direction);
+    await expect(cards.locator('.sc-day-num')).toHaveText(recordedOrder);
     for(const dark of [false,true]){
       await page.evaluate(value=>document.documentElement.classList.toggle('dark',value),dark);
-      await checkHolidayAlignment(sheet);
+      await checkHolidayAlignment(sheet,columns);
     }
     await page.evaluate(()=>document.documentElement.classList.remove('dark'));
     await print.click();
@@ -712,7 +720,7 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
     await page.emulateMedia({media:'print'});
     await expect(printed).toBeVisible();
     await checkCardColors(printed,[['2021/3/20',red,red],['2026/2/11',red,red]]);
-    await checkHolidayAlignment(printed);
+    await checkHolidayAlignment(printed,columns);
     const longHeadingFits=await printed.locator('h2').last().evaluate(heading=>{
       heading.append(' 長いカテゴリー名'.repeat(10));
       const range=document.createRange();
@@ -721,12 +729,16 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
       return lines.length>1&&lines.every(line=>line.left>=box.left&&line.right<=box.right+1);
     });
     expect(longHeadingFits).toBe(true);
-    await checkPDFPages(value);
+    await checkPDFPages(mm);
     await page.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
     await expect(printed).toHaveCount(0);
     await page.emulateMedia({media:'screen'});
     await page.setViewportSize({width:1194,height:834});
   }
+  await page.setViewportSize({width:600,height:834});
+  const narrowPreview=dialog.locator('.sc-print-preview');
+  await expect.poll(()=>narrowPreview.evaluate(node=>node.scrollWidth>node.clientWidth)).toBe(true);
+  await expect(rows.first().locator('.sc-day')).toHaveCount(7);
   await page.setViewportSize(originalViewport);
 
   // Contiguous print groups omit selected categories with no cards in the period.
@@ -748,4 +760,34 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
   await page.locator('#scSave').click();
   await expect(page.locator('#scSave')).toBeDisabled();
   await expect(draft).toHaveValue('99');
+  await page.reload();
+  await page.locator('#navSalesCount').click();
+  await page.getByRole('button',{name:'カードを印刷'}).click();
+  await expect(paper).toHaveValue('b5');
+  await expect(orientation).toHaveValue('landscape');
+  await dialog.getByRole('button',{name:'閉じる'}).click();
+
+  const settingsKey='insight.ui.salesCountPrint.v1';
+  for(const value of ['broken',JSON.stringify({paper:'b5',orientation:'invalid'})]){
+    await page.evaluate(({settingsKey,value})=>localStorage.setItem(settingsKey,value),{settingsKey,value});
+    await page.getByRole('button',{name:'カードを印刷'}).click();
+    await expect(paper).toHaveValue('a4');
+    await expect(orientation).toHaveValue('portrait');
+    await dialog.getByRole('button',{name:'閉じる'}).click();
+  }
+  await page.evaluate(key=>{
+    for(const method of ['getItem','setItem']){
+      const original=Storage.prototype[method];
+      Storage.prototype[method]=function(name,...args){
+        if(name===key)throw new Error('Fictional unavailable print settings');
+        return original.call(this,name,...args);
+      };
+    }
+  },settingsKey);
+  await page.getByRole('button',{name:'カードを印刷'}).click();
+  await expect(paper).toHaveValue('a4');
+  await expect(orientation).toHaveValue('portrait');
+  await orientation.selectOption('landscape');
+  await expect(orientation).toHaveValue('landscape');
+  await dialog.getByRole('button',{name:'閉じる'}).click();
 });
