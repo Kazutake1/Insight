@@ -1646,6 +1646,7 @@ body.ai-analysis-open #main{margin-right:0!important}
 
 /* Sales count card preview and print sheet */
 .sc-print-dialog{position:fixed;inset:0;margin:auto;width:min(780px,calc(100vw - 32px));max-height:88vh;overflow:auto;padding:20px;border:1px solid var(--border);border-radius:14px;background:var(--surface);color:var(--text);font-size:13px}
+.sc-print-dialog:has(.sc-print-landscape){width:min(1100px,calc(100vw - 32px))}
 .sc-print-dialog::backdrop{background:#0006}
 .sc-print-dialog>h2{font-size:17px}
 .sc-print-controls{border:0;min-width:0;margin:16px 0}
@@ -1661,11 +1662,18 @@ body.ai-analysis-open #main{margin-right:0!important}
 .sc-print-actions{display:flex;flex-wrap:wrap;gap:8px}
 .sc-print-status:not(:empty),.sc-print-preview:not(:empty){margin-top:14px}
 .sc-print-sheet{color:#1a1a1a;background:#fff;color-scheme:light;print-color-adjust:exact;-webkit-print-color-adjust:exact}
-.sc-print-preview .sc-print-sheet{width:min(100%,190mm);margin-inline:auto}
-.sc-print-preview .sc-print-b5{width:min(100%,162mm)}
+.sc-print-sheet{--sc-print-columns:5;--sc-print-preview-width:190mm}
+.sc-print-sheet.sc-print-b5{--sc-print-preview-width:162mm}
+.sc-print-sheet.sc-print-landscape{--sc-print-columns:7;--sc-print-preview-width:277mm}
+.sc-print-sheet.sc-print-b5.sc-print-landscape{--sc-print-preview-width:237mm}
+.sc-print-preview{overflow-x:auto}
+.sc-print-preview .sc-print-sheet{
+  width:clamp(calc(116px * var(--sc-print-columns) - 6px),100%,var(--sc-print-preview-width));
+  margin-inline:auto;
+}
 .sc-print-preview .sc-print-category+.sc-print-category{margin-top:16px;padding-top:16px;border-top:1px solid #ccc}
 .sc-print-sheet h2{font-size:15px;line-height:1.4;overflow-wrap:anywhere}
-.sc-print-row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:8px}
+.sc-print-row{display:grid;grid-template-columns:repeat(var(--sc-print-columns),minmax(0,1fr));gap:6px;margin-top:8px}
 .sc-print-sheet .sc-day{min-width:0;min-height:0;height:auto;padding:7px 5px;border:1px solid #aaa;border-radius:11px;background:#fff;color:#111;box-shadow:none;container-type:inline-size}
 .sc-print-sheet .sc-day.sat-card{--sc-print-day-color:#1d4ed8}
 .sc-print-sheet .sc-day.sun-card{--sc-print-day-color:#b91c1c}
@@ -1701,14 +1709,17 @@ body.ai-analysis-open #main{margin-right:0!important}
 .sc-print-sheet .sc-day.sc-readonly-waste .sc-total-waste{color:#111}
 .sc-print-sheet .sc-day.sc-readonly-waste .sc-total-waste.has-val{color:#2563eb!important}
 #scPrintSheet{display:none}
-@media screen and (max-width:640px){.sc-print-preview .sc-print-row{grid-template-columns:minmax(0,1fr)}}
 @page insightSalesCards{size:A4 portrait;margin:10mm}
 @page insightSalesCardsB5{size:182mm 257mm;margin:10mm}
+@page insightSalesCardsLandscape{size:A4 landscape;margin:10mm}
+@page insightSalesCardsB5Landscape{size:257mm 182mm;margin:10mm}
 @media print{
   html:has(body.sc-printing-cards),body.sc-printing-cards{height:auto;overflow:visible;background:#fff}
   body.sc-printing-cards>*:not(#scPrintSheet){display:none!important}
   body.sc-printing-cards>#scPrintSheet{display:block;page:insightSalesCards;padding:0}
   body.sc-printing-cards>#scPrintSheet.sc-print-b5{page:insightSalesCardsB5}
+  body.sc-printing-cards>#scPrintSheet.sc-print-landscape{page:insightSalesCardsLandscape}
+  body.sc-printing-cards>#scPrintSheet.sc-print-b5.sc-print-landscape{page:insightSalesCardsB5Landscape}
   #scPrintSheet .sc-print-category+.sc-print-category{margin-top:16px}
   #scPrintSheet .sc-print-start,#scPrintSheet .sc-print-row{break-inside:avoid;page-break-inside:avoid}
 }

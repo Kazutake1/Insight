@@ -747,7 +747,7 @@
       dialog.setAttribute('aria-labelledby',heading.id);
       var form=el('form'),controls=el('fieldset',undefined,'sc-print-controls');
       var fields=el('div',undefined,'sc-print-fields');
-      var start=el('input'),end=el('input'),paper=el('select');
+      var start=el('input'),end=el('input'),paper=el('select'),orientation=el('select');
       start.type=end.type='date';
       start.required=end.required=true;
       [['a4','A4'],['b5','B5（JIS）']].forEach(function(size){
@@ -755,6 +755,24 @@
         option.value=size[0];
         paper.append(option);
       });
+      [['portrait','縦向き'],['landscape','横向き']].forEach(function(choice){
+        var option=el('option',choice[1]);
+        option.value=choice[0];
+        orientation.append(option);
+      });
+      var settingsKey='insight.ui.salesCountPrint.v1';
+      function restorePrintSettings(){
+        paper.value='a4';
+        orientation.value='portrait';
+        try{
+          var settings=JSON.parse(root.localStorage.getItem(settingsKey));
+          if((settings?.paper==='a4'||settings?.paper==='b5')&&
+             (settings.orientation==='portrait'||settings.orientation==='landscape')){
+            paper.value=settings.paper;
+            orientation.value=settings.orientation;
+          }
+        }catch(_){}
+      }
       function field(label,control){
         var wrapper=el('label',label);
         wrapper.append(control);
@@ -762,7 +780,10 @@
       }
       field('開始日',start);
       field('終了日',end);
+      paper.setAttribute('aria-label','用紙');
+      orientation.setAttribute('aria-label','用紙の向き');
       field('用紙',paper);
+      field('用紙の向き',orientation);
       var categoryGroup=el('fieldset',undefined,'sc-print-categories');
       var categoryTools=el('div',undefined,'sc-print-category-tools');
       var selectAll=el('button','全選択'),selectNone=el('button','全解除'),selectedCount=el('span');
@@ -784,9 +805,10 @@
       form.append(controls,actions);
       dialog.append(heading,form,status,previewArea);
 
-      var storeId,preparing=false;
+      var storeId,preparing=false,previewRevision=0;
       var metrics=['納品','販売','廃棄'];
       function clearPreview(){
+        previewRevision++;
         previewArea.replaceChildren();
         status.textContent='';
         print.disabled=true;
@@ -814,7 +836,7 @@
         storeId=allStores.current;
         start.value=monthPrefix()+'-01';
         end.value=monthPrefix()+'-'+pad(daysInMonth());
-        paper.value='a4';
+        restorePrintSettings();
         categoryOptions.replaceChildren(...categories().map(function(item){
           var label=el('label'),input=el('input');
           input.type='checkbox';
@@ -838,11 +860,47 @@
         event.preventDefault();
         closeDialog();
       });
-      controls.addEventListener('input',clearPreview);
-      controls.addEventListener('change',function(){
-        updateSelection();
+      function appendRows(section,firstRowGroup,cards,columns){
+        var row;
+        cards.forEach(function(card,index){
+          if(index%columns===0){
+            row=el('div',undefined,'sc-print-row');
+            (index===0?firstRowGroup:section).append(row);
+          }
+          row.append(card);
+        });
+      }
+      function setSheetLayout(sheet){
+        sheet.classList.toggle('sc-print-b5',paper.value==='b5');
+        sheet.classList.toggle('sc-print-landscape',orientation.value==='landscape');
+      }
+      function onPrintControl(event){
+        if(event.target===paper||event.target===orientation){
+          if(event.type==='change'){
+            try{
+              root.InsightStorage.writeMetadata(settingsKey,JSON.stringify({paper:paper.value,orientation:orientation.value}));
+            }catch(_){}
+          }
+          var sheet=previewArea.firstElementChild;
+          if(!sheet)return;
+          var wasLandscape=sheet.classList.contains('sc-print-landscape');
+          setSheetLayout(sheet);
+          var landscape=orientation.value==='landscape';
+          if(wasLandscape!==landscape){
+            Array.from(sheet.children).forEach(function(section){
+              var cards=Array.from(section.querySelectorAll('.sc-day'));
+              var firstRowGroup=section.firstElementChild;
+              section.querySelectorAll('.sc-print-row').forEach(function(row){row.remove();});
+              appendRows(section,firstRowGroup,cards,landscape?7:5);
+            });
+          }
+          return;
+        }
+        if(event.type==='change')updateSelection();
         clearPreview();
-      });
+      }
+      controls.addEventListener('input',onPrintControl);
+      controls.addEventListener('change',onPrintControl);
 
       function printableCard(snapshot,item,date,counts,waste,monthCache){
         var decision=root.InsightTripHistoryResolver.resolveDate(snapshot,storeId,item.id,date,{monthCache:monthCache});
@@ -869,7 +927,7 @@
         var selected=selectedCategories();
         if(preparing||!selected.size)return;
         clearPreview();
-        var from=start.value,to=end.value;
+        var from=start.value,to=end.value,revision=previewRevision;
         if(!validDateKey(from)||!validDateKey(to)||from>to){
           status.textContent='期間を確認してください。';
           return;
@@ -884,7 +942,7 @@
           var snapshot=adopted
             ?(await root.InsightIndexedDBSalesInputPreviewV1.readCommittedView()).snapshot
             :root.InsightStorage.readSnapshot();
-          if(!dialog.open)return;
+          if(!dialog.open||revision!==previewRevision)return;
           ensure(snapshot);
           var source=snapshot.stores[storeId];
           if(!source)throw new Error('Print store is unavailable');
@@ -893,23 +951,20 @@
             return date>=from&&date<=to&&validDateKey(date);
           });
           var sheet=el('div',undefined,'sc-print-sheet');
-          sheet.classList.toggle('sc-print-b5',paper.value==='b5');
-          var monthCache=new Map();
+          setSheetLayout(sheet);
+          var columns=orientation.value==='landscape'?7:5,monthCache=new Map();
           snapshot.salesCountManagement.categories.forEach(function(item){
             if(!selected.has(item.id))return;
             var recordedDates=dates.filter(function(date){return counts[date]?.[item.id]||wastes[date]?.[item.id];});
             if(!recordedDates.length)return;
-            var section=el('section',undefined,'sc-print-category'),row;
+            var section=el('section',undefined,'sc-print-category');
             var firstRowGroup=el('div',undefined,'sc-print-start');
             firstRowGroup.append(el('h2',source.name+' ／ '+item.name));
             section.append(firstRowGroup);
-            recordedDates.forEach(function(date,index){
-              if(index%5===0){
-                row=el('div',undefined,'sc-print-row');
-                (index===0?firstRowGroup:section).append(row);
-              }
-              row.append(printableCard(snapshot,item,date,counts[date]?.[item.id],wastes[date]?.[item.id],monthCache));
+            var cards=recordedDates.map(function(date){
+              return printableCard(snapshot,item,date,counts[date]?.[item.id],wastes[date]?.[item.id],monthCache);
             });
+            appendRows(section,firstRowGroup,cards,columns);
             sheet.append(section);
           });
           if(!sheet.childElementCount){
@@ -920,7 +975,7 @@
           previewArea.append(sheet);
           print.disabled=false;
         }catch(_){
-          if(dialog.open)status.textContent='保存済みデータを読み込めませんでした。';
+          if(dialog.open&&revision===previewRevision)status.textContent='保存済みデータを読み込めませんでした。';
         }finally{
           preparing=controls.disabled=false;
           updateSelection();
