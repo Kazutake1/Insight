@@ -4333,13 +4333,21 @@ httpsTest('Draft Index rehearses migration, editing and recovery at the release 
 
   await page.locator('#nav4').click();
   await page.getByLabel('廃棄入力の日付を選択').fill('2020-01-05');
-  await page.getByRole('button',{name:'月末予測',exact:true}).click();
-  await expect(page.locator('#iwcForecast dt')).toHaveText(['月間実績','月間予算','予算との差','予算消化率']);
-  await expect(page.locator('#iwcForecast dd')).toHaveText(['¥600','¥31,000','¥-30,400','1.9%']);
-  const wasteUsage=page.locator('#iwcForecast').getByRole('progressbar',{name:'予算消化率'});
+  await page.locator('#aiAnalysisToggle').click();
+  const analysis=page.locator('#aiAnalysisPanel');
+  await expect(analysis).toHaveAttribute('aria-hidden','false');
+  await expect(analysis.getByRole('button',{name:'今月',exact:true})).toHaveClass(/\bactive\b/);
+  const wasteCards=analysis.locator('#iwcRow');
+  await wasteCards.getByRole('button',{name:'月末予測',exact:true}).click();
+  const forecast=wasteCards.locator('#iwcForecast');
+  await expect(forecast.locator('dt')).toHaveText(['月間実績','月間予算','予算との差','予算消化率']);
+  await expect(forecast.locator('dd')).toHaveText(['¥600','¥31,000','¥-30,400','1.9%']);
+  const wasteUsage=forecast.getByRole('progressbar',{name:'予算消化率'});
   await expect(wasteUsage).toHaveAttribute('aria-valuetext','1.9%');
   await expect.poll(()=>wasteUsage.evaluate(bar=>bar.value)).toBeCloseTo(1.935483870967742);
   expect(await committedInput(page)).toEqual({revision:0,snapshot:JSON.parse(raw)});
+  await analysis.getByRole('button',{name:'分析AIを閉じる'}).click();
+  await expect(analysis).toHaveAttribute('aria-hidden','true');
 
   await page.locator('#navSalesCount').click();
   await page.getByRole('button',{name:'カードを印刷'}).click();
