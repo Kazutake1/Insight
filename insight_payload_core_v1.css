@@ -378,11 +378,11 @@ input[type=number]{-moz-appearance:textfield;}
 .kyaku-day-num.sun{color:#dc2626;}
 .kyaku-day-num.hol{color:#dc2626;}
 .kyaku-wx{font-size:14px;line-height:1;}
-.kyaku-input{width:100%;border:1.5px solid var(--input-border);border-radius:8px;
+.kyaku-input,#pageSales .sales-day-input{width:100%;border:1.5px solid var(--input-border);border-radius:8px;
   padding:7px 4px;font-size:14px;font-weight:700;color:var(--text);text-align:center;
   outline:none;font-family:inherit;background:var(--input-bg);-webkit-appearance:none;transition:all .15s;}
-.kyaku-input:focus{border-color:#1a1a1a;background:#fff;}
-.kyaku-input.has-val{background:#f0fdf4;border-color:#86efac;}
+.kyaku-input:focus,#pageSales .sales-day-input:focus{border-color:#1a1a1a;background:#fff;}
+.kyaku-input.has-val,#pageSales .sales-day-input.has-val{background:#f0fdf4;border-color:#86efac;}
 .kyaku-week-sep{grid-column:1/-1;height:1px;background:#f0f0f0;margin:2px 0;}
 
 /* 廃棄チャートカード */
@@ -1799,3 +1799,31 @@ body.ai-analysis-open #main{margin-right:0!important}
 #iwcRow .iwc-weekday-table td[data-level="3"]{background:color-mix(in srgb,#ef4444 23%,var(--surface))}
 #iwcRow .iwc-weekday-table td[data-level="4"]{background:color-mix(in srgb,#ef4444 31%,var(--surface))}
 @media (prefers-reduced-motion:reduce){#iwcRow .iwc-slide-track{transition:none}}
+
+/* Sales input uses the customer calendar cards with two directly editable values. */
+#pageSales .sales-calendar{padding:12px;min-width:0}
+#pageSales .sales-calendar-tools{display:flex;align-items:flex-start;gap:12px;justify-content:space-between;flex-wrap:wrap;margin:0 2px 8px;color:var(--text3);font-size:12px}
+#pageSales .sales-calendar-reference summary{cursor:pointer;min-height:28px;font-weight:700}
+#pageSales #salesReference{padding:2px 0 6px;color:var(--text)}
+#pageSales .sales-calendar-scroll{min-height:0;overflow:auto;padding:2px}
+#pageSales #salesForm{grid-template-columns:repeat(7,minmax(80px,1fr))}
+#pageSales .sales-day-card{min-width:0}
+#pageSales .sales-day-card.insight-day-selected{outline:2px solid var(--text4);outline-offset:-2px}
+#pageSales .sales-day-head{display:flex;align-items:center;justify-content:space-between;width:100%;gap:2px}
+#pageSales .sales-day-head button{border:0;background:none;padding:0;min-width:36px;min-height:36px;cursor:pointer}
+#pageSales .sales-day-number.sun,#pageSales .kyaku-day-header.sun{color:#dc2626}
+#pageSales .sales-day-number.sat,#pageSales .kyaku-day-header.sat{color:#3b82f6}
+.dark #pageSales .sales-day-number.sun,.dark #pageSales .kyaku-day-header.sun{color:#fca5a5}
+.dark #pageSales .sales-day-number.sat,.dark #pageSales .kyaku-day-header.sat{color:#93c5fd}
+#pageSales .sales-day-weather{color:var(--text3);display:grid;place-items:center}
+#pageSales .sales-day-weather svg,#pageSales .sales-weather-btn svg{width:19px;height:19px}
+#pageSales .sales-day-input{min-width:0;min-height:44px;box-sizing:border-box;font-size:16px}
+#pageSales .sales-day-input[data-k="買上点数"].has-val{background:var(--surface);border-color:var(--input-border)}
+.dark #pageSales .sales-day-input{background:var(--input-bg);color:var(--text)}
+.dark #pageSales .sales-day-input[data-k="売上"].has-val{background:var(--surface);border-color:#15803d}
+#pageSales .sales-weather-dialog{position:fixed;inset:0;margin:auto;width:min(420px,calc(100vw - 32px));max-height:85vh;padding:20px;overflow:auto;border:1px solid var(--border);border-radius:14px;background:var(--surface);color:var(--text)}
+#pageSales .sales-weather-dialog::backdrop{background:#0006}
+#pageSales .sales-weather-dialog h2{font-size:17px;margin:0 0 14px}
+#pageSales .sales-weather-dialog .sales-weather-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(44px,1fr));gap:8px;margin-bottom:14px}
+#pageSales .sales-weather-dialog button{min-width:44px;min-height:44px;cursor:pointer}
+#pageSales .sales-weather-dialog form{display:flex;justify-content:flex-end}

@@ -130,8 +130,8 @@ test('売上・廃棄入力は当月の初回表示で旧選択日1日より今�
   const today=await page.evaluate(()=>InsightDateContext.iso(new Date()));
   const day=Number(today.slice(8));
   for(const spec of [
-    {nav:'#nav2',type:'sales',dayKey:'salesSelDay',list:'#salesDayList'},
-    {nav:'#nav4',type:'haiki',dayKey:'haikiSelDay',list:'#haikiDayList'}
+    {nav:'#nav2',type:'sales',dayKey:'salesSelDay',selected:'#salesForm .insight-day-selected .sales-day-number'},
+    {nav:'#nav4',type:'haiki',dayKey:'haikiSelDay',selected:'#haikiDayList .haiki-day-btn.sel .hdb-num'}
   ]){
     await page.locator('#nav1').click();
     await page.evaluate(key=>{
@@ -148,8 +148,9 @@ test('売上・廃棄入力は当月の初回表示で旧選択日1日より今�
     await expect.poll(()=>page.evaluate(type=>InsightInputDayNav.getSelectedIso(type),spec.type)).toBe(today);
     await expect(page.locator('#insightDayNav-'+spec.type+' .iqd-date-main'))
       .toContainText(String(day)+'日');
-    await expect(page.locator(spec.list+' .haiki-day-btn.sel .hdb-num'))
-      .toContainText(String(day)+'日');
+    const selected=page.locator(spec.selected);
+    if(spec.type==='sales')await expect(selected).toHaveText(String(day));
+    else await expect(selected).toContainText(String(day)+'日');
     expect(await page.evaluate(key=>window[key],spec.dayKey)).toBe(day);
   }
   expect(errors).toEqual([]);
@@ -212,7 +213,7 @@ test('入力変更で3つの曜日別グラフが即時更新され売上Y軸は
   await page.locator('#nav2').click();
   await page.waitForFunction(()=>window.InsightWeekdayChartFix&&window.Chart&&typeof Chart.getChart==='function'&&Chart.getChart(document.getElementById('salesWdChart')));
   const salesBefore=await page.evaluate(()=>{
-    const input=document.querySelector('#salesForm input[data-k="売上"]');
+    const input=document.getElementById('sf_売上');
     const ri=Number(input.dataset.ri);
     const wd=getWeekday(editYear.sales,MONTHS.indexOf(editMonth.sales),ri+1);
     const chart=Chart.getChart(document.getElementById('salesWdChart'));
@@ -378,13 +379,13 @@ test('トップページは外部shellと機能manifestの最新版確認をno-s
   expect(source).not.toMatch(/style-src[^;]*'unsafe-inline'/);
   expect(boot).toContain("fetch('./Index.html?insight_probe='+Date.now(),{cache:'no-store'})");
   expect(loader).toContain("fetch('./insight_shell_loader_v1.js?insight_manifest_probe='+Date.now(),{cache:'no-store'})");
-  expect(loader).toContain("fetch('./insight_payload_source_v1.html?v=20261201-print-orientation-1',{cache:'no-store'})");
+  expect(loader).toContain("fetch('./insight_payload_source_v1.html?v=20261201-sales-input-calendar-1',{cache:'no-store'})");
   expect(loader).toContain('function featureSignature(entries)');
   expect(source).toContain('https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js');
   expect(source).toContain('integrity="sha512-CQBWl4fJHWbryGE+Pc7UAxWMUMNMWzWxF4SQo9CgkJIN1kx6djDQZjh3Y8SZ1d+6I+1zze6Z7kHXO7q3UyZAWw=="');
   expect(loader).not.toContain('stripPayloadChartScript');
-  expect(payload).toContain('insight_payload_core_v1.css?v=20261201-print-orientation-1');
-  expect(payload).toContain('insight_payload_core_v1.js?v=20261129-first-start-166');
+  expect(payload).toContain('insight_payload_core_v1.css?v=20261201-sales-input-calendar-1');
+  expect(payload).toContain('insight_payload_core_v1.js?v=20261201-sales-input-calendar-1');
   expect(payload).toContain('insight_payload_ai_legacy_v1.js?v=20261020-ai-panel-smooth-1');
   expect(payload).toContain('insight_payload_bindings_v1.js?v=20261030-step4-gate3-ab-1');
   expect(payload).not.toMatch(/\son(?:click|change)\s*=/i);

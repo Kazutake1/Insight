@@ -6,7 +6,7 @@ test.beforeEach(async({page})=>{
     if(!location.pathname.endsWith('-fixture'))return;
     window.__INSIGHT_SHELL_VERSION__=build;
     window.__INSIGHT_FEATURE_SIGNATURE__=features;
-  },{build:'20261201-sales-holiday-label-build-174',features:'275a0ca1'});
+  },{build:'20261201-sales-input-calendar-build-175',features:'0387a12c'});
   await page.route(/https:\/\/(www\.jma\.go\.jp|[^/]*api\.open-meteo\.com)\//,route=>route.abort());
 });
 // The fixture server uses HTTP; keep the rest of the shell's CSP in effect.
@@ -3289,8 +3289,8 @@ test('a fully restarted browser keeps the adopted revision and holds the legacy 
       const page=context.pages()[0]??await context.newPage();
       await page.goto(url);
       await page.evaluate(()=>{
-        window.__INSIGHT_SHELL_VERSION__='20261201-sales-holiday-label-build-174';
-        window.__INSIGHT_FEATURE_SIGNATURE__='275a0ca1';
+        window.__INSIGHT_SHELL_VERSION__='20261201-sales-input-calendar-build-175';
+        window.__INSIGHT_FEATURE_SIGNATURE__='0387a12c';
       });
       await page.addScriptTag({url:new URL('/insight_indexeddb_storage_v1.js',url).href});
       return {context,page};
@@ -3326,7 +3326,7 @@ async function openLegacyPwaFixture(page){
     contentType:'text/html',body:'<!doctype html><title>Fictional online migration page</title>'
   }));
   await page.route('**/tests/e2e/fixtures/Index.html?insight_migration_probe=*',route=>route.fulfill({
-    contentType:'text/html',body:'<!doctype html><meta name="insight-shell-version" content="20261201-sales-holiday-label-build-174">'
+    contentType:'text/html',body:'<!doctype html><meta name="insight-shell-version" content="20261201-sales-input-calendar-build-175">'
   }));
   await page.goto(legacyPwaFixture);
   await page.addScriptTag({url:'/insight_indexeddb_storage_v1.js'});
@@ -3551,7 +3551,7 @@ test('cached legacy shell runs with its origin unavailable and adopted startup s
 });
 
 test('migration enforces the pinned environment before and after backup confirmation',async({page})=>{
-  const fixture='/forced-migration-gate-fixture',build='20261201-sales-holiday-label-build-174';
+  const fixture='/forced-migration-gate-fixture',build='20261201-sales-input-calendar-build-175';
   await page.route('**'+fixture,route=>route.fulfill({
     contentType:'text/html',body:'<!doctype html><title>Fictional forced migration fixture</title>'
   }));
@@ -3616,7 +3616,7 @@ test('migration enforces the pinned environment before and after backup confirma
 });
 
 for(const inputPage of [
-  {nav:'#nav2',type:'sales',field:'#salesForm input[type=text]',save:'#salesSaveBtn'},
+  {nav:'#nav2',type:'sales',field:'#sf_売上',save:'#salesSaveBtn'},
   {nav:'#nav3',type:'kyaku',field:'#kyakuGrid input',save:'#kyakuSaveBtn'},
   {nav:'#nav4',type:'haiki',field:'#haikiForm input[type=text]',save:'#haikiSaveBtn'}
 ]){
@@ -4916,7 +4916,7 @@ async function openMonthlySalesPreview(page,{followInputScreens=false}={}){
     allStores.stores['fictional-second-shop']=JSON.parse(JSON.stringify(store));
     allStores.stores['fictional-second-shop'].name='架空の別店舗';
     drafts.sales[day-1]=JSON.parse(JSON.stringify(row));
-    renderSalesForm(year,MONTHS.indexOf(month),day);
+    renderSalesCalendar(year,MONTHS.indexOf(month));
     const raw=InsightStorage.writeSnapshot(allStores);
     window.InsightMigrationBackupV1={verify(){},assertReady(){},confirm:async()=>true};
     await InsightIndexedDBStorageV1.migrate({legacyClientsClosed:true,selectVerifiedBackup:()=>({file:new Blob(['fictional-test-backup']),password:'Fixture123'})});
@@ -4978,12 +4978,12 @@ for(const failure of ['stale revision','quota failure','draft changed during sav
       '未保存の入力があります。\n保存せずに別の日付へ移動しますか？'
     ]);
     const siblingDay=seed.day===1?2:1;
-    await page.locator('#salesDayList button').nth(siblingDay-1).click();
+    await page.getByRole('button',{name:siblingDay+'日を選択',exact:true}).click();
     await sales.click();
     await sales.fill('222');
-    await page.locator('#salesDayList button').nth(seed.day-1).click();
-    // The existing sales page displays weather as a reference; stage the linked input in the fixture.
-    await page.evaluate(({day,weather})=>{drafts.sales[day-1].weather=weather;},seed);
+    await page.getByRole('button',{name:seed.day+'日を選択',exact:true}).click();
+    await page.getByRole('button',{name:new RegExp('^'+seed.day+'日 天気を変更')}).click();
+    await page.locator('#salesWeatherDialog').getByRole('button',{name:seed.weather,exact:true}).click();
     expect(await page.evaluate(()=>fixtureSalesPreview.getStatus()))
       .toEqual({state:'IDLE_OBSERVED',hasUnsavedInput:true});
     expect(await page.evaluate(()=>localStorage.getItem('insight_v11'))).toBe(seed.raw);

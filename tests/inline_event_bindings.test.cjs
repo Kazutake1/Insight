@@ -13,7 +13,7 @@ test('dynamic controls use delegated listeners instead of CSP-blocked inline att
   for(const marker of [
     'id="ayAddBtn"',
     'id="haikiBudgetEditBtn"',
-    'data-sales-weather=',
+    'button.dataset.salesWeather',
     'data-ri=',
     'id="installBannerAddBtn"',
     'id="installBannerCloseBtn"',

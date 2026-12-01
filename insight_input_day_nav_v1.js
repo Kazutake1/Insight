@@ -79,21 +79,22 @@
     element.querySelector('.iqd-date-input').value=context.iso(date);
   }
   function focusDate(spec,date,scroll){
-    if(spec.key==='sales'||spec.key==='haiki'){
-      var current=spec.key==='sales'?'sales':'haiki',p=period(spec);
+    if(spec.key==='sales'){
+      var card=typeof selectSalesCalendarDay==='function'?selectSalesCalendarDay(date.getDate()):null;
+      if(scroll&&card)card.scrollIntoView({block:'nearest',inline:'nearest'});
+      return;
+    }
+    if(spec.key==='haiki'){
+      var p=period(spec);
       root[spec.dayKey]=date.getDate();
       if(!p)return;
-      var mi=date.getMonth();
       try{
-        if(current==='sales'&&typeof renderSalesDayList==='function'){
-          renderSalesDayList(String(p.year),mi);renderSalesForm(String(p.year),mi,date.getDate());
-        }
-        if(current==='haiki'&&typeof renderHaikiDayList==='function'){
-          renderHaikiDayList(String(p.year),mi);renderHaikiForm(String(p.year),mi,date.getDate());
+        if(typeof renderHaikiDayList==='function'){
+          renderHaikiDayList(String(p.year),date.getMonth());renderHaikiForm(String(p.year),date.getMonth(),date.getDate());
         }
       }catch(_){}
       if(scroll){
-        var list=doc.getElementById(current==='sales'?'salesDayList':'haikiDayList');
+        var list=doc.getElementById('haikiDayList');
         var button=list&&list.querySelectorAll('.haiki-day-btn')[date.getDate()-1];
         if(button&&button.scrollIntoView)button.scrollIntoView({block:'nearest',inline:'nearest'});
       }
@@ -124,7 +125,7 @@
       focusDate(spec,date,false);
     }else if(spec.key==='kyaku'||spec.kind==='count')focusDate(spec,date,false);
   }
-  function go(spec,date,preservePicker,confirmed){
+  function go(spec,date,preservePicker,confirmed,scroll){
     if(!date||!Number.isFinite(date.getTime()))return false;
     var current=dateFor(spec),p=period(spec);
     if(!p||!current||context.iso(current)===context.iso(date))return false;
@@ -135,7 +136,7 @@
     if(crossing&&management?.managesYears()&&!root.InsightYearManager.isCurrentRegistered(date.getFullYear())){
       if(preservePicker)nav(spec).querySelector('.iqd-date-input').value=context.iso(current);
       var route={sales:2,kyaku:3,haiki:4,salesCounts:'salesCounts'}[spec.key];
-      void management.promoteForPeriod(date.getFullYear(),route,spec.label,()=>go(spec,date,preservePicker,true));
+      void management.promoteForPeriod(date.getFullYear(),route,spec.label,()=>go(spec,date,preservePicker,true,scroll));
       return false;
     }
     var discard=crossing&&spec.kind==='legacy'&&(preview?preview.hasUnsavedInput:dirty[spec.key]);
@@ -161,7 +162,7 @@
     selected[spec.key]=new Date(date.getFullYear(),date.getMonth(),date.getDate());
     if(root.InsightPagePeriodSync&&typeof root.InsightPagePeriodSync.setTarget==='function')
       root.InsightPagePeriodSync.setTarget({year:date.getFullYear(),month:date.getMonth()+1,day:date.getDate(),source:'inputDayNav'});
-    focusDate(spec,date,true);
+    focusDate(spec,date,scroll!==false);
     applied[spec.key]=date.getFullYear()+'-'+(date.getMonth()+1)+'-'+date.getDate();
     if(preservePicker){
       var element=ensure(spec);
@@ -193,7 +194,7 @@
           dirty[spec.key]=true;
           migrationDirty[spec.key]=true;
         }
-        var list=target.closest('#salesDayList .haiki-day-btn,#haikiDayList .haiki-day-btn');
+        var list=target.closest('#haikiDayList .haiki-day-btn');
         if(list){
           var index=Array.prototype.indexOf.call(list.parentNode.children,list);
           var p=period(spec);
@@ -243,9 +244,9 @@
       Object.keys(migrationDirty).some(function(key){
         return migrationDirty[key]&&!preview?.getConnectedStatus(key);
       })||Boolean(preview?.getConnectedStatus()?.hasUnsavedInput);
-  },select:function(type,iso){
+  },select:function(type,iso,scroll){
     var spec=specs.find(function(s){return s.key===type;}),date=context.parseIso(iso);
-    return !!(spec&&date&&go(spec,date));
+    return !!(spec&&date&&go(spec,date,false,false,scroll));
   },getSelectedIso:function(type){var spec=specs.find(function(s){return s.key===type;}),date=spec&&dateFor(spec);return date?context.iso(date):null;}};
   if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',install);
   else root.setTimeout(install,0);
