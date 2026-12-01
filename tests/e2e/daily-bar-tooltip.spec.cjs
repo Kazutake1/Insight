@@ -43,8 +43,16 @@ test('売上・廃棄の日別棒を続けてタップしても選択とツー�
           return {x:rect.left+bar.x,y:rect.top+(bar.y+bar.base)/2};
         },index);
         await page.touchscreen.tap(position.x,position.y);
-        await expect(page.locator('#'+entry.type+'Form .hf-title')).toContainText(' '+(index+1)+'日');
-        await expect(page.locator('#'+entry.type+'DayList .sel .hdb-num')).toContainText((index+1)+'日');
+        if(entry.type==='sales'){
+          const selected=page.locator('#salesForm .sales-day-card.insight-day-selected');
+          await expect(selected).toHaveCount(1);
+          await expect(selected).toHaveAttribute('data-sales-day',String(index+1));
+          await expect(selected.locator('.sales-day-number')).toHaveAttribute('aria-current','date');
+          await expect(page.locator('#pageSales .iqd-date-input')).toHaveValue(new RegExp('-'+String(index+1).padStart(2,'0')+'$'));
+        }else{
+          await expect(page.locator('#'+entry.type+'Form .hf-title')).toContainText(' '+(index+1)+'日');
+          await expect(page.locator('#'+entry.type+'DayList .sel .hdb-num')).toContainText((index+1)+'日');
+        }
         await expect.poll(()=>canvas.evaluate((element,index)=>{
           const chart=Chart.getChart(element);
           const tooltip=chart.tooltip;

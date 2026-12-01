@@ -6,7 +6,7 @@ test.beforeEach(async({page})=>{
     if(!location.pathname.endsWith('-fixture'))return;
     window.__INSIGHT_SHELL_VERSION__=build;
     window.__INSIGHT_FEATURE_SIGNATURE__=features;
-  },{build:'20261201-sales-holiday-label-build-174',features:'275a0ca1'});
+  },{build:'20261201-sales-input-calendar-reference-build-175',features:'4f9e55ab'});
   await page.route(/https:\/\/(www\.jma\.go\.jp|[^/]*api\.open-meteo\.com)\//,route=>route.abort());
 });
 // The fixture server uses HTTP; keep the rest of the shell's CSP in effect.
@@ -337,9 +337,24 @@ test('combined input session preserves the draft at month and year boundaries',a
   const status=page.locator('#salesSaveBtn + [role=status]');
   await button.click();
   await expect(status).toHaveText('保存する変更はありません。');
+  // Accept the UI warning so the unsafe integer reaches the independent persistence guard.
+  await page.evaluate(()=>{
+    window.unsafeSalesWarnings=[];
+    window.confirm=message=>{
+      window.unsafeSalesWarnings.push(message);
+      return message.startsWith('⚠️ 入力値の確認')&&message.includes('非常に大きい値');
+    };
+  });
   await fillCombinedInput(sales,'9007199254740992');
+  await sales.blur();
+  const warnings=await page.evaluate(()=>window.unsafeSalesWarnings);
+  expect(warnings).toHaveLength(1);
+  expect(warnings[0]).toContain('非常に大きい値');
+  expect(await sales.evaluate(node=>drafts.sales[Number(node.dataset.ri)].売上)).toBe(9007199254740992);
   await button.click();
   await expect(status).toHaveText('売上の入力を確認してください。');
+  expect(await committedInput(page)).toEqual({revision:0,snapshot:JSON.parse(seed.raw)});
+  expect(await page.evaluate(()=>localStorage.getItem('insight_v11'))).toBe(seed.raw);
   await fillCombinedInput(sales,'777');
   await page.evaluate(()=>{
     window.periodPrompts=[];
@@ -387,6 +402,10 @@ for(const failure of ['quota','readback','tab close']){
     await page.evaluate(iso=>InsightInputDayNav.select('sales',iso),seed.iso);
     const sales=page.locator('#sf_売上');
     await fillCombinedInput(sales,'777');
+    // Confirm only the expected sales-value validation before fault injection.
+    await page.evaluate(()=>{window.confirm=message=>message.startsWith('⚠️ 入力値の確認');});
+    await sales.blur();
+    await expect(sales).toHaveValue('777');
     const peer=await openStoreSwitchPeer(context);
     try{
       await page.evaluate(failure=>{
@@ -1225,6 +1244,86 @@ for(const screen of dailyClearScreens){
       }finally{await observer.close();}
     });
   }
+}
+
+for(const outcome of ['success','conflict','readback failure']){
+  test('sales calendar keeps other unsaved days on selected-day clear: '+outcome,async({page,context})=>{
+    const seed=await openQuickInputPreview(page,{followMonthlyInputs:true,seedDailyClear:true,seedHours:true});
+    await page.locator('#nav2').click();
+    await page.evaluate(iso=>InsightInputDayNav.select('sales',iso),seed.iso);
+    const otherDay=seed.day+1;
+    const other=page.locator('#salesForm [data-sales-day="'+otherDay+'"]');
+    const otherSales=other.locator('input[data-k="売上"]');
+    const otherItems=other.locator('input[data-k="買上点数"]');
+    const weather=await page.evaluate(day=>WX_KEYS.find(key=>key!==(drafts.sales[day-1].weather||'')),otherDay);
+    await fillCombinedInput(otherSales,'55');
+    await fillCombinedInput(otherItems,'2.75');
+    await other.getByRole('button',{name:new RegExp('^'+otherDay+'日 天気を変更')}).click();
+    await page.locator('#salesWeatherDialog').getByRole('button',{name:weather,exact:true}).click();
+    const expectOtherDraft=async()=>{
+      await expect(otherSales).toHaveValue('55');
+      await expect(otherItems).toHaveValue('2.75');
+      await expect(other.getByRole('button',{name:otherDay+'日 天気を変更（'+weather+'）'})).toBeVisible();
+      expect(await page.evaluate(day=>[drafts.sales[day-1].売上,drafts.sales[day-1].買上点数,drafts.sales[day-1].weather],otherDay)).toEqual([55,2.75,weather]);
+    };
+    await page.evaluate(iso=>InsightInputDayNav.select('sales',iso),seed.iso);
+    const clear=page.locator('#salesClearBtn');
+    const status=page.locator('#salesSaveBtn + [role=status]');
+    const before=JSON.parse(seed.raw);
+    await page.evaluate(()=>{window.confirm=()=>false;});
+    await clear.click();
+    await expectOtherDraft();
+    expect(await committedInput(page)).toEqual({revision:0,snapshot:before});
+    await page.evaluate(()=>{window.confirm=()=>true;});
+    const observer=await openStoreSwitchPeer(context);
+    try{
+      const expected=JSON.parse(seed.raw);
+      if(outcome==='conflict'){
+        await observer.evaluate(async id=>{
+          const api=InsightIndexedDBStorageV1,record=await api.read();
+          record.snapshot.stores[id].name='架空の競合';
+          await api.save(record.revision,record.snapshot);
+        },seed.peer);
+        expected.stores[seed.peer].name='架空の競合';
+      }
+      if(outcome==='readback failure')await interruptCountReadback(page,outcome);
+      await clear.click();
+      if(outcome==='success'){
+        await expect(page.locator('#sf_売上')).toHaveValue('');
+        await expect(status).toBeEmpty();
+        await expectOtherDraft();
+        expect(await page.evaluate(()=>combinedPreview.getStatus())).toEqual({state:'IDLE_OBSERVED',hasUnsavedInput:true});
+      }else{
+        await expect(status).toHaveText(/追加の保存を停止しました/);
+        await expectOtherDraft();
+        expect(await page.evaluate(()=>combinedPreview.getStatus())).toEqual({state:'HELD',hasUnsavedInput:true});
+      }
+      if(outcome!=='conflict'){
+        Object.assign(expected.stores[seed.active].data[seed.year][seed.month][seed.day-1],{売上:0,買上点数:0});
+      }
+      const record=await readStoreSwitchRecord(observer);
+      expect(record.revision).toBe(1);
+      expect(JSON.parse(record.raw)).toEqual(expected);
+      expect(await observer.evaluate(()=>localStorage.getItem('insight_v11'))).toBe(seed.raw);
+      if(outcome==='success'){
+        await page.locator('#salesSaveBtn').click();
+        // Wait for the app's verified save and lock release, not a competing read during the write.
+        await expect.poll(()=>page.evaluate(()=>combinedPreview.getStatus()))
+          .toEqual({state:'IDLE_OBSERVED',hasUnsavedInput:false});
+        const committed=await committedInput(page);
+        expect(committed.revision).toBe(2);
+        const saved=committed.snapshot;
+        Object.assign(expected.stores[seed.active].data[seed.year][seed.month][otherDay-1],{売上:55,買上点数:2.75});
+        expected.sharedWeather??={};
+        expected.sharedWeather[seed.year+'-'+seed.month+'-'+otherDay]=weather;
+        for(const shop of Object.values(expected.stores)){
+          const row=shop.data?.[seed.year]?.[seed.month]?.[otherDay-1];
+          if(row)row.weather=weather;
+        }
+        expect(saved).toEqual(expected);
+      }
+    }finally{await observer.close();}
+  });
 }
 
 test('IndexedDB Quick input can browse future dates without writing daily actuals',async({page})=>{
@@ -3289,8 +3388,8 @@ test('a fully restarted browser keeps the adopted revision and holds the legacy 
       const page=context.pages()[0]??await context.newPage();
       await page.goto(url);
       await page.evaluate(()=>{
-        window.__INSIGHT_SHELL_VERSION__='20261201-sales-holiday-label-build-174';
-        window.__INSIGHT_FEATURE_SIGNATURE__='275a0ca1';
+        window.__INSIGHT_SHELL_VERSION__='20261201-sales-input-calendar-reference-build-175';
+        window.__INSIGHT_FEATURE_SIGNATURE__='4f9e55ab';
       });
       await page.addScriptTag({url:new URL('/insight_indexeddb_storage_v1.js',url).href});
       return {context,page};
@@ -3326,7 +3425,7 @@ async function openLegacyPwaFixture(page){
     contentType:'text/html',body:'<!doctype html><title>Fictional online migration page</title>'
   }));
   await page.route('**/tests/e2e/fixtures/Index.html?insight_migration_probe=*',route=>route.fulfill({
-    contentType:'text/html',body:'<!doctype html><meta name="insight-shell-version" content="20261201-sales-holiday-label-build-174">'
+    contentType:'text/html',body:'<!doctype html><meta name="insight-shell-version" content="20261201-sales-input-calendar-reference-build-175">'
   }));
   await page.goto(legacyPwaFixture);
   await page.addScriptTag({url:'/insight_indexeddb_storage_v1.js'});
@@ -3551,7 +3650,7 @@ test('cached legacy shell runs with its origin unavailable and adopted startup s
 });
 
 test('migration enforces the pinned environment before and after backup confirmation',async({page})=>{
-  const fixture='/forced-migration-gate-fixture',build='20261201-sales-holiday-label-build-174';
+  const fixture='/forced-migration-gate-fixture',build='20261201-sales-input-calendar-reference-build-175';
   await page.route('**'+fixture,route=>route.fulfill({
     contentType:'text/html',body:'<!doctype html><title>Fictional forced migration fixture</title>'
   }));
@@ -3616,7 +3715,7 @@ test('migration enforces the pinned environment before and after backup confirma
 });
 
 for(const inputPage of [
-  {nav:'#nav2',type:'sales',field:'#salesForm input[type=text]',save:'#salesSaveBtn'},
+  {nav:'#nav2',type:'sales',field:'#sf_売上',save:'#salesSaveBtn'},
   {nav:'#nav3',type:'kyaku',field:'#kyakuGrid input',save:'#kyakuSaveBtn'},
   {nav:'#nav4',type:'haiki',field:'#haikiForm input[type=text]',save:'#haikiSaveBtn'}
 ]){
@@ -4916,7 +5015,7 @@ async function openMonthlySalesPreview(page,{followInputScreens=false}={}){
     allStores.stores['fictional-second-shop']=JSON.parse(JSON.stringify(store));
     allStores.stores['fictional-second-shop'].name='架空の別店舗';
     drafts.sales[day-1]=JSON.parse(JSON.stringify(row));
-    renderSalesForm(year,MONTHS.indexOf(month),day);
+    renderSalesCalendar(year,MONTHS.indexOf(month));
     const raw=InsightStorage.writeSnapshot(allStores);
     window.InsightMigrationBackupV1={verify(){},assertReady(){},confirm:async()=>true};
     await InsightIndexedDBStorageV1.migrate({legacyClientsClosed:true,selectVerifiedBackup:()=>({file:new Blob(['fictional-test-backup']),password:'Fixture123'})});
@@ -4978,12 +5077,12 @@ for(const failure of ['stale revision','quota failure','draft changed during sav
       '未保存の入力があります。\n保存せずに別の日付へ移動しますか？'
     ]);
     const siblingDay=seed.day===1?2:1;
-    await page.locator('#salesDayList button').nth(siblingDay-1).click();
+    await page.getByRole('button',{name:siblingDay+'日を選択',exact:true}).click();
     await sales.click();
     await sales.fill('222');
-    await page.locator('#salesDayList button').nth(seed.day-1).click();
-    // The existing sales page displays weather as a reference; stage the linked input in the fixture.
-    await page.evaluate(({day,weather})=>{drafts.sales[day-1].weather=weather;},seed);
+    await page.getByRole('button',{name:seed.day+'日を選択',exact:true}).click();
+    await page.getByRole('button',{name:new RegExp('^'+seed.day+'日 天気を変更')}).click();
+    await page.locator('#salesWeatherDialog').getByRole('button',{name:seed.weather,exact:true}).click();
     expect(await page.evaluate(()=>fixtureSalesPreview.getStatus()))
       .toEqual({state:'IDLE_OBSERVED',hasUnsavedInput:true});
     expect(await page.evaluate(()=>localStorage.getItem('insight_v11'))).toBe(seed.raw);

@@ -1337,7 +1337,7 @@ function refreshDash(){
 }
 
 /* ══ Input pages ══ */
-function initInputPage(type){
+function initInputPage(type,clearedSalesDay){
   const t=todayFY();
   // editYear[type]がstoreに存在する年ならそのまま維持、なければ今日の年か最新年にセット
   if(!editYear[type]||!store.years.includes(editYear[type])){
@@ -1392,7 +1392,7 @@ function initInputPage(type){
       renderTable(type);};
     tabs.appendChild(btn);
   });
-  renderTable(type);
+  renderTable(type,clearedSalesDay);
 }
 
 /* ══ 廃棄予算 ══ */
@@ -1649,20 +1649,37 @@ function wdClass(fy,mIdx,day){
   return"";
 }
 
-function renderTable(type){
+function renderTable(type,clearedSalesDay){
   const mi=MONTHS.indexOf(editMonth[type]);
   const fy=editYear[type];
   const src=store.data[fy]?.[editMonth[type]];
-  drafts[type]=src?src.map(r=>({...r,haiki:{...blankHaiki(),...(r.haiki||{})},weather:r.weather||""})):blankMonthData(mi);
+  const nextDraft=src?src.map(r=>({...r,haiki:{...blankHaiki(),...(r.haiki||{})},weather:r.weather||""})):blankMonthData(mi,type==="sales"?fy:undefined);
+  if(type==="sales"&&clearedSalesDay!==undefined){
+    // Only after a confirmed, successful selected-day clear: retain editable draft
+    // fields, but take the cleared day's sales/items and all other fields from
+    // the committed rows. Never write the preserved drafts to storage here.
+    const previous=drafts.sales;
+    if(!Number.isInteger(clearedSalesDay)||clearedSalesDay<1||clearedSalesDay>nextDraft.length||
+       !Array.isArray(previous)||previous.length!==nextDraft.length||
+       previous.some((row,index)=>Number(row?.d)!==index+1||Number(nextDraft[index]?.d)!==index+1))
+      throw new Error('Sales clear draft does not match the displayed month');
+    previous.forEach((row,index)=>{
+      nextDraft[index].weather=row.weather||"";
+      if(index!==clearedSalesDay-1){
+        nextDraft[index].売上=row.売上;
+        nextDraft[index].買上点数=row.買上点数;
+      }
+    });
+  }
+  drafts[type]=nextDraft;
 
   if(type==="sales"){
-    if(!window.salesSelDay||window.salesSelDay>DAYS_IN_MONTH[mi]){
+    if(!window.salesSelDay||window.salesSelDay>drafts.sales.length){
       // 今日が同じ月なら今日、そうでなければ1日
       const t=todayFY();
       window.salesSelDay=(t.fy===fy&&t.month===editMonth.sales)?t.day:1;
     }
-    renderSalesDayList(fy,mi);
-    renderSalesForm(fy,mi,window.salesSelDay);
+    renderSalesCalendar(fy,mi);
     requestAnimationFrame(()=>{refreshSalesLineChart(fy,mi);refreshSalesWdChart(fy,mi);});
   }else if(type==="kyaku"){
     renderKyakuGrid(fy,mi);
@@ -1761,114 +1778,155 @@ function updateKyakuTotal(){
     <div class="kyaku-month-val">${total.toLocaleString()}人</div>`;
 }
 
-function renderSalesDayList(fy,mi){
-  const list=document.getElementById("salesDayList");
-  if(!list)return;
-  list.innerHTML="";
-  drafts.sales.forEach((row,ri)=>{
-    const d=parseInt(row.d);
-    const wd=getWeekday(fy,mi,d);
-    const isHol=wd!==0&&isHolidayFY(fy,mi,d);
-    const wdc=wd===0?"sun":wd===6?"sat":isHol?"hol":"";
-    const wdLabel=WEEKDAYS[wd];
-    const hasData=(Number(row.売上)||0)>0;
-    const btn=document.createElement("button");
-    btn.className=`haiki-day-btn${d===window.salesSelDay?" sel":""}${hasData?" has-data":""}`;
-    const wx=row.weather||"";
-    btn.innerHTML=`<div class="hdb-num">${d}日 ${window.InsightWeatherIconCompat?window.InsightWeatherIconCompat.markup(wx):(WX_ICONS[wx]||"")}</div>
-      <div class="hdb-wd ${wdc}">${wdLabel}曜</div>
-      <div class="hdb-tot">${hasData?"¥"+(Number(row.売上)||0).toLocaleString()+"千":"未入力"}</div>`;
-    btn.onclick=()=>{window.salesSelDay=d;renderSalesDayList(fy,mi);renderSalesForm(fy,mi,d);};
-    list.appendChild(btn);
+function renderSalesCalendar(fy,mi){
+  const grid=document.getElementById('salesForm');
+  if(!grid)return;
+  const weatherDialog=document.getElementById('salesWeatherDialog');
+  if(weatherDialog.open)weatherDialog.close();
+  grid.replaceChildren();
+  WEEKDAYS.forEach((weekday,index)=>{
+    const header=document.createElement('div');
+    header.className='kyaku-day-header'+(index===0?' sun':index===6?' sat':'');
+    header.textContent=weekday;
+    grid.append(header);
   });
+  const empty=()=>{
+    const blank=document.createElement('div');
+    blank.className='kyaku-day-card empty';
+    grid.append(blank);
+  };
+  const first=getWeekday(fy,mi,1);
+  for(let i=0;i<first;i++)empty();
+  drafts.sales.forEach((row,ri)=>{
+    const day=ri+1;
+    const weekday=getWeekday(fy,mi,day);
+    const red=weekday===0||isHolidayFY(fy,mi,day);
+    const tone=red?'sun':weekday===6?'sat':'';
+    const card=document.createElement('div');
+    card.className='kyaku-day-card sales-day-card'+(tone?' '+tone+'-card':'');
+    card.dataset.salesDay=String(day);
+    card.innerHTML=`
+      <div class="sales-day-head">
+        <button type="button" class="kyaku-day-num sales-day-number ${tone}" aria-label="${day}日を選択">${day}</button>
+        <button type="button" class="sales-day-weather" aria-haspopup="dialog"></button>
+      </div>
+      <input class="sales-day-input" type="text" inputmode="numeric" data-k="売上"
+        data-ri="${ri}" aria-label="${day}日 売上（千円）">
+      <input class="sales-day-input" type="text" inputmode="decimal" data-k="買上点数"
+        data-ri="${ri}" aria-label="${day}日 買上点数（点）">`;
+    const chooseDay=()=>window.InsightInputDayNav?.select('sales',InsightDateContext.iso(new Date(Number(fy),mi,day)),false);
+    card.querySelector('.sales-day-number').onclick=chooseDay;
+    card.querySelector('.sales-day-weather').onclick=()=>{
+      chooseDay();
+      openSalesWeather(ri);
+    };
+    updateSalesWeatherButton(card,ri);
+    card.querySelectorAll('input').forEach(input=>{
+      const key=input.dataset.k;
+      const count=key==='買上点数';
+      const amount=Number(row[key])||0;
+      input.value=amount>0?(count?amount.toFixed(2):amount.toLocaleString()):'';
+      input.classList.toggle('has-val',amount>0);
+      if(count)applyCommaFloatInput(input,2);
+      else applyCommaInput(input);
+      attachValidation(input,key,()=>drafts.sales,{
+        parse:count?fromCommaFloat:fromComma,
+        onReject:()=>input.dispatchEvent(new Event('input',{bubbles:true}))
+      });
+      input.addEventListener('focus',chooseDay);
+      input.addEventListener('input',()=>{
+        const value=count?fromCommaFloat(input.value):fromComma(input.value);
+        drafts.sales[ri][key]=value;
+        input.classList.toggle('has-val',value>0);
+        if(key==='売上'&&window.salesSelDay===day)refreshSalesReference(day);
+      });
+    });
+    grid.append(card);
+    if(weekday===6&&day<drafts.sales.length){
+      const separator=document.createElement('div');
+      separator.className='kyaku-week-sep';
+      grid.append(separator);
+    }
+  });
+  for(let i=(first+drafts.sales.length)%7;i>0&&i<7;i++)empty();
+  selectSalesCalendarDay(window.salesSelDay);
 }
 
-function renderSalesForm(fy,mi,day){
-  const form=document.getElementById("salesForm");
-  if(!form)return;
-  const ri=day-1;
-  const row=drafts.sales[ri]||blankRow(day);
-  const wd=getWeekday(fy,mi,day);
-  const 売上val=Number(row.売上)||0;
-  const 点数val=Number(row.買上点数)||0;
-  form.innerHTML=`
-    <div class="hf-title">${editMonth.sales} ${day}日（${WEEKDAYS[wd]}曜日）</div>
+function selectSalesCalendarDay(day){
+  const grid=document.getElementById('salesForm');
+  if(!grid)return null;
+  const selected=grid.querySelector(`[data-sales-day="${Number(day)}"]`);
+  if(!selected)return null;
+  const previous=grid.querySelector('.insight-day-selected');
+  if(previous!==selected){
+    if(previous){
+      previous.classList.remove('insight-day-selected');
+      previous.querySelector('.sales-day-number').removeAttribute('aria-current');
+      previous.querySelectorAll('input').forEach(input=>input.removeAttribute('id'));
+    }
+    selected.classList.add('insight-day-selected');
+    selected.querySelector('.sales-day-number').setAttribute('aria-current','date');
+    selected.querySelectorAll('input').forEach(input=>{input.id='sf_'+input.dataset.k;});
+  }
+  window.salesSelDay=Number(day);
+  refreshSalesReference(day);
+  return selected;
+}
 
-    <div class="sales-weather-field">
-      <div class="sales-weather-label">天気</div>
-      <div class="sales-weather-options">
-        ${WX_KEYS.map(w=>`<button data-sales-weather="${w}" data-ri="${ri}" class="sales-weather-btn${row.weather===w?" active":""}" id="swx_${ri}_${w}">${window.InsightWeatherIconCompat?window.InsightWeatherIconCompat.markup(w):WX_ICONS[w]}</button>`).join("")}
-      </div>
-    </div>
+function refreshSalesReference(day){
+  const reference=document.getElementById('salesReference'),row=drafts.sales[day-1];
+  if(!reference||!row)return;
+  const sales=Number(row.売上)||0;
+  const price=row.客数>0?'¥'+Math.round(sales*1000/row.客数).toLocaleString():'—';
+  const month=editMonth.sales;
+  const weekday=WEEKDAYS[getWeekday(editYear.sales,MONTHS.indexOf(month),day)];
+  const temperature=value=>{
+    const formatted=window.InsightInputWeatherTemp?.fmtTemp(value);
+    return !formatted||formatted==='—'?'—':formatted+'℃';
+  };
+  reference.querySelector('[data-sales-reference="date"]').textContent=`${month}${day}日（${weekday}）`;
+  reference.querySelector('[data-sales-reference="price"]').textContent=price;
+  reference.querySelector('[data-sales-reference="high"]').textContent=temperature(row.tempMaxC);
+  reference.querySelector('[data-sales-reference="low"]').textContent=temperature(row.tempMinC);
+}
 
-    <div class="hf-field">
-      <span class="hf-label">売上</span>
-      <div class="hf-input-wrap">
-        <input type="text" inputmode="numeric" value="${売上val>0?売上val.toLocaleString():""}" placeholder="0"
-          id="sf_売上" data-ri="${ri}" data-k="売上">
-        <span class="hf-unit">千円</span>
-      </div>
-    </div>
-    <div class="sales-yen-note" id="sfYen">
-      ${売上val>0?`= ¥${(売上val*1000).toLocaleString()}`:""}
-    </div>
+function updateSalesWeatherButton(card,ri){
+  const button=card.querySelector('.sales-day-weather'),weather=drafts.sales[ri].weather||'';
+  button.setAttribute('aria-label',`${ri+1}日 天気を変更（${weather||'未入力'}）`);
+  button.innerHTML=weather?(window.InsightWeatherIconCompat?.markup(weather)||WX_ICONS[weather]||'—'):'—';
+}
 
-    <div class="hf-field">
-      <span class="hf-label">買上点数</span>
-      <div class="hf-input-wrap">
-        <input type="text" inputmode="numeric" value="${点数val>0?点数val.toFixed(2):""}" placeholder="0.00"
-          id="sf_買上点数" data-ri="${ri}" data-k="買上点数">
-        <span class="hf-unit">点</span>
-      </div>
-    </div>
-
-    <div class="hf-total sales-reference-total">
-      <span class="hf-total-label">客単価（参考）</span>
-      <span class="hf-total-val sales-reference-total-value" id="sfTanka">
-        ${row.客数>0?"¥"+(Math.round(売上val*1000/row.客数)).toLocaleString():"-"}
-      </span>
-    </div>`;
-
-  // イベント
-  form.querySelectorAll("input[data-k]").forEach(inp=>{
-    const k=inp.dataset.k;
-    if(k==="買上点数") applyCommaFloatInput(inp,2);
-    else applyCommaInput(inp);
-    attachValidation(inp,k,()=>drafts.sales);
-    inp.addEventListener("input",e=>{
-      const ri2=+e.target.dataset.ri,k=e.target.dataset.k;
-      drafts.sales[ri2][k]=k==="買上点数"?fromCommaFloat(e.target.value):fromComma(e.target.value);
-      // 円換算表示更新
-      if(k==="売上"){
-        const yen=document.getElementById("sfYen");
-        const n=fromComma(e.target.value);
-        if(yen)yen.textContent=n>0?`= ¥${(n*1000).toLocaleString()}`:"";
-      }
-      // 日付リストのバッジ更新
-      const hasD=(fromComma(drafts.sales[ri2].売上)||0)>0;
-      const btnEl=document.querySelector(`#salesDayList .haiki-day-btn:nth-child(${ri2+1})`);
-      if(btnEl){
-        btnEl.classList.toggle("has-data",hasD);
-        const totEl=btnEl.querySelector(".hdb-tot");
-        if(totEl)totEl.textContent=hasD?"¥"+(fromComma(drafts.sales[ri2].売上)||0).toLocaleString()+"千":"未入力";
-      }
-      updateTotals("sales");
-    });
-  });
+function openSalesWeather(ri){
+  const dialog=document.getElementById('salesWeatherDialog'),row=drafts.sales[ri];
+  if(!dialog||dialog.open||!row)return;
+  dialog.querySelector('h2').textContent=`${editMonth.sales}${ri+1}日 天気`;
+  dialog.querySelector('.sales-weather-options').replaceChildren(...WX_KEYS.map(weather=>{
+    const button=document.createElement('button');
+    button.type='button';
+    button.className='sales-weather-btn';
+    button.classList.toggle('active',row.weather===weather);
+    button.dataset.salesWeather=weather;
+    button.dataset.ri=String(ri);
+    button.setAttribute('aria-label',weather);
+    button.setAttribute('aria-pressed',String(row.weather===weather));
+    button.innerHTML=window.InsightWeatherIconCompat?.markup(weather)||WX_ICONS[weather];
+    return button;
+  }));
+  dialog.showModal();
 }
 
 function setSalesWeather(ri,wx){
-  drafts.sales[ri].weather=wx;
-  // 共有天気に保存（全店舗に反映）
-  setSharedWeather(editYear.sales,editMonth.sales,ri+1,wx);
-  // ボタンのハイライト更新
-  WX_KEYS.forEach(w=>{
-    const btn=document.getElementById(`swx_${ri}_${w}`);
-    if(btn)btn.classList.toggle("active",w===wx);
-  });
-  // 日付リストのアイコン更新
-  const btnEl=document.querySelector(`#salesDayList .haiki-day-btn:nth-child(${ri+1})`);
-  if(btnEl){const num=btnEl.querySelector(".hdb-num");if(num)num.innerHTML=`${ri+1}日 ${window.InsightWeatherIconCompat?window.InsightWeatherIconCompat.markup(wx):(WX_ICONS[wx]||"")}`;}
+  const row=drafts.sales[ri];
+  const card=document.querySelector(`#salesForm [data-sales-day="${Number(ri)+1}"]`);
+  if(!row||!card||!WX_KEYS.includes(wx))return;
+  if(row.weather!==wx){
+    row.weather=wx;
+    updateSalesWeatherButton(card,ri);
+    // Track weather in the same draft as the numeric fields until the save succeeds.
+    card.dispatchEvent(new Event('input',{bubbles:true}));
+  }
+  const dialog=document.getElementById('salesWeatherDialog');
+  if(dialog?.open)dialog.close();
 }
 
 function updateSelectedDailyBar(chart,index,selectedColor,otherColor){
@@ -2029,9 +2087,7 @@ function refreshSalesLineChart(fy,mi){
       onClick:(_,els,chart)=>{
         if(els.length>0){
           const d=els[0].index+1;
-          window.salesSelDay=d;
-          renderSalesDayList(fy,mi);
-          renderSalesForm(fy,mi,d);
+          window.InsightInputDayNav?.select('sales',InsightDateContext.iso(new Date(Number(fy),mi,d)),false);
           updateSelectedDailyBar(chart,els[0].index,"#166534","rgba(22,101,52,0.25)");
           refreshSalesWdChart(fy,mi);
         }
@@ -2761,9 +2817,9 @@ function validateInput(key,value,prevValues){
   return warnings;
 }
 
-function attachValidation(input,key,getDraftFn){
+function attachValidation(input,key,getDraftFn,{parse,onReject}={}){
   input.addEventListener("blur",e=>{
-    const v=Number(e.target.value)||0;
+    const v=parse?parse(e.target.value):Number(e.target.value)||0;
     // 同じキーの過去30日分を参考値として取得
     const draft=getDraftFn();
     const prevValues=draft
@@ -2774,7 +2830,7 @@ function attachValidation(input,key,getDraftFn){
     const warns=validateInput(key,v,prevValues);
     if(warns.length>0){
       const ok=confirm("⚠️ 入力値の確認\n\n"+warns.join("\n")+"\n\nこの値で入力を続けますか？");
-      if(!ok){e.target.value="";e.target.focus();}
+      if(!ok){e.target.value="";onReject?.();e.target.focus();}
     }
   });
 }
