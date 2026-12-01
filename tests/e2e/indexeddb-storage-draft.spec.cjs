@@ -1242,6 +1242,82 @@ for(const screen of dailyClearScreens){
   }
 }
 
+for(const outcome of ['success','conflict','readback failure']){
+  test('sales calendar keeps other unsaved days on selected-day clear: '+outcome,async({page,context})=>{
+    const seed=await openQuickInputPreview(page,{followMonthlyInputs:true,seedDailyClear:true});
+    await page.locator('#nav2').click();
+    await page.evaluate(iso=>InsightInputDayNav.select('sales',iso),seed.iso);
+    const otherDay=seed.day+1;
+    const other=page.locator('#salesForm [data-sales-day="'+otherDay+'"]');
+    const otherSales=other.locator('input[data-k="売上"]');
+    const otherItems=other.locator('input[data-k="買上点数"]');
+    const weather=await page.evaluate(day=>WX_KEYS.find(key=>key!==(drafts.sales[day-1].weather||'')),otherDay);
+    await fillCombinedInput(otherSales,'55');
+    await fillCombinedInput(otherItems,'2.75');
+    await other.getByRole('button',{name:new RegExp('^'+otherDay+'日 天気を変更')}).click();
+    await page.locator('#salesWeatherDialog').getByRole('button',{name:weather,exact:true}).click();
+    const expectOtherDraft=async()=>{
+      await expect(otherSales).toHaveValue('55');
+      await expect(otherItems).toHaveValue('2.75');
+      await expect(other.getByRole('button',{name:otherDay+'日 天気を変更（'+weather+'）'})).toBeVisible();
+      expect(await page.evaluate(day=>[drafts.sales[day-1].売上,drafts.sales[day-1].買上点数,drafts.sales[day-1].weather],otherDay)).toEqual([55,2.75,weather]);
+    };
+    await page.evaluate(iso=>InsightInputDayNav.select('sales',iso),seed.iso);
+    const clear=page.locator('#salesClearBtn');
+    const status=page.locator('#salesSaveBtn + [role=status]');
+    const before=JSON.parse(seed.raw);
+    await page.evaluate(()=>{window.confirm=()=>false;});
+    await clear.click();
+    await expectOtherDraft();
+    expect(await committedInput(page)).toEqual({revision:0,snapshot:before});
+    await page.evaluate(()=>{window.confirm=()=>true;});
+    const observer=await openStoreSwitchPeer(context);
+    try{
+      const expected=JSON.parse(seed.raw);
+      if(outcome==='conflict'){
+        await observer.evaluate(async id=>{
+          const api=InsightIndexedDBStorageV1,record=await api.read();
+          record.snapshot.stores[id].name='架空の競合';
+          await api.save(record.revision,record.snapshot);
+        },seed.peer);
+        expected.stores[seed.peer].name='架空の競合';
+      }
+      if(outcome==='readback failure')await interruptCountReadback(page,outcome);
+      await clear.click();
+      if(outcome==='success'){
+        await expect(page.locator('#sf_売上')).toHaveValue('');
+        await expect(status).toBeEmpty();
+        await expectOtherDraft();
+        expect(await page.evaluate(()=>combinedPreview.getStatus())).toEqual({state:'IDLE_OBSERVED',hasUnsavedInput:true});
+      }else{
+        await expect(status).toHaveText(/追加の保存を停止しました/);
+        await expectOtherDraft();
+        expect(await page.evaluate(()=>combinedPreview.getStatus())).toEqual({state:'HELD',hasUnsavedInput:true});
+      }
+      if(outcome!=='conflict'){
+        Object.assign(expected.stores[seed.active].data[seed.year][seed.month][seed.day-1],{売上:0,買上点数:0});
+      }
+      const record=await readStoreSwitchRecord(observer);
+      expect(record.revision).toBe(1);
+      expect(JSON.parse(record.raw)).toEqual(expected);
+      expect(await observer.evaluate(()=>localStorage.getItem('insight_v11'))).toBe(seed.raw);
+      if(outcome==='success'){
+        await page.locator('#salesSaveBtn').click();
+        await expect.poll(async()=> (await committedInput(page)).revision).toBe(2);
+        const saved=(await committedInput(page)).snapshot;
+        Object.assign(expected.stores[seed.active].data[seed.year][seed.month][otherDay-1],{売上:55,買上点数:2.75});
+        expected.sharedWeather??={};
+        expected.sharedWeather[seed.year+'-'+seed.month+'-'+otherDay]=weather;
+        for(const shop of Object.values(expected.stores)){
+          const row=shop.data?.[seed.year]?.[seed.month]?.[otherDay-1];
+          if(row)row.weather=weather;
+        }
+        expect(saved).toEqual(expected);
+      }
+    }finally{await observer.close();}
+  });
+}
+
 test('IndexedDB Quick input can browse future dates without writing daily actuals',async({page})=>{
   await page.clock.setFixedTime(new Date(2026,6,31,12));
   const seed=await openQuickInputPreview(page,{followMonthlyInputs:true,manageStoresAndYears:true});

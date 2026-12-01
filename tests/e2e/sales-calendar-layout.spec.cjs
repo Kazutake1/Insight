@@ -91,11 +91,26 @@ test('売上入力カレンダーを表示し、日付ごとの売上・買上�
   await page.locator('#nav2').click();
   await expect(sales(11)).toHaveValue('2,000');
   await expect(items(12)).toHaveValue('2.50');
+  // Other dates remain unsaved while the selected date is cleared.
+  await sales(12).fill('43');
+  await items(12).fill('2.75');
+  await card(12).getByRole('button',{name:/12日 天気を変更/}).click();
+  await page.locator('#salesWeatherDialog').getByRole('button',{name:'雨',exact:true}).click();
+  const expectOtherDraft=async()=>{
+    await expect(sales(12)).toHaveValue('43');
+    await expect(items(12)).toHaveValue('2.75');
+    await expect(card(12).getByRole('button',{name:'12日 天気を変更（雨）'})).toBeVisible();
+    expect(await page.evaluate(()=>[drafts.sales[11].売上,drafts.sales[11].買上点数,drafts.sales[11].weather])).toEqual([43,2.75,'雨']);
+  };
   await card(11).getByRole('button',{name:'11日を選択'}).click();
   page.once('dialog',dialog=>dialog.dismiss());
   await page.locator('#salesClearBtn').click();
   expect(await state()).toEqual([[2000,3.25,100,'晴'],[42,2.5,0,'']]);
+  await expectOtherDraft();
   page.once('dialog',dialog=>dialog.accept());
   await page.locator('#salesClearBtn').click();
   expect(await state()).toEqual([[0,0,100,'晴'],[42,2.5,0,'']]);
+  await expectOtherDraft();
+  await page.locator('#salesSaveBtn').click();
+  expect(await state()).toEqual([[0,0,100,'晴'],[43,2.75,0,'雨']]);
 });
