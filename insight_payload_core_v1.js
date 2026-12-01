@@ -1878,11 +1878,16 @@ function refreshSalesReference(day){
   if(!reference||!row)return;
   const sales=Number(row.売上)||0;
   const price=row.客数>0?'¥'+Math.round(sales*1000/row.客数).toLocaleString():'—';
-  const temperatures=window.InsightInputWeatherTemp?.tempPair(row,true);
-  reference.textContent=`${editMonth.sales}${day}日　${price}${temperatures?'　最高/最低 '+temperatures:''}`;
-  const details=reference.parentElement;
-  if(details.open&&reference.dataset.day!==String(day))details.open=false;
-  reference.dataset.day=String(day);
+  const month=editMonth.sales;
+  const weekday=WEEKDAYS[getWeekday(editYear.sales,MONTHS.indexOf(month),day)];
+  const temperature=value=>{
+    const formatted=window.InsightInputWeatherTemp?.fmtTemp(value);
+    return !formatted||formatted==='—'?'—':formatted+'℃';
+  };
+  reference.querySelector('[data-sales-reference="date"]').textContent=`${month}${day}日（${weekday}）`;
+  reference.querySelector('[data-sales-reference="price"]').textContent=price;
+  reference.querySelector('[data-sales-reference="high"]').textContent=temperature(row.tempMaxC);
+  reference.querySelector('[data-sales-reference="low"]').textContent=temperature(row.tempMinC);
 }
 
 function updateSalesWeatherButton(card,ri){

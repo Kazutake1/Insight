@@ -25,7 +25,7 @@
 
 <title>Insight</title>
 <link rel="stylesheet" href="./insight_report_preview_v1.css?v=20261021-csp-events-payload-1">
-<link rel="stylesheet" href="./insight_payload_core_v1.css?v=20261201-sales-input-calendar-1">
+<link rel="stylesheet" href="./insight_payload_core_v1.css?v=20261201-sales-input-calendar-reference-3">
 <link rel="stylesheet" href="./insight_input_day_nav_v1.css?v=20261129-input-hints-1">
 <link rel="stylesheet" href="./insight_backup_password_v1.css?v=20261125-input-backup-1">
 </head>
@@ -225,10 +225,12 @@
       <div class="table-card sales-calendar">
         <div class="sales-calendar-tools">
           <span>売上（千円） / 買上点数（点）</span>
-          <details class="sales-calendar-reference">
-            <summary>客単価（参考）</summary>
-            <div id="salesReference"></div>
-          </details>
+          <div id="salesReference" aria-label="選択日の参考情報">
+            <span data-sales-reference="date"></span>
+            <span>客単価 <strong data-sales-reference="price">—</strong></span>
+            <span>最高 <strong data-sales-reference="high" class="sales-reference-high">—</strong></span>
+            <span>最低 <strong data-sales-reference="low" class="sales-reference-low">—</strong></span>
+          </div>
         </div>
         <div class="sales-calendar-scroll">
           <div class="kyaku-grid" id="salesForm"></div>
@@ -344,7 +346,7 @@
 </div>
 
 <script src="./insight_initial_snapshot_v1.js?v=20261129-first-start-1"></script>
-<script src="./insight_payload_core_v1.js?v=20261201-sales-input-calendar-clear-2"></script>
+<script src="./insight_payload_core_v1.js?v=20261201-sales-input-calendar-reference-3"></script>
 
 
 <!-- Split View 経営分析AIパネル（既存画面から独立） -->

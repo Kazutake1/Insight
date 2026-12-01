@@ -8,7 +8,7 @@
   const recordKey='current';
   const storeName='snapshots';
   // Pin the version exercised by the Draft migration. It must be updated with the release that enables it.
-  const migrationBuild='20261201-sales-input-calendar-clear-build-175';
+  const migrationBuild='20261201-sales-input-calendar-reference-build-175';
   const migrationFeatures='4f9e55ab';
 
   function parse(raw){

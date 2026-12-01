@@ -1802,9 +1802,12 @@ body.ai-analysis-open #main{margin-right:0!important}
 
 /* Sales input uses the customer calendar cards with two directly editable values. */
 #pageSales .sales-calendar{padding:12px;min-width:0}
-#pageSales .sales-calendar-tools{display:flex;align-items:flex-start;gap:12px;justify-content:space-between;flex-wrap:wrap;margin:0 2px 8px;color:var(--text3);font-size:12px}
-#pageSales .sales-calendar-reference summary{cursor:pointer;min-height:28px;font-weight:700}
-#pageSales #salesReference{padding:2px 0 6px;color:var(--text)}
+#pageSales .sales-calendar-tools{display:flex;align-items:center;gap:6px 16px;justify-content:space-between;flex-wrap:wrap;margin:0 2px 8px;color:var(--text3);font-size:12px}
+#pageSales #salesReference{display:flex;align-items:center;gap:12px;min-width:0;max-width:100%;overflow-x:auto;padding:4px 0;color:var(--text);white-space:nowrap;font-variant-numeric:tabular-nums}
+#pageSales .sales-reference-high{color:#b91c1c}
+#pageSales .sales-reference-low{color:#1d4ed8}
+.dark #pageSales .sales-reference-high{color:#fca5a5}
+.dark #pageSales .sales-reference-low{color:#93c5fd}
 #pageSales .sales-calendar-scroll{min-height:0;overflow:auto;padding:2px}
 #pageSales #salesForm{grid-template-columns:repeat(7,minmax(80px,1fr))}
 #pageSales .sales-day-card{min-width:0}

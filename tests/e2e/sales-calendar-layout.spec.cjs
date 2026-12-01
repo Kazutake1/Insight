@@ -14,7 +14,14 @@ test('売上入力カレンダーを表示し、日付ごとの売上・買上�
   const card=day=>calendar.locator('[data-sales-day="'+day+'"]');
   const sales=day=>card(day).getByRole('textbox',{name:day+'日 売上（千円）'});
   const items=day=>card(day).getByRole('textbox',{name:day+'日 買上点数（点）'});
+  const reference=page.locator('#salesReference');
+  const field=name=>reference.locator('[data-sales-reference="'+name+'"]');
   await expect(card(20)).toHaveClass(/insight-day-selected/);
+  await expect(reference).toBeVisible();
+  await expect(field('date')).toHaveText('2月20日（金）');
+  await expect(field('price')).toHaveText('—');
+  await expect(field('high')).toHaveText('—');
+  await expect(field('low')).toHaveText('—');
   await expect(calendar.locator('.kyaku-day-header')).toHaveText(['日','月','火','水','木','金','土']);
   await expect(calendar.locator('.sales-day-card')).toHaveCount(28);
   expect(await calendar.evaluate(node=>getComputedStyle(node).gridTemplateColumns.split(' ').length)).toBe(7);
@@ -40,15 +47,27 @@ test('売上入力カレンダーを表示し、日付ごとの売上・買上�
     expect(size).toMatchObject({ordered:true,fits:true});
     await expect(card(11).locator('.sales-day-number')).toHaveCSS('color',dark?'rgb(252, 165, 165)':'rgb(220, 38, 38)');
     await expect(card(7).locator('.sales-day-number')).toHaveCSS('color',dark?'rgb(147, 197, 253)':'rgb(59, 130, 246)');
+    await expect(field('high')).toHaveCSS('color',dark?'rgb(252, 165, 165)':'rgb(185, 28, 28)');
+    await expect(field('low')).toHaveCSS('color',dark?'rgb(147, 197, 253)':'rgb(29, 78, 216)');
+    const fits=await reference.evaluate(node=>{
+      const boxes=[...node.children].map(child=>child.getBoundingClientRect());
+      return node.scrollWidth<=node.clientWidth+1&&boxes.every((box,index)=>
+        Math.abs(box.top-boxes[0].top)<1&&(index===0||box.left>=boxes[index-1].right));
+    });
+    expect(fits).toBe(true);
   }
 
   const savedBefore=await page.evaluate(()=>{
-    drafts.sales[10].客数=100;
-    store.data[editYear.sales][editMonth.sales][10].客数=100;
+    const values={客数:100,tempMaxC:12.9,tempMinC:-2.7};
+    Object.assign(drafts.sales[10],values);
+    Object.assign(store.data[editYear.sales][editMonth.sales][10],values);
+    drafts.sales[11].tempMinC=0;
+    store.data[editYear.sales][editMonth.sales][11].tempMinC=0;
     return InsightStorage.writeSnapshot(allStores);
   });
   await expect(sales(12)).toHaveValue('');
   await sales(11).fill('2000');
+  await expect(field('price')).toHaveText('¥20,000');
   await items(11).fill('3.25');
   await expect(sales(11)).toHaveValue('2,000');
   await sales(11).click({position:{x:4,y:6}});
@@ -59,8 +78,15 @@ test('売上入力カレンダーを表示し、日付ごとの売上・買上�
   await expect(page.locator('#sf_売上')).toHaveValue('2,000');
   await expect(page.locator('#sf_買上点数')).toHaveValue('3.25');
   await expect(items(12)).toHaveValue('2.50');
-  await page.locator('.sales-calendar-reference summary').click();
-  await expect(page.locator('#salesReference')).toContainText('¥20,000');
+  await expect(field('date')).toHaveText('2月11日（水）');
+  await expect(field('price')).toHaveText('¥20,000');
+  await expect(field('high')).toHaveText('12℃');
+  await expect(field('low')).toHaveText('-2℃');
+  await card(12).getByRole('button',{name:'12日を選択'}).click();
+  await expect(field('date')).toHaveText('2月12日（木）');
+  await expect(field('price')).toHaveText('—');
+  await expect(field('high')).toHaveText('—');
+  await expect(field('low')).toHaveText('0℃');
   await card(11).getByRole('button',{name:/11日 天気を変更/}).click();
   const dialog=page.locator('#salesWeatherDialog');
   await expect(dialog).toBeVisible();
