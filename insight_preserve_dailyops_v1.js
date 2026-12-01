@@ -113,7 +113,8 @@
         row.haiki=blankHaiki();
       }
       persist();
-      initInputPage(type);
+      if(type==='sales'&&currentNav===2)initInputPage(type,day);
+      else initInputPage(type);
       updateMissingBadge();
 
     });
