@@ -1337,7 +1337,7 @@ function refreshDash(){
 }
 
 /* ══ Input pages ══ */
-function initInputPage(type){
+function initInputPage(type,clearedSalesDay){
   const t=todayFY();
   // editYear[type]がstoreに存在する年ならそのまま維持、なければ今日の年か最新年にセット
   if(!editYear[type]||!store.years.includes(editYear[type])){
@@ -1392,7 +1392,7 @@ function initInputPage(type){
       renderTable(type);};
     tabs.appendChild(btn);
   });
-  renderTable(type);
+  renderTable(type,clearedSalesDay);
 }
 
 /* ══ 廃棄予算 ══ */
@@ -1649,11 +1649,29 @@ function wdClass(fy,mIdx,day){
   return"";
 }
 
-function renderTable(type){
+function renderTable(type,clearedSalesDay){
   const mi=MONTHS.indexOf(editMonth[type]);
   const fy=editYear[type];
   const src=store.data[fy]?.[editMonth[type]];
-  drafts[type]=src?src.map(r=>({...r,haiki:{...blankHaiki(),...(r.haiki||{})},weather:r.weather||""})):blankMonthData(mi,type==="sales"?fy:undefined);
+  const nextDraft=src?src.map(r=>({...r,haiki:{...blankHaiki(),...(r.haiki||{})},weather:r.weather||""})):blankMonthData(mi,type==="sales"?fy:undefined);
+  if(type==="sales"&&clearedSalesDay!==undefined){
+    // Only after a confirmed, successful selected-day clear: retain editable draft
+    // fields, but take the cleared day's sales/items and all other fields from
+    // the committed rows. Never write the preserved drafts to storage here.
+    const previous=drafts.sales;
+    if(!Number.isInteger(clearedSalesDay)||clearedSalesDay<1||clearedSalesDay>nextDraft.length||
+       !Array.isArray(previous)||previous.length!==nextDraft.length||
+       previous.some((row,index)=>Number(row?.d)!==index+1||Number(nextDraft[index]?.d)!==index+1))
+      throw new Error('Sales clear draft does not match the displayed month');
+    previous.forEach((row,index)=>{
+      nextDraft[index].weather=row.weather||"";
+      if(index!==clearedSalesDay-1){
+        nextDraft[index].売上=row.売上;
+        nextDraft[index].買上点数=row.買上点数;
+      }
+    });
+  }
+  drafts[type]=nextDraft;
 
   if(type==="sales"){
     if(!window.salesSelDay||window.salesSelDay>drafts.sales.length){

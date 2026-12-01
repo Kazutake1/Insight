@@ -333,7 +333,8 @@
         allStores=JSON.parse(JSON.stringify(result.snapshot));
         store=allStores.stores[state.storeId];
         state.committed=result;
-        initInputPage(clearType);
+        if(clearType==='sales')initInputPage(clearType,day);
+        else initInputPage(clearType);
         updateMissingBadge();
         return true;
       }catch(_){

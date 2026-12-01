@@ -26,7 +26,7 @@ var orderedFeatureLoads=[
   './insight_operation_observer_v0.js?v=20261030-step4-gate3-ab-1',
   './insight_year_manager_v1.js?v=20261011-waste-inline-1',
   './insight_ops_v1.js?v=20261129-redline-copy-1',
-  './insight_preserve_dailyops_v1.js?v=20261125-input-backup-1',
+  './insight_preserve_dailyops_v1.js?v=20261201-sales-input-calendar-clear-2',
   './insight_quick_date_nav_v1.js?v=20261129-input-hints-1',
   './insight_ops_kpifix_v1.js?v=20260930-hooks1',
   './insight_ai_ops_v1.js?v=20260930-hooks2',
@@ -102,7 +102,7 @@ function featureSignature(entries){
 var currentFeatureSignature=featureSignature(orderedFeatureLoads);
 window.__INSIGHT_FEATURE_SIGNATURE__=currentFeatureSignature;
 function loadShell(){
-return fetch('./insight_payload_source_v1.html?v=20261201-sales-input-calendar-1',{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('Insight payload の取得に失敗しました ('+r.status+')');return r.text();}).then(function(html){
+return fetch('./insight_payload_source_v1.html?v=20261201-sales-input-calendar-clear-2',{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('Insight payload の取得に失敗しました ('+r.status+')');return r.text();}).then(function(html){
 if(html.indexOf('<!DOCTYPE html>')!==0&&html.indexOf('<!doctype html>')!==0)throw new Error('HTMLデータの検証に失敗しました');
 // STEP5 complete: payload source is self-contained; feature modules are inserted before document.write().
 
@@ -145,9 +145,9 @@ async function start(){
   if(!workers||workers.controller||await workers.getRegistration(location.href))
     throw new Error('旧版のキャッシュ状態を確認できないため、起動と保存を停止しています。');
   await Promise.all([
-    import('./insight_indexeddb_storage_v1.js?v=20261201-sales-input-calendar-1'),
+    import('./insight_indexeddb_storage_v1.js?v=20261201-sales-input-calendar-clear-2'),
     import('./insight_indexeddb_migration_preview_v1.js?v=20261129-first-start-161'),
-    import('./draft/insight_indexeddb_candidate_v1.js?v=20261129-first-start-161')
+    import('./draft/insight_indexeddb_candidate_v1.js?v=20261201-sales-input-calendar-clear-2')
   ]);
   async function prepareRecovery(){
     await import('./insight_initial_snapshot_v1.js?v=20261129-first-start-1');
