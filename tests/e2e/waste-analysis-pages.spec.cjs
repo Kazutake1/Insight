@@ -1,5 +1,12 @@
 const {test,expect}=require('@playwright/test');
 require('./helpers/verified-chart.cjs')(test);
+
+async function visitWasteInput(page,action){
+  await page.locator('.ai-workspace-close').click();
+  await action();
+  await page.locator('#aiAnalysisToggle').click();
+}
+require('./helpers/verified-chart.cjs')(test);
 test.use({hasTouch:true});
 
 async function budgetLayout(panel){
@@ -53,7 +60,8 @@ test('廃棄分析の3面は保存済み実績を読み込み、カード寸法�
     InsightStorage.persistCurrent(allStores);
   });
   await page.locator('#nav4').click();
-  const card=page.getByRole('region',{name:'廃棄分析',exact:true});
+  await page.locator('#aiAnalysisToggle').click();
+  const card=page.locator('#iwcRow .iwc-analysis-pages');
   const [actual,forecast,weekdays]=['実績','月末予測','カテゴリー・曜日別']
     .map(name=>card.getByRole('button',{name,exact:true}));
   await expect(actual).toHaveAttribute('aria-current','true');
@@ -134,16 +142,18 @@ test('廃棄分析の3面は保存済み実績を読み込み、カード寸法�
   await expect(card.getByRole('tab',{name:'廃棄額増加 上位3'})).toHaveAttribute('aria-selected','true');
 
   await forecast.click();
-  await page.getByLabel('廃棄入力の日付を選択').fill('2026-03-01');
+  await visitWasteInput(page,()=>page.getByLabel('廃棄入力の日付を選択').fill('2026-03-01'));
   await expect(card.locator('#iwcForecast')).toContainText('未来月');
-  await page.getByLabel('廃棄入力の日付を選択').fill('2026-02-05');
+  await visitWasteInput(page,()=>page.getByLabel('廃棄入力の日付を選択').fill('2026-02-05'));
   await expect(card.locator('#iwcForecast')).toContainText('¥1,400');
-  await page.getByLabel('廃棄入力の日付を選択').fill('2026-02-04');
-  const waste=page.locator('[id="hf_米飯"]');
-  await waste.fill('200');
-  await waste.blur();
+  await visitWasteInput(page,async()=>{
+    await page.getByLabel('廃棄入力の日付を選択').fill('2026-02-04');
+    const waste=page.locator('[id="hf_米飯"]');
+    await waste.fill('200');
+    await waste.blur();
+  });
   await expect(card.locator('#iwcForecast')).toContainText('¥1,400');
-  await page.locator('#haikiSaveBtn').click();
+  await visitWasteInput(page,()=>page.locator('#haikiSaveBtn').click());
   await expect(card.locator('#iwcForecast')).toContainText('¥2,800');
 
   // Use committed amounts and the same ¥28,000 monthly budget at each boundary.
@@ -215,7 +225,8 @@ test('過去月の廃棄実績は選択店舗の保存済み現行予算と比�
     renderStoreSel();
   });
   await page.locator('#nav4').click();
-  const card=page.getByRole('region',{name:'廃棄分析',exact:true});
+  await page.locator('#aiAnalysisToggle').click();
+  const card=page.locator('#iwcRow .iwc-analysis-pages');
   const picker=page.getByLabel('廃棄入力の日付を選択');
   const panel=card.locator('#iwcForecast');
   const metrics=panel.locator('dt');
@@ -230,7 +241,7 @@ test('過去月の廃棄実績は選択店舗の保存済み現行予算と比�
     await expect(input).toHaveValue(value);
   };
 
-  await picker.fill('2026-01-05');
+  await visitWasteInput(page,()=>picker.fill('2026-01-05'));
   await card.getByRole('button',{name:'月末予測',exact:true}).click();
   await expect(metrics).toHaveText(['月間実績','月間予算','予算との差','予算消化率']);
   await expect(dailyLimit).toHaveText('/ ¥1,000');
@@ -241,17 +252,21 @@ test('過去月の廃棄実績は選択店舗の保存済み現行予算と比�
   expect(pastLayout.bottomGap).toBeLessThanOrEqual(3);
   expect(await panel.locator('.iwc-forecast-metrics').evaluate(grid=>
     getComputedStyle(grid).gridTemplateColumns.split(' ').length)).toBe(2);
-  await editBudget('500');
-  await expect(values).toHaveText(['¥620','¥31,000','¥-30,380','2.0%']);
-  await budgetModal.getByRole('button',{name:'キャンセル'}).click();
+  await visitWasteInput(page,async()=>{
+    await editBudget('500');
+    await expect(values).toHaveText(['¥620','¥31,000','¥-30,380','2.0%']);
+    await budgetModal.getByRole('button',{name:'キャンセル'}).click();
+  });
   await expect(values).toHaveText(['¥620','¥31,000','¥-30,380','2.0%']);
   for(const [budget,expected] of [
     ['10',['¥620','¥310','¥310','200.0%']],
     ['20',['¥620','¥620','¥0','100.0%']],
     ['0',['¥620','—','—','—']]
   ]){
-    await editBudget(budget);
-    await budgetModal.getByRole('button',{name:'保存する'}).click();
+    await visitWasteInput(page,async()=>{
+      await editBudget(budget);
+      await budgetModal.getByRole('button',{name:'保存する'}).click();
+    });
     await expect(values).toHaveText(expected);
     if(budget==='0')await expect(dailyLimit).toHaveCount(0);
     else await expect(dailyLimit).toHaveText('/ ¥'+budget);
@@ -259,8 +274,10 @@ test('過去月の廃棄実績は選択店舗の保存済み現行予算と比�
     else await expect(values.nth(2)).not.toHaveClass(/iwc-budget-over/);
   }
 
-  await page.locator('#storeSel').selectOption('waste-budget-other-shop');
-  await picker.fill('2026-01-05');
+  await visitWasteInput(page,async()=>{
+    await page.locator('#storeSel').selectOption('waste-budget-other-shop');
+    await picker.fill('2026-01-05');
+  });
   await expect(values).toHaveText(['¥350','¥15,500','¥-15,150','2.3%']);
   await expect(dailyLimit).toHaveText('/ ¥500');
   await page.setViewportSize({width:740,height:850});
@@ -283,7 +300,7 @@ test('過去月の廃棄実績は選択店舗の保存済み現行予算と比�
     InsightStorage.persistCurrent(allStores);
     InsightWasteInsights.refreshBreakdown();
   });
-  await picker.fill('2026-02-05');
+  await visitWasteInput(page,()=>picker.fill('2026-02-05'));
   await expect(metrics).toHaveText(['月末予測','月間予算','予算との差','残り1日当たり予算','予算消化率']);
   await expect(values).toHaveText(['—','¥14,000','—','—','—']);
   await expect(panel.locator('.iwc-budget-usage')).toHaveAttribute('data-tone','unknown');
@@ -295,7 +312,7 @@ test('過去月の廃棄実績は選択店舗の保存済み現行予算と比�
   await expect(card.locator('#iwcWeekdays .iwc-panel-note')).toHaveCount(0);
   await expect(card.locator('#iwcWeekdays td').first()).toHaveText('—');
   await card.getByRole('button',{name:'月末予測',exact:true}).click();
-  await picker.fill('2026-03-01');
+  await visitWasteInput(page,()=>picker.fill('2026-03-01'));
   await expect(metrics).toHaveText(['月末予測']);
   await expect(panel.locator('.iwc-budget-usage')).toHaveCount(0);
   await expect(panel).toContainText('未来月');

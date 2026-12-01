@@ -1,6 +1,7 @@
 (function(){
   var SECTION_IDS=['aiAnalysisSummary','aiAnalysisGood','aiAnalysisCaution','aiAnalysisChecks'];
   var queued=false;
+  var INPUT_CARDS={sales:['sales','issRow'],customers:['kyaku','ikyRow'],waste:['haiki','iwcRow']};
   var viewState=window.InsightAIViewState||(window.InsightAIViewState={period:null});
   if(!viewState.historyKind)viewState.historyKind='week';
   if(!viewState.historySelected)viewState.historySelected={week:null,month:null};
@@ -209,7 +210,14 @@
     questionCard.classList.add('ai-workspace-question-dock');
     var scrollRegion=document.createElement('div');
     scrollRegion.className='ai-workspace-main-scroll';
-    scrollRegion.append(mainHead,historyToolbar,summaryCard);
+    var inputCards=document.createElement('section');
+    inputCards.id='aiInputAnalysisCards';
+    inputCards.setAttribute('aria-labelledby','aiInputAnalysisMonth');
+    inputCards.hidden=true;
+    var inputMonth=document.createElement('h3');
+    inputMonth.id='aiInputAnalysisMonth';
+    inputCards.append(inputMonth);
+    scrollRegion.append(mainHead,historyToolbar,summaryCard,inputCards);
     main.append(scrollRegion,questionCard);
 
     var right=document.createElement('aside');
@@ -230,6 +238,27 @@
 
   function syncWorkspacePosition(){
     /* Position is fully owned by external CSS for CSP compatibility. */
+  }
+
+  function syncInputCards(){
+    var host=document.getElementById('aiInputAnalysisCards');
+    if(!host)return;
+    var config=INPUT_CARDS[currentMode()];
+    var open=document.body.classList.contains('ai-analysis-open');
+    var row=config&&document.getElementById(config[1]);
+    var year=config&&editYear[config[0]],month=config&&editMonth[config[0]];
+    var visible=!!(row&&year&&month&&selectedPeriod()==='month');
+    host.hidden=!visible;
+    host.inert=!open;
+    for(var card of host.children){
+      if(card.id==='aiInputAnalysisMonth')continue;
+      card.hidden=!visible||card!==row;
+    }
+    if(!visible)return;
+    var monthLabel=document.getElementById('aiInputAnalysisMonth');
+    var label='入力ページの集計　'+year+'年'+month;
+    if(monthLabel.textContent!==label)monthLabel.textContent=label;
+    if(open&&config[0]==='haiki')window.InsightWasteInsights.drawPendingDonut();
   }
 
   function syncWorkspaceState(){
@@ -256,6 +285,7 @@
       else heading.textContent=base;
     }
     if(window.InsightAnalysisPeriodLock&&typeof window.InsightAnalysisPeriodLock.refreshLabel==='function')window.InsightAnalysisPeriodLock.refreshLabel();
+    syncInputCards();
     syncWorkspacePosition();
   }
 
@@ -333,12 +363,21 @@
   backdropObserver.observe(document.body,{attributes:true,attributeFilter:['class']});
   syncBackdrop();
 
+  var navObserver=new MutationObserver(syncInputCards);
+  var sidebar=document.getElementById('sidebar');
+  if(sidebar)navObserver.observe(sidebar,{subtree:true,attributes:true,attributeFilter:['class']});
+
   var observer=new MutationObserver(scheduleApply);
   SECTION_IDS.forEach(function(id){
     var el=document.getElementById(id);
     if(el)observer.observe(el,{childList:true,subtree:true,characterData:true});
   });
 
+  if(window.InsightHooks){
+    ['input:table:after','quick:render:after','dashboard:refresh:after'].forEach(function(event){
+      window.InsightHooks.on(event,'ai-input-analysis-cards',syncInputCards,60);
+    });
+  }
   window.addEventListener('resize',syncWorkspacePosition,{passive:true});
   applyPresentation();
 })();

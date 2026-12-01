@@ -1,0 +1,102 @@
+const {test,expect}=require('@playwright/test');
+require('./helpers/verified-chart.cjs')(test);
+
+for(const dark of [false,true]){
+  test(`入力ページの月次カードを分析AIで切り替える（${dark?'ダーク':'ライト'}）`,async({page,browserName})=>{
+    await page.setViewportSize({width:1194,height:834});
+    await page.clock.setFixedTime(new Date(2026,1,15,12));
+    await page.addInitScript(enabled=>localStorage.setItem('insight_dark',enabled?'1':'0'),dark);
+    if(browserName==='webkit')await page.route('**/Index.html*',async route=>{
+      const response=await route.fetch();
+      await route.fulfill({response,body:(await response.text()).replace(/;?\s*upgrade-insecure-requests/g,'')});
+    });
+    await page.goto('/Index.html');
+    await page.waitForFunction(()=>window.InsightPagePeriodSync&&document.getElementById('aiInputAnalysisCards'));
+    const errors=[];
+    page.on('pageerror',error=>errors.push(error.message));
+    await page.evaluate(()=>{
+      store.years=['2025','2026'];
+      store.data={'2025':blankYearData('2025'),'2026':blankYearData('2026')};
+      const previous=store.data['2025']['2月'][0];
+      previous.売上=100;
+      previous.客数=200;
+      const current=store.data['2026']['2月'][0];
+      current.売上=200;
+      current.客数=300;
+      current.haiki[HAIKI_CATS[0]]=800;
+      current.廃棄金額=800;
+      const peer=structuredClone(store);
+      peer.name='架空の別店舗';
+      peer.data['2026']['2月'][0].売上=80;
+      peer.data['2026']['2月'][0].客数=220;
+      allStores.stores.fictionalAnalysisPeer=peer;
+      InsightStorage.persistCurrent(allStores);
+      renderStoreSel();
+    });
+
+    const host=page.locator('#aiInputAnalysisCards');
+    const month=host.locator('#aiInputAnalysisMonth');
+    const open=()=>page.locator('#aiAnalysisToggle').click();
+    const close=()=>page.locator('.ai-workspace-close').click();
+    const selectPeriod=name=>page.locator('.ai-workspace-period-tabs').getByRole('button',{name,exact:true}).click();
+    await page.locator('#nav2').click();
+    await expect(page.locator('#salesChartCard')).toBeVisible();
+    await expect(page.locator('#salesWdChart')).toBeVisible();
+    await expect(page.locator('#pageSales #issRow')).toHaveCount(0);
+    await open();
+    await expect(month).toHaveText('入力ページの集計　2026年2月');
+    await expect(host.locator('#issYoy')).toHaveText('+100.0%');
+    await expect(host.locator('#issRow')).toBeInViewport();
+    await selectPeriod('今週');
+    await expect(host).toBeHidden();
+    await selectPeriod('履歴');
+    await expect(host).toBeHidden();
+    await expect(page.locator('#aiHistoryToolbar')).toBeVisible();
+    await selectPeriod('今月');
+
+    await page.locator('#nav3').click();
+    await expect(page.locator('#kyakuChartCard')).toBeVisible();
+    await expect(page.locator('#kyakuWdChart')).toBeVisible();
+    await expect(host.locator('#issRow')).toBeHidden();
+    await expect(host.locator('#ikyYoy')).toHaveText('+50.0%');
+    await expect(host.locator('#ikyRow')).toBeVisible();
+    await page.locator('#storeSel').selectOption('fictionalAnalysisPeer');
+    await expect(host.locator('#ikyYoy')).toHaveText('+10.0%');
+
+    await close();
+    await page.getByLabel('客数入力の日付を選択').fill('2026-01-03');
+    await open();
+    await expect(month).toHaveText('入力ページの集計　2026年1月');
+    await expect(host.locator('#ikyYoy')).toHaveText('—');
+    await close();
+    await page.getByLabel('客数入力の日付を選択').fill('2026-02-03');
+    await open();
+    await page.locator('#nav4').click();
+    await expect(page.locator('#haikiChartCard')).toBeVisible();
+    await expect(page.locator('#haikiWdChart')).toBeVisible();
+    await expect(host.locator('#ikyRow')).toBeHidden();
+    await expect(host.locator('#iwcRow')).toBeVisible();
+    const donut=host.locator('#iwcDonut');
+    await expect.poll(()=>donut.evaluate(canvas=>Chart.getChart(canvas)?.width??0)).toBeGreaterThan(0);
+    await expect(host.locator('#iwcLegend')).toContainText('¥800');
+    await host.getByRole('button',{name:'割合',exact:true}).click();
+    await expect(host.locator('#iwcLegend')).toContainText('100.0%');
+    await host.getByRole('button',{name:'月末予測'}).click();
+    await expect(host.locator('#iwcForecast')).toHaveAttribute('aria-hidden','false');
+    await host.getByRole('button',{name:'カテゴリー・曜日別'}).click();
+    await expect(host.locator('#iwcWeekdays')).toHaveAttribute('aria-hidden','false');
+    const scrollSize=await host.evaluate(node=>{
+      const scroll=node.closest('.ai-workspace-main-scroll');
+      return {hasScroll:scroll.scrollHeight>scroll.clientHeight,horizontalOverflow:node.scrollWidth-node.clientWidth};
+    });
+    expect(scrollSize).toEqual({hasScroll:true,horizontalOverflow:0});
+    await page.locator('#nav1').click();
+    await expect(host).toBeHidden();
+    await expect(page.locator('#aiAnalysisQuestion')).toBeVisible();
+    await page.locator('#aiAnalysisQuestion').fill('売上を確認したい');
+    await page.locator('.ai-analysis-question-send').click();
+    await expect(page.locator('#aiAnalysisAnswer')).toBeVisible();
+    for(const id of ['issRow','ikyRow','iwcRow'])await expect(page.locator('#'+id)).toHaveCount(1);
+    expect(errors).toEqual([]);
+  });
+}
