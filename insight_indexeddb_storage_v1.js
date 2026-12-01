@@ -9,7 +9,7 @@
   const storeName='snapshots';
   // Pin the version exercised by the Draft migration. It must be updated with the release that enables it.
   const migrationBuild='20261201-waste-analysis-expand-build-179';
-  const migrationFeatures='4d9c0a51';
+  const migrationFeatures='e75fcf53';
 
   function parse(raw){
     const snapshot=JSON.parse(raw);

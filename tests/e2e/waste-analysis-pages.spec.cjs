@@ -72,6 +72,8 @@ test('廃棄分析の3面は保存済み実績を読み込み、カード寸法�
   await expect(card.getByRole('tab',{name:'廃棄額増加 上位3'})).toHaveAttribute('aria-selected','true');
   await forecast.click();
   await expect(card.locator('#iwcForecast')).toContainText('¥1,400');
+  const budgetTitle=card.getByRole('heading',{name:'廃棄予算',exact:true});
+  await expect(budgetTitle).toBeVisible();
   const forecastLabels=card.locator('#iwcForecast dt');
   async function checkForecastLabelStyle(){
     const expected=await forecastLabels.evaluateAll(labels=>{
@@ -165,6 +167,7 @@ test('廃棄分析の3面は保存済み実績を読み込み、カード寸法�
   const usage=card.locator('.iwc-budget-usage');
   await page.evaluate(()=>document.documentElement.classList.add('dark'));
   await checkForecastLabelStyle();
+  await expect(budgetTitle).toBeVisible();
   const narrowCurrentLayout=await budgetLayout(budgetPanel);
   expect(narrowCurrentLayout).toMatchObject({fillsThirdRow:false,fillsUsageRow:true,fits:true,noOverlap:true,contentsFit:true});
   expect(narrowCurrentLayout.bottomGap).toBeLessThanOrEqual(3);
@@ -311,6 +314,7 @@ test('過去月の廃棄実績は選択店舗の保存済み現行予算と比�
   await expect(panel.locator('.iwc-budget-usage-track')).toBeVisible();
   await expect(panel.getByRole('progressbar')).toHaveCount(0);
   await expect(panel.locator('.iwc-panel-note')).toHaveCount(0);
+  await expect(panel.getByRole('heading',{name:'廃棄予算',exact:true})).toBeVisible();
   const weekdays=card.getByRole('button',{name:'カテゴリー・曜日別'});
   await weekdays.click();
   await expect(card.locator('#iwcWeekdays .iwc-panel-note')).toHaveCount(0);
@@ -320,6 +324,21 @@ test('過去月の廃棄実績は選択店舗の保存済み現行予算と比�
   await expect(metrics).toHaveText(['月末予測']);
   await expect(panel.locator('.iwc-budget-usage')).toHaveCount(0);
   await expect(panel).toContainText('未来月');
+  const budgetTitle=panel.getByRole('heading',{name:'廃棄予算',exact:true});
+  await expect(budgetTitle).toBeVisible();
+
+  await page.evaluate(()=>{
+    const readSnapshot=InsightStorage.readSnapshot;
+    try {
+      InsightStorage.readSnapshot=()=>({stores:{}});
+      InsightWasteInsights.refreshBreakdown();
+    } finally {
+      InsightStorage.readSnapshot=readSnapshot;
+    }
+  });
+  await expect(panel).toContainText('保存データを確認できません');
+  await expect(budgetTitle).toBeVisible();
+  await expect(panel.locator('.iwc-forecast-title')).toHaveCount(1);
 });
 
 test('赤線指定の見出しを削除して日別の売上月計と前年比、年度選択を維持する',async({page,browserName})=>{
