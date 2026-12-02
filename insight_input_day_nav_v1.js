@@ -12,6 +12,61 @@
   ];
   var selected={},dirty={},applied={},weekday=['日','月','火','水','木','金','土'];
   var migrationDirty={},migrationChecksReady=false;
+  var editedDrafts=new WeakSet(),salesDraft=null;
+  function hasRemainingSalesEdits(){
+    var rows=drafts.sales,committed=store.data[editYear.sales]?.[editMonth.sales];
+    if(!Array.isArray(committed)||committed.length!==rows.length)return true;
+    return rows.some(function(row,index){
+      var saved=committed[index];
+      return !saved||Number(row.売上??0)!==Number(saved.売上??0)||
+        Number(row.買上点数??0)!==Number(saved.買上点数??0)||
+        (row.weather||'')!==(saved.weather||'');
+    });
+  }
+  function installSaveLabels(){
+    var labels=['quick','sales','kyaku','haiki'].map(function(key){
+      var mark=doc.getElementById(key+'SaveState');
+      return mark&&{key:key,mark:mark,page:mark.closest('.page'),button:doc.getElementById(key+'SaveBtn')};
+    }).filter(Boolean);
+    var scheduled=false;
+    function refresh(){
+      scheduled=false;
+      var unavailable=true;
+      try{
+        var storage=root.InsightStorage?.reportState();
+        unavailable=Boolean(storage?.held||storage?.conflict||storage?.pending);
+      }catch(_){}
+      labels.forEach(function(label){
+        if(!label.page.classList.contains('show'))return;
+        var key=label.key;
+        var unsaved=key==='quick'?
+          root.InsightQuickDateNavV1?.hasUnsavedInput():
+          root.InsightIndexedDBSalesInputPreviewV1?.getConnectedStatus(key)?.hasUnsavedInput??editedDrafts.has(drafts[key]);
+        var isDirty=Boolean(unsaved||unavailable);
+        var text=isDirty?'未保存':'保存済み';
+        if(label.mark.textContent!==text)label.mark.textContent=text;
+        label.mark.classList.toggle('dirty',isDirty);
+        label.mark.classList.toggle('saved',!isDirty);
+      });
+    }
+    function schedule(){
+      if(scheduled)return;
+      scheduled=true;
+      root.requestAnimationFrame(refresh);
+    }
+    var observer=new MutationObserver(schedule);
+    labels.forEach(function(label){
+      ['input','change','click'].forEach(function(event){label.page.addEventListener(event,schedule,true);});
+      observer.observe(label.page,{attributes:true,attributeFilter:['class']});
+      observer.observe(label.button,{attributes:true,attributeFilter:['disabled','aria-disabled']});
+    });
+    root.addEventListener('storage',schedule);
+    var weather=doc.getElementById('qWeatherSel');
+    if(weather)observer.observe(weather,{subtree:true,attributes:true,attributeFilter:['class']});
+    ['quick:render:after','quick:save:after','quick:preview:committed','input:table:after','input:save:after']
+      .forEach(function(event){root.InsightHooks?.on(event,'input-save-labels',schedule,110);});
+    schedule();
+  }
   function period(spec){
     if(spec.kind==='count'){
       var count=root.InsightSalesCount;
@@ -185,6 +240,7 @@
       if(spec&&spec.kind==='legacy'&&!e.target.closest('.insight-shared-day-nav')){
         dirty[spec.key]=true;
         migrationDirty[spec.key]=true;
+        if(drafts[spec.key])editedDrafts.add(drafts[spec.key]);
       }
     },true);
     doc.addEventListener('click',function(e){
@@ -197,6 +253,7 @@
         if(target.matches('.wx-btn')){
           dirty[spec.key]=true;
           migrationDirty[spec.key]=true;
+          if(drafts[spec.key])editedDrafts.add(drafts[spec.key]);
         }
         var list=target.closest('#haikiDayList .haiki-day-btn');
         if(list){
@@ -217,6 +274,8 @@
     if(root.InsightHooks){
       root.InsightHooks.on('input:table:after','shared-input-day-nav',function(ctx){
         if(ctx.args[0]==='sales'){
+          if(ctx.args[1]!==undefined&&editedDrafts.has(salesDraft)&&hasRemainingSalesEdits())editedDrafts.add(drafts.sales);
+          salesDraft=drafts.sales;
           // Read the final route target after the synchronous navigation finishes,
           // before another input event can use the newly rendered sales cards.
           root.queueMicrotask(function(){sync(specs[0]);});
@@ -232,8 +291,10 @@
           if(ctx.cancel||!report||report.pending||report.held||report.conflict||
            !Number.isSafeInteger(ctx.state.migrationSaveRevision)||
            report.revision<=ctx.state.migrationSaveRevision)return;
-          if(storage.serialize(allStores)===storage.serialize(storage.readSnapshot()))
+          if(storage.serialize(allStores)===storage.serialize(storage.readSnapshot())){
             migrationDirty[ctx.args[0]]=false;
+            editedDrafts.delete(drafts[ctx.args[0]]);
+          }
         }catch(_){}
       },100);
       migrationChecksReady=true;
@@ -246,6 +307,7 @@
           .observe(node,{childList:true});
       }
     });
+    installSaveLabels();
     delayed();
   }
   root.InsightInputDayNav={VERSION:1,hasUnsavedInput:function(){

@@ -6,7 +6,7 @@ test.beforeEach(async({page})=>{
     if(!location.pathname.endsWith('-fixture'))return;
     window.__INSIGHT_SHELL_VERSION__=build;
     window.__INSIGHT_FEATURE_SIGNATURE__=features;
-  },{build:'20261202-ai-month-nav-build-183',features:'efb969f6'});
+  },{build:'20261202-ai-month-nav-build-183',features:'a428eb33'});
   await page.route(/https:\/\/(www\.jma\.go\.jp|[^/]*api\.open-meteo\.com)\//,route=>route.abort());
 });
 // The fixture server uses HTTP; keep the rest of the shell's CSP in effect.
@@ -149,7 +149,10 @@ test('combined input session shares four saves and guards both destinations and 
   const expected=quickExpectedSnapshot(seed,true);
   const row=expected.stores[seed.active].data[seed.year][seed.month][seed.day-1];
   const quickStatus=page.locator('#quickSaveBtn + [role=status]');
+  const saveLabel=page.locator('#quickSaveState');
+  await expect(saveLabel).toHaveText('保存済み');
   await editQuickInput(page,seed.category);
+  await expect(saveLabel).toHaveText('未保存');
   await page.evaluate(()=>{
     window.combinedPrompts=[];
     window.approveCombinedNavigation=false;
@@ -166,6 +169,7 @@ test('combined input session shares four saves and guards both destinations and 
   await expect(page.locator('#quickSaveBtn')).toBeEnabled();
   await expect(page.locator('#quickSaveBtn')).toHaveText('✓ 保存しました');
   await expect(quickStatus).toBeEmpty();
+  await expect(saveLabel).toHaveText('保存済み');
   expect(await committedInput(page)).toEqual({revision:1,snapshot:expected});
   await page.locator('#nav2').click();
   await page.evaluate(iso=>InsightInputDayNav.select('sales',iso),seed.iso);
@@ -371,6 +375,8 @@ for(const config of [
     const date=page.getByLabel(config.label+'入力の日付を選択');
     await date.fill(seed.year+'-05-01');
     await expect(date).toHaveValue(seed.year+'-05-01');
+    const saveLabel=page.locator('#'+config.type+'SaveState');
+    await expect(saveLabel).toHaveText('保存済み');
     const field=page.locator(config.input).first();
     const category=config.type==='haiki'?await field.getAttribute('data-hc'):null;
     await fillCombinedInput(field,'864');
@@ -380,10 +386,12 @@ for(const config of [
       await fillCombinedInput(items,'2.5');
       await items.blur();
     }
+    await expect(saveLabel).toHaveText('未保存');
     const save=page.locator('#'+config.type+'SaveBtn');
     await expect(page.locator('#'+config.type+'SaveBtn + [role=status]')).toBeAttached();
     await save.click();
     await expect(page.locator(config.feedback)).toBeVisible();
+    await expect(saveLabel).toHaveText('保存済み');
     const row=expected.stores[seed.active].data[seed.year]['5月'][0];
     if(category){
       row.haiki[category]=864;
@@ -3512,7 +3520,7 @@ test('a fully restarted browser keeps the adopted revision and holds the legacy 
       await page.goto(url);
       await page.evaluate(()=>{
         window.__INSIGHT_SHELL_VERSION__='20261202-ai-month-nav-build-183';
-        window.__INSIGHT_FEATURE_SIGNATURE__='efb969f6';
+        window.__INSIGHT_FEATURE_SIGNATURE__='a428eb33';
       });
       await page.addScriptTag({url:new URL('/insight_indexeddb_storage_v1.js',url).href});
       return {context,page};
