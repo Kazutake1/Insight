@@ -1,4 +1,5 @@
 const {test,expect}=require('@playwright/test');
+require('./helpers/verified-chart.cjs')(test);
 
 async function openFictionalDailyClear(page,{observerMissing=false,cancel=false}={}){
   await page.route('**/Index.html*',async route=>{
@@ -165,3 +166,46 @@ test('FICTIONAL no selected day stays outside registered operation',async({page}
   expect(out.status.state).toBe('IDLE_OBSERVED');
   expect(out.alerts.join(' ')).toContain('日付が選択されていません。');
 });
+
+
+for(const keepOtherDay of [false,true]){
+  test('FICTIONAL sales label after day clear, other draft '+keepOtherDay,async({page})=>{
+    await openFictionalDailyClear(page);
+    await page.locator('#nav2').click();
+    await page.evaluate(()=>selectSalesCalendarDay(1));
+    const status=page.locator('#salesSaveState');
+    const field=page.locator('#sf_売上');
+    await expect(status).toHaveText('保存済み');
+    if(keepOtherDay){
+      await page.evaluate(()=>selectSalesCalendarDay(2));
+      await field.fill('654');
+      await field.blur();
+      await page.evaluate(()=>selectSalesCalendarDay(1));
+    }
+    await field.fill('321');
+    await field.blur();
+    await expect(status).toHaveText('未保存');
+    const raw=await page.evaluate(()=>localStorage.getItem('insight_v11'));
+    await page.evaluate(()=>{window.confirm=()=>false;});
+    await page.locator('#salesClearBtn').click();
+    await expect(field).toHaveValue('321');
+    await expect(status).toHaveText('未保存');
+    expect(await page.evaluate(()=>localStorage.getItem('insight_v11'))).toBe(raw);
+    await page.evaluate(()=>{window.confirm=()=>true;});
+    await page.locator('#salesClearBtn').click();
+    await expect(status).toHaveText(keepOtherDay?'未保存':'保存済み');
+    if(keepOtherDay){
+      await page.evaluate(()=>selectSalesCalendarDay(2));
+      await expect(field).toHaveValue('654');
+      await page.evaluate(()=>{
+        const setItem=Storage.prototype.setItem;
+        Storage.prototype.setItem=function(key,value){
+          if(key==='insight_v11')throw new DOMException('FICTIONAL storage failure','QuotaExceededError');
+          return setItem.call(this,key,value);
+        };
+      });
+      await page.locator('#salesSaveBtn').click();
+      await expect(status).toHaveText('未保存');
+    }
+  });
+}
