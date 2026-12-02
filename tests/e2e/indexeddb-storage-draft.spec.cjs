@@ -6,7 +6,7 @@ test.beforeEach(async({page})=>{
     if(!location.pathname.endsWith('-fixture'))return;
     window.__INSIGHT_SHELL_VERSION__=build;
     window.__INSIGHT_FEATURE_SIGNATURE__=features;
-  },{build:'20261202-input-save-labels-build-182',features:'673aca7d'});
+  },{build:'20261202-input-save-labels-build-182',features:'b02f7034'});
   await page.route(/https:\/\/(www\.jma\.go\.jp|[^/]*api\.open-meteo\.com)\//,route=>route.abort());
 });
 // The fixture server uses HTTP; keep the rest of the shell's CSP in effect.
@@ -3472,7 +3472,7 @@ test('a fully restarted browser keeps the adopted revision and holds the legacy 
       await page.goto(url);
       await page.evaluate(()=>{
         window.__INSIGHT_SHELL_VERSION__='20261202-input-save-labels-build-182';
-        window.__INSIGHT_FEATURE_SIGNATURE__='673aca7d';
+        window.__INSIGHT_FEATURE_SIGNATURE__='b02f7034';
       });
       await page.addScriptTag({url:new URL('/insight_indexeddb_storage_v1.js',url).href});
       return {context,page};

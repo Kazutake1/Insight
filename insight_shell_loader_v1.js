@@ -60,7 +60,7 @@ var orderedFeatureLoads=[
   './insight_page_title_layout_v1.js?v=20261002-title-align',
   './insight_page_period_sync_v1.js?v=20261001-route-order',
   './insight_sales_period_selector_v1.js?v=20261006-input-period-runtime-2',
-  './insight_input_day_nav_v1.js?v=20261202-input-save-labels-1',
+  './insight_input_day_nav_v1.js?v=20261202-input-save-labels-2',
   './insight_analysis_period_lock_v1.js?v=20261001-sync-owner',
   './insight_analysis_context_v1.js?v=20261004-special-demand',
   './insight_weather_sales_readiness_v1.js?v=20261022-step3-quality-1',
@@ -145,7 +145,7 @@ async function start(){
   if(!workers||workers.controller||await workers.getRegistration(location.href))
     throw new Error('旧版のキャッシュ状態を確認できないため、起動と保存を停止しています。');
   await Promise.all([
-    import('./insight_indexeddb_storage_v1.js?v=20261202-input-save-labels-1'),
+    import('./insight_indexeddb_storage_v1.js?v=20261202-input-save-labels-2'),
     import('./insight_indexeddb_migration_preview_v1.js?v=20261129-first-start-161'),
     import('./draft/insight_indexeddb_candidate_v1.js?v=20261202-monthly-save-1')
   ]);

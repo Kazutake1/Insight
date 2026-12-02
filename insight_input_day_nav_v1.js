@@ -13,6 +13,16 @@
   var selected={},dirty={},applied={},weekday=['日','月','火','水','木','金','土'];
   var migrationDirty={},migrationChecksReady=false;
   var editedDrafts=new WeakSet(),salesDraft=null;
+  function hasRemainingSalesEdits(){
+    var rows=drafts.sales,committed=store.data[editYear.sales]?.[editMonth.sales];
+    if(!Array.isArray(committed)||committed.length!==rows.length)return true;
+    return rows.some(function(row,index){
+      var saved=committed[index];
+      return !saved||Number(row.売上??0)!==Number(saved.売上??0)||
+        Number(row.買上点数??0)!==Number(saved.買上点数??0)||
+        (row.weather||'')!==(saved.weather||'');
+    });
+  }
   function installSaveLabels(){
     var labels=['quick','sales','kyaku','haiki'].map(function(key){
       var mark=doc.getElementById(key+'SaveState');
@@ -264,7 +274,7 @@
     if(root.InsightHooks){
       root.InsightHooks.on('input:table:after','shared-input-day-nav',function(ctx){
         if(ctx.args[0]==='sales'){
-          if(ctx.args[1]!==undefined&&editedDrafts.has(salesDraft))editedDrafts.add(drafts.sales);
+          if(ctx.args[1]!==undefined&&editedDrafts.has(salesDraft)&&hasRemainingSalesEdits())editedDrafts.add(drafts.sales);
           salesDraft=drafts.sales;
           // Read the final route target after the synchronous navigation finishes,
           // before another input event can use the newly rendered sales cards.
