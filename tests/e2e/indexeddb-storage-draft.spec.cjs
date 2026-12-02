@@ -402,6 +402,54 @@ for(const config of [
   });
 }
 
+for(const dark of [false,true]){
+  test('combined analysis month navigation guards an adopted sales draft, dark '+dark,async({page})=>{
+    await page.setViewportSize({width:1194,height:834});
+    await page.addInitScript(enabled=>localStorage.setItem('insight_dark',enabled?'1':'0'),dark);
+    const seed=await openQuickInputPreview(page,{followMonthlyInputs:true,manageStoresAndYears:true});
+    const before=await committedInput(page);
+    await page.locator('#nav2').click();
+    const date=page.getByLabel('売上入力の日付を選択');
+    await date.fill(seed.year+'-06-01');
+    const sales=page.locator('#sf_売上');
+    await fillCombinedInput(sales,'175');
+    await sales.blur();
+    expect(await page.evaluate(()=>InsightIndexedDBSalesInputPreviewV1.getConnectedStatus('sales'))).toMatchObject({hasUnsavedInput:true});
+    await page.locator('#aiAnalysisToggle').click();
+    const target=page.locator('#aiAnalysisTarget');
+    const panel=page.locator('#aiAnalysisPanel');
+    const prev=page.locator('#aiAnalysisMonthNav').getByRole('button',{name:'前月へ'});
+    await expect(target).toHaveText('分析対象：'+seed.year+'年6月');
+    await expect(sales).toHaveValue('175');
+    expect(await page.evaluate(()=>InsightIndexedDBSalesInputPreviewV1.getConnectedStatus('sales'))).toMatchObject({hasUnsavedInput:true});
+    await page.evaluate(()=>{
+      window.monthMovePrompts=[];
+      window.approveMonthMove=false;
+      window.confirm=message=>{
+        monthMovePrompts.push(String(message));
+        return approveMonthMove;
+      };
+    });
+    await prev.click();
+    expect(await page.evaluate(()=>monthMovePrompts)).toHaveLength(1);
+    await expect(panel).toHaveAttribute('aria-hidden','false');
+    await expect(target).toHaveText('分析対象：'+seed.year+'年6月');
+    await expect(date).toHaveValue(seed.year+'-06-01');
+    await expect(sales).toHaveValue('175');
+    expect(await committedInput(page)).toEqual(before);
+    await page.evaluate(()=>{window.approveMonthMove=true;});
+    await prev.click();
+    await expect(panel).toHaveAttribute('aria-hidden','false');
+    await expect(target).toHaveText('分析対象：'+seed.year+'年5月');
+    await expect(date).toHaveValue(seed.year+'-05-01');
+    await expect(page.locator('#aiInputAnalysisMonth')).toHaveText('入力ページの集計　'+seed.year+'年5月');
+    expect(await page.evaluate(()=>({
+      storeId:allStores.current,raw:localStorage.getItem('insight_v11'),prompts:monthMovePrompts
+    }))).toEqual({storeId:seed.active,raw:seed.raw,prompts:Array(2).fill('未保存の入力があります。\n保存せずに別の日付へ移動しますか？')});
+    expect(await committedInput(page)).toEqual(before);
+  });
+}
+
 test('combined input session preserves the draft at month and year boundaries',async({page})=>{
   const seed=await openQuickInputPreview(page,{followMonthlyInputs:true});
   await page.locator('#nav2').click();
