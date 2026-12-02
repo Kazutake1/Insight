@@ -145,9 +145,9 @@ async function start(){
   if(!workers||workers.controller||await workers.getRegistration(location.href))
     throw new Error('旧版のキャッシュ状態を確認できないため、起動と保存を停止しています。');
   await Promise.all([
-    import('./insight_indexeddb_storage_v1.js?v=20261202-waste-cutoff-1'),
+    import('./insight_indexeddb_storage_v1.js?v=20261202-monthly-save-1'),
     import('./insight_indexeddb_migration_preview_v1.js?v=20261129-first-start-161'),
-    import('./draft/insight_indexeddb_candidate_v1.js?v=20261201-sales-input-calendar-clear-2')
+    import('./draft/insight_indexeddb_candidate_v1.js?v=20261202-monthly-save-1')
   ]);
   async function prepareRecovery(){
     await import('./insight_initial_snapshot_v1.js?v=20261129-first-start-1');

@@ -135,6 +135,20 @@
       attachments.set(type,{target,button,status});
     }
 
+    function bindRenderedPeriod(){
+      const attachment=attachments.get(type);
+      if(!quick||!attachment||state.held||currentNav!==screen.route||matchesPeriod())return;
+      const period=displayedPeriod();
+      if(period.storeId!==state.storeId||
+         !root.InsightYearManager?.isCurrentRegistered(period.year)||
+         root.InsightStorage.serialize(allStores)!==root.InsightStorage.serialize(state.committed.snapshot))return;
+      // Rebind only when the input renderer has loaded a clean draft from this period.
+      try{if(changes(period).length)return;}
+      catch(_){return;}
+      target=period;
+      attachment.target=period;
+    }
+
     function followCurrentScreen(){
       if(!followInputScreens||(currentNav===screen.route&&attachments.has(type)&&!quick))return;
       const next=Object.keys(screens).find(key=>screens[key].route===currentNav);
@@ -148,9 +162,14 @@
       const attachment=attachments.get(type);
       attachment.target??={...displayedPeriod(),storeId:state.storeId};
       ({target,button,status}=attachment);
+      bindRenderedPeriod();
+      status.textContent='';
       connectedType=type;
     }
     const blocked=()=>state.busy||state.pending||state.held;
+    if(quick)root.InsightHooks.on('input:table:after','indexeddb-monthly-rendered-period',ctx=>{
+      if(!blocked()&&ctx.args[0]===type)bindRenderedPeriod();
+    },5);
     let hourly;
     function prepareHourlySave({storeId,date,hours,unchanged}){
       if(blocked()||currentNav!==0)return null;
@@ -226,8 +245,9 @@
       state.pending=false;
       if(state.held||state.busy)return 'cancelled_before_mutation';
       root.clearMonthlySaveFeedback(type);
+      status.textContent='';
       if(!matchesPeriod()){
-        status.textContent='この期間は試験用の'+screen.label+'保存の対象外です。';
+        if(quick)status.textContent='表示中の店舗・日付を確認できないため、保存を中止しました。';
         return 'cancelled_before_mutation';
       }
       if(!matchesScreen()){
@@ -241,10 +261,7 @@
         status.textContent=screen.label+'の入力を確認してください。';
         return 'cancelled_before_mutation';
       }
-      if(!edited.length){
-        status.textContent='保存する変更はありません。';
-        return 'cancelled_before_mutation';
-      }
+      if(!edited.length)return 'cancelled_before_mutation';
       const candidate=JSON.parse(JSON.stringify(state.committed.snapshot));
       apply(candidate,edited);
       const body=doc.body;

@@ -6,7 +6,7 @@ test.beforeEach(async({page})=>{
     if(!location.pathname.endsWith('-fixture'))return;
     window.__INSIGHT_SHELL_VERSION__=build;
     window.__INSIGHT_FEATURE_SIGNATURE__=features;
-  },{build:'20261202-waste-cutoff-build-180',features:'6952a3d7'});
+  },{build:'20261202-monthly-save-build-181',features:'6952a3d7'});
   await page.route(/https:\/\/(www\.jma\.go\.jp|[^/]*api\.open-meteo\.com)\//,route=>route.abort());
 });
 // The fixture server uses HTTP; keep the rest of the shell's CSP in effect.
@@ -359,6 +359,49 @@ test('combined input session holds the monthly screens when Quick loses its save
 });
 
 
+for(const config of [
+  {nav:2,label:'売上',type:'sales',input:'#sf_売上',feedback:'#savedSales'},
+  {nav:3,label:'客数',type:'kyaku',input:'.kyaku-input[data-ri="0"]',feedback:'#savedKyaku'},
+  {nav:4,label:'廃棄',type:'haiki',input:'#haikiForm input[data-hc]',feedback:'#savedHaiki'}
+]){
+  test('combined past monthly save uses the selected calendar period for '+config.type,async({page})=>{
+    const seed=await openQuickInputPreview(page,{followMonthlyInputs:true,manageStoresAndYears:true});
+    const expected=JSON.parse(seed.raw);
+    await page.locator('#nav'+config.nav).click();
+    const date=page.getByLabel(config.label+'入力の日付を選択');
+    await date.fill(seed.year+'-05-01');
+    await expect(date).toHaveValue(seed.year+'-05-01');
+    const field=page.locator(config.input).first();
+    const category=config.type==='haiki'?await field.getAttribute('data-hc'):null;
+    await fillCombinedInput(field,'864');
+    await field.blur();
+    if(config.type==='sales'){
+      const items=page.locator('#sf_買上点数');
+      await fillCombinedInput(items,'2.5');
+      await items.blur();
+    }
+    const save=page.locator('#'+config.type+'SaveBtn');
+    await expect(page.locator('#'+config.type+'SaveBtn + [role=status]')).toBeAttached();
+    await save.click();
+    await expect(page.locator(config.feedback)).toBeVisible();
+    const row=expected.stores[seed.active].data[seed.year]['5月'][0];
+    if(category){
+      row.haiki[category]=864;
+      row.廃棄金額=864;
+    }else row[config.label]=864;
+    if(config.type==='sales')row.買上点数=2.5;
+    expect(await committedInput(page)).toEqual({revision:1,snapshot:expected});
+    await save.click();
+    await expect(page.locator('#'+config.type+'SaveBtn + [role=status]')).toBeEmpty();
+    expect(await committedInput(page)).toEqual({revision:1,snapshot:expected});
+    await page.locator('#nav0').click();
+    await page.locator('#nav'+config.nav).click();
+    await date.fill(seed.year+'-05-01');
+    await expect(field).toHaveValue('864');
+    expect(await page.evaluate(()=>localStorage.getItem('insight_v11'))).toBe(seed.raw);
+  });
+}
+
 test('combined input session preserves the draft at month and year boundaries',async({page})=>{
   const seed=await openQuickInputPreview(page,{followMonthlyInputs:true});
   await page.locator('#nav2').click();
@@ -366,7 +409,7 @@ test('combined input session preserves the draft at month and year boundaries',a
   const sales=page.locator('#sf_売上'),button=page.locator('#salesSaveBtn');
   const status=page.locator('#salesSaveBtn + [role=status]');
   await button.click();
-  await expect(status).toHaveText('保存する変更はありません。');
+  await expect(status).toBeEmpty();
   // Accept the UI warning so the unsafe integer reaches the independent persistence guard.
   await page.evaluate(()=>{
     window.unsafeSalesWarnings=[];
@@ -406,8 +449,6 @@ test('combined input session preserves the draft at month and year boundaries',a
   await page.evaluate(()=>{approvePeriodChange=true;});
   expect(await choose(Number(seed.year),7)).toBe(true);
   await fillCombinedInput(sales,'888');
-  await button.click();
-  await expect(status).toHaveText('この期間は試験用の売上保存の対象外です。');
   expect(await choose(Number(seed.year)+1,6)).toBe(true);
   expect(await choose(Number(seed.year),6)).toBe(true);
   await page.evaluate(iso=>InsightInputDayNav.select('sales',iso),seed.iso);
@@ -3422,7 +3463,7 @@ test('a fully restarted browser keeps the adopted revision and holds the legacy 
       const page=context.pages()[0]??await context.newPage();
       await page.goto(url);
       await page.evaluate(()=>{
-        window.__INSIGHT_SHELL_VERSION__='20261202-waste-cutoff-build-180';
+        window.__INSIGHT_SHELL_VERSION__='20261202-monthly-save-build-181';
         window.__INSIGHT_FEATURE_SIGNATURE__='6952a3d7';
       });
       await page.addScriptTag({url:new URL('/insight_indexeddb_storage_v1.js',url).href});
@@ -3459,7 +3500,7 @@ async function openLegacyPwaFixture(page){
     contentType:'text/html',body:'<!doctype html><title>Fictional online migration page</title>'
   }));
   await page.route('**/tests/e2e/fixtures/Index.html?insight_migration_probe=*',route=>route.fulfill({
-    contentType:'text/html',body:'<!doctype html><meta name="insight-shell-version" content="20261202-waste-cutoff-build-180">'
+    contentType:'text/html',body:'<!doctype html><meta name="insight-shell-version" content="20261202-monthly-save-build-181">'
   }));
   await page.goto(legacyPwaFixture);
   await page.addScriptTag({url:'/insight_indexeddb_storage_v1.js'});
@@ -3684,7 +3725,7 @@ test('cached legacy shell runs with its origin unavailable and adopted startup s
 });
 
 test('migration enforces the pinned environment before and after backup confirmation',async({page})=>{
-  const fixture='/forced-migration-gate-fixture',build='20261202-waste-cutoff-build-180';
+  const fixture='/forced-migration-gate-fixture',build='20261202-monthly-save-build-181';
   await page.route('**'+fixture,route=>route.fulfill({
     contentType:'text/html',body:'<!doctype html><title>Fictional forced migration fixture</title>'
   }));
@@ -5081,7 +5122,7 @@ for(const failure of ['stale revision','quota failure','draft changed during sav
       dirty:InsightInputDayNav.hasUnsavedInput()
     }));
     await save.click();
-    await expect(status).toHaveText('保存する変更はありません。');
+    await expect(status).toBeEmpty();
     expect(await page.evaluate(()=>InsightIndexedDBStorageV1.read().then(value=>value.revision))).toBe(0);
     expect(await readMonitor()).toMatchObject({observed:{state:'IDLE_OBSERVED',activeCount:0},dirty:false});
 
@@ -5251,7 +5292,7 @@ for(const navigation of ['sidebar','programmatic','period']){
     if(navigation==='period'){
       await expect.poll(()=>page.evaluate(()=>editMonth.sales)).not.toBe(seed.month);
       await page.locator('#salesSaveBtn').click();
-      await expect(status).toHaveText('この期間は試験用の売上保存の対象外です。');
+      await expect(status).toBeEmpty();
     }else{
       await expect(page.locator('#pageDash')).toHaveClass(/show/);
       await page.locator('#nav2').click();
@@ -5270,7 +5311,7 @@ for(const navigation of ['sidebar','programmatic','period']){
     expect(await page.evaluate(()=>InsightIndexedDBStorageV1.read().then(value=>value.revision))).toBe(0);
     expect(await page.evaluate(()=>localStorage.getItem('insight_v11'))).toBe(seed.raw);
     await page.locator('#salesSaveBtn').click();
-    await expect(status).toHaveText('保存する変更はありません。');
+    await expect(status).toBeEmpty();
   });
 }
 
@@ -5305,7 +5346,7 @@ for(const navigation of ['sidebar','programmatic','period']){
     await page.evaluate(()=>{window.approveOtherMonth=false;});
     expect(await page.evaluate(()=>InsightInputDayNav.hasUnsavedInput())).toBe(true);
     await page.locator('#salesSaveBtn').click();
-    await expect(status).toHaveText('この期間は試験用の売上保存の対象外です。');
+    await expect(status).toBeEmpty();
     expect(await page.evaluate(()=>InsightInputDayNav.hasUnsavedInput())).toBe(true);
 
     async function leave(){
@@ -5522,7 +5563,7 @@ test('sales, customer and waste screens share one committed revision when switch
   await expect(sales).toHaveValue('456');
   expect(await page.evaluate(()=>fixtureLeaveWarnings)).toBe(1);
   await page.locator('#salesSaveBtn').click();
-  await expect(page.locator('#salesSaveBtn + [role=status]')).toHaveText('保存する変更はありません。');
+  await expect(page.locator('#salesSaveBtn + [role=status]')).toBeEmpty();
   expect(await getRevision()).toBe(3);
   for(const button of ['#salesSaveBtn','#kyakuSaveBtn','#haikiSaveBtn'])
     await expect(page.locator(button+' + [role=status]')).toHaveCount(1);
