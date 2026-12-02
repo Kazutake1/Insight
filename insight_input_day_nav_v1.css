@@ -21,3 +21,6 @@
 #pageSalesCount .sc-calendar .sc-day.insight-day-selected{outline:2px solid var(--text4);outline-offset:-2px}
 @media(max-width:850px){.insight-shared-day-nav .iqd-date{width:195px}.insight-shared-day-nav .iqd-arrow{width:36px}.insight-shared-day-nav .iqd-today{padding:0 10px}}
 @media(max-width:450px){.insight-shared-day-nav .iqd-date{width:175px}.insight-shared-day-nav .iqd-arrow{width:32px}.insight-shared-day-nav .iqd-today{padding:0 8px;font-size:11px}.insight-shared-day-nav .iqd-date-main{font-size:10px}}
+
+.input-save-state{font-size:12.5px;white-space:nowrap;}
+.payload-quick-actions .input-save-state{align-self:center;}
