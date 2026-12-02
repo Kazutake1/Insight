@@ -6,7 +6,7 @@ test.beforeEach(async({page})=>{
     if(!location.pathname.endsWith('-fixture'))return;
     window.__INSIGHT_SHELL_VERSION__=build;
     window.__INSIGHT_FEATURE_SIGNATURE__=features;
-  },{build:'20261201-waste-analysis-expand-build-179',features:'e75fcf53'});
+  },{build:'20261202-waste-cutoff-build-180',features:'6952a3d7'});
   await page.route(/https:\/\/(www\.jma\.go\.jp|[^/]*api\.open-meteo\.com)\//,route=>route.abort());
 });
 // The fixture server uses HTTP; keep the rest of the shell's CSP in effect.
@@ -3422,8 +3422,8 @@ test('a fully restarted browser keeps the adopted revision and holds the legacy 
       const page=context.pages()[0]??await context.newPage();
       await page.goto(url);
       await page.evaluate(()=>{
-        window.__INSIGHT_SHELL_VERSION__='20261201-waste-analysis-expand-build-179';
-        window.__INSIGHT_FEATURE_SIGNATURE__='e75fcf53';
+        window.__INSIGHT_SHELL_VERSION__='20261202-waste-cutoff-build-180';
+        window.__INSIGHT_FEATURE_SIGNATURE__='6952a3d7';
       });
       await page.addScriptTag({url:new URL('/insight_indexeddb_storage_v1.js',url).href});
       return {context,page};
@@ -3459,7 +3459,7 @@ async function openLegacyPwaFixture(page){
     contentType:'text/html',body:'<!doctype html><title>Fictional online migration page</title>'
   }));
   await page.route('**/tests/e2e/fixtures/Index.html?insight_migration_probe=*',route=>route.fulfill({
-    contentType:'text/html',body:'<!doctype html><meta name="insight-shell-version" content="20261201-waste-analysis-expand-build-179">'
+    contentType:'text/html',body:'<!doctype html><meta name="insight-shell-version" content="20261202-waste-cutoff-build-180">'
   }));
   await page.goto(legacyPwaFixture);
   await page.addScriptTag({url:'/insight_indexeddb_storage_v1.js'});
@@ -3684,7 +3684,7 @@ test('cached legacy shell runs with its origin unavailable and adopted startup s
 });
 
 test('migration enforces the pinned environment before and after backup confirmation',async({page})=>{
-  const fixture='/forced-migration-gate-fixture',build='20261201-waste-analysis-expand-build-179';
+  const fixture='/forced-migration-gate-fixture',build='20261202-waste-cutoff-build-180';
   await page.route('**'+fixture,route=>route.fulfill({
     contentType:'text/html',body:'<!doctype html><title>Fictional forced migration fixture</title>'
   }));

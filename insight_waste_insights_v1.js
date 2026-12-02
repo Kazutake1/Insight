@@ -25,9 +25,8 @@
       var t=todayFY();if(String(t.fy)===year&&t.month===month)throughDay=t.day-1;
     }
     function kpi(y){return window.KPIEngine&&window.KPIEngine.getPeriod?window.KPIEngine.getPeriod(y,month,throughDay):null;}
-    return {year:year,month:month,values:sums(rows),previousYear:previousYear,
+    return {year:year,month:month,values:sums(throughDay==null?rows:rows.slice(0,throughDay)),previousYear:previousYear,
       current:kpi(year),previous:prevRows? kpi(previousYear):null,
-      compareCurrent:sums(throughDay==null?rows:rows.slice(0,throughDay)),
       comparePrevious:prevRows?sums(throughDay==null?prevRows:prevRows.slice(0,throughDay)):null,
       throughDay:throughDay};
   }
@@ -83,7 +82,7 @@
     ranks('iwcShare',leaders,function(item){return (item.value/total*100).toFixed(1)+'%';},'データなし');
     var rising=[];
     if(prevOK&&curOK){rising=cats().map(function(name,i){
-      var cur=c.compareCurrent[i],old=c.comparePrevious[i],diff=cur-old;
+      var cur=c.values[i],old=c.comparePrevious[i],diff=cur-old;
       return {name:name,index:i,increase:true,diff:diff,
         title:'前年 '+yen(old)+' → 今年 '+yen(cur)+' / 増加額 '+yen(diff)+(old>0?' / 増加率 +'+(diff/old*100).toFixed(1)+'%':' / 前年0円：増加率算出不可'),
         displayAmount:'+'+yen(diff),displayPercent:old>0?'+'+(diff/old*100).toFixed(1)+'%':'前年0円'};
@@ -310,7 +309,7 @@
   }
   function refresh(){
     if(typeof store==='undefined'||typeof editYear==='undefined'||!editYear.haiki||!editMonth.haiki||!mount())return;
-    var data=context(),subtitle=document.getElementById('iwcMonth');if(subtitle)subtitle.textContent=data.month+' 月合計（保存済み）';
+    var data=context(),subtitle=document.getElementById('iwcMonth');if(subtitle)subtitle.textContent=data.throughDay==null?data.month+' 月合計（保存済み）':'昨日まで（保存済み）';
     legend(data);analysis(data);refreshBreakdown();
     pendingDonut=data;
     requestAnimationFrame(drawPendingDonut);
