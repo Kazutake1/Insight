@@ -95,6 +95,51 @@
     return button;
   }
 
+  function adjacentMonth(delta,target){
+    if(!target||!['daily','dashboard','sales','customers','waste','salesCounts'].includes(currentMode()))return null;
+    var next=new Date(target.year,target.month-1+delta,1,12);
+    var year=next.getFullYear(),month=next.getMonth()+1;
+    if(!store.years.some(function(value){return Number(value)===year;}))return null;
+    return {year:year,month:month,compareYear:target.compareYear,source:target.source};
+  }
+
+  function changeAnalysisMonth(delta){
+    var lock=window.InsightAnalysisPeriodLock,periodSync=window.InsightPagePeriodSync;
+    if(!lock?.isActive()||periodSync?.isTransitioning())return;
+    var target=lock.getTarget(),next=adjacentMonth(delta,target);
+    if(!next)return;
+    var mode=currentMode(),day=Math.min(target.day||1,new Date(next.year,next.month,0).getDate());
+    var iso=next.year+'-'+String(next.month).padStart(2,'0')+'-'+String(day).padStart(2,'0');
+    if(mode==='daily'){
+      var picker=document.getElementById('iqdDateInput');
+      if(picker){picker.value=iso;picker.dispatchEvent(new Event('change',{bubbles:true}));}
+      return;
+    }
+    if(mode==='salesCounts'){
+      window.InsightSalesCount?.setPeriod(next.year,next.month);
+      return;
+    }
+
+    // Input selectors keep their existing discard/validation checks. The lock
+    // must point to the new month before the authorized page redraw uses it.
+    lock.setTarget(next);
+    var changed=false;
+    try{
+      changed=mode==='dashboard'?periodSync.syncCurrentPage():
+        window.InsightInputDayNav?.select(INPUT_CARDS[mode][0],iso,false);
+    }finally{
+      if(!changed){
+        lock.setTarget(target);
+        periodSync.setTarget(target);
+      }
+    }
+    if(!changed)return;
+    periodSync.captureCurrent();
+    lock.captureCurrent();
+    syncWorkspaceState();
+    window.renderAIAnalysisPanel?.();
+  }
+
   function cardFor(id){
     var el=document.getElementById(id);
     return el&&el.closest?el.closest('.ai-analysis-card'):null;
@@ -133,7 +178,21 @@
     targetLabel.id='aiAnalysisTarget';
     targetLabel.className='ai-workspace-target-label';
     targetLabel.hidden=true;
-    brand.append(title,targetLabel);
+    var monthNav=document.createElement('div');
+    monthNav.id='aiAnalysisMonthNav';
+    monthNav.className='ai-workspace-month-nav';
+    monthNav.hidden=true;
+    var monthButtons=[[-1,'‹','前月へ'],[1,'›','翌月へ']].map(function(item){
+      var button=document.createElement('button');
+      button.type='button';
+      button.dataset.analysisMonth=String(item[0]);
+      button.textContent=item[1];
+      button.setAttribute('aria-label',item[2]);
+      button.addEventListener('click',function(){changeAnalysisMonth(item[0]);});
+      return button;
+    });
+    monthNav.append(monthButtons[0],targetLabel,monthButtons[1]);
+    brand.append(title,monthNav);
     if(period){
       period.classList.add('ai-workspace-period-label');
       brand.appendChild(period);
@@ -285,6 +344,15 @@
       else heading.textContent=base;
     }
     if(window.InsightAnalysisPeriodLock&&typeof window.InsightAnalysisPeriodLock.refreshLabel==='function')window.InsightAnalysisPeriodLock.refreshLabel();
+    var lock=window.InsightAnalysisPeriodLock;
+    var monthNav=document.getElementById('aiAnalysisMonthNav');
+    if(monthNav){
+      var target=lock?.isActive()?lock.getTarget():null;
+      monthNav.hidden=!target;
+      monthNav.querySelectorAll('button').forEach(function(button){
+        button.disabled=!adjacentMonth(Number(button.dataset.analysisMonth),target);
+      });
+    }
     syncInputCards();
     syncWorkspacePosition();
   }

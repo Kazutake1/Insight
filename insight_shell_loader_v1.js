@@ -37,12 +37,12 @@ var orderedFeatureLoads=[
   './insight_prediction_data_health_v1.js?v=20261129-settings-details-1',
   './insight_waste_insights_v1.js?v=20261202-waste-cutoff-1',
   './insight_dashboard_year_fix_v1.js?v=20261011-waste-inline-year-warning-1',
-  './insight_kyaku_insights_v1.js?v=20261201-input-analysis-workspace-1',
-  './insight_sales_insights_v1.js?v=20261201-input-analysis-workspace-1',
+  './insight_kyaku_insights_v1.js?v=20261202-ai-month-nav-1',
+  './insight_sales_insights_v1.js?v=20261202-ai-month-nav-1',
   './insight_dashboard_kpi_sync_v1.js?v=20261007-step3-kpi-value-state-2',
   './insight_kpi_order_v1.js?v=20260930-hooks1',
   './insight_annual_summary_v1.js?v=20261006-csp-style-annual-1',
-  './insight_ai_presentation_v1.js?v=20261201-input-analysis-workspace-1',
+  './insight_ai_presentation_v1.js?v=20261202-ai-month-nav-1',
   './insight_ai_visual_v1.js?v=20261006-balanced-layout-1',
   './insight_events_v1.js?v=20261124-indexeddb-preview-7',
   './insight_hourly_customers_v1.js?v=20261125-input-backup-1',
@@ -102,7 +102,7 @@ function featureSignature(entries){
 var currentFeatureSignature=featureSignature(orderedFeatureLoads);
 window.__INSIGHT_FEATURE_SIGNATURE__=currentFeatureSignature;
 function loadShell(){
-return fetch('./insight_payload_source_v1.html?v=20261201-waste-analysis-expand-2',{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('Insight payload の取得に失敗しました ('+r.status+')');return r.text();}).then(function(html){
+return fetch('./insight_payload_source_v1.html?v=20261202-ai-month-nav-1',{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('Insight payload の取得に失敗しました ('+r.status+')');return r.text();}).then(function(html){
 if(html.indexOf('<!DOCTYPE html>')!==0&&html.indexOf('<!doctype html>')!==0)throw new Error('HTMLデータの検証に失敗しました');
 // STEP5 complete: payload source is self-contained; feature modules are inserted before document.write().
 
@@ -145,7 +145,7 @@ async function start(){
   if(!workers||workers.controller||await workers.getRegistration(location.href))
     throw new Error('旧版のキャッシュ状態を確認できないため、起動と保存を停止しています。');
   await Promise.all([
-    import('./insight_indexeddb_storage_v1.js?v=20261202-monthly-save-1'),
+    import('./insight_indexeddb_storage_v1.js?v=20261202-ai-month-nav-1'),
     import('./insight_indexeddb_migration_preview_v1.js?v=20261129-first-start-161'),
     import('./draft/insight_indexeddb_candidate_v1.js?v=20261202-monthly-save-1')
   ]);

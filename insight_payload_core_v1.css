@@ -951,6 +951,16 @@ body.ai-analysis-open #main{margin-right:0!important}
 .ai-workspace-period-label{display:none!important}
 .ai-workspace-target-label{margin:0;line-height:1.25;font-weight:800;color:var(--navy);white-space:nowrap}
 .ai-workspace-target-label[hidden]{display:none!important}
+.ai-workspace-month-nav{display:flex;align-items:center;gap:5px;}
+.ai-workspace-month-nav[hidden]{display:none;}
+.ai-workspace-month-nav button{flex:none;width:28px;height:25px;border:1px solid var(--border);border-radius:7px;background:var(--surface);color:var(--text);font:inherit;font-size:18px;line-height:1;cursor:pointer;}
+.ai-workspace-month-nav button:disabled{opacity:.38;cursor:default;}
+@media(max-width:520px){
+  .ai-analysis-workspace .ai-workspace-header{height:100px;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;gap:4px;padding:5px 12px;}
+  .ai-analysis-workspace .ai-workspace-close{grid-column:2;grid-row:1;}
+  .ai-analysis-workspace .ai-workspace-period-tabs{grid-column:1/-1;justify-self:start;}
+  .ai-analysis-workspace .ai-workspace-grid{height:calc(100% - 100px);}
+}
 .ai-workspace-period-tabs{display:flex;align-items:center;gap:4px;padding:4px;border:1px solid var(--border);border-radius:10px;background:#f7f8fa}
 .ai-workspace-period-btn{border:0;border-radius:7px;background:transparent;color:var(--text3);padding:7px 14px;font:700 11px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;cursor:default}
 .ai-workspace-period-btn.active{background:var(--navy);color:#fff}
