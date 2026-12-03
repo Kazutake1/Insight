@@ -8,7 +8,7 @@
   const recordKey='current';
   const storeName='snapshots';
   // Pin the version exercised by the Draft migration. It must be updated with the release that enables it.
-  const migrationBuild='20261204-management-waste-budget-build-185';
+  const migrationBuild='20261204-store-menu-dismiss-build-186';
   const migrationFeatures='50f48baa';
 
   function parse(raw){

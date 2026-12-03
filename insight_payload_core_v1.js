@@ -554,7 +554,10 @@ function renderStoreSelection(id,beforeRender,skipPage=false){
 
 function showStoreMenu(previewAction){
   const menu=document.getElementById("storeMenu");
-  if(menu.classList.contains("is-open")){menu.classList.remove("is-open");return;}
+  if(menu.classList.contains("is-open")&&!menu.classList.contains("insight-weather-menu-hidden")){
+    menu.classList.remove("is-open");return;
+  }
+  menu.classList.remove("insight-weather-menu-hidden");
   menu.innerHTML="";
 
   // 店舗名変更
@@ -619,16 +622,36 @@ function showStoreMenu(previewAction){
 
   menu.classList.add("is-open");
 
-  // メニュー外クリックで閉じる
-  setTimeout(()=>{
-    document.addEventListener("click",function closeMenu(e){
-      if(!menu.contains(e.target)&&e.target.id!=="storeMenuBtn"){
-        menu.classList.remove("is-open");
-      }
-      document.removeEventListener("click",closeMenu);
-    });
-  },50);
 }
+
+// One listener per document. A click inside the menu never consumes dismissal.
+(function bindStoreMenuDismissal(){
+  const menu=document.getElementById("storeMenu");
+  const trigger=document.getElementById("storeMenuBtn");
+  if(!menu||!trigger)return;
+  const visible=()=>menu.classList.contains("is-open")&&!menu.classList.contains("insight-weather-menu-hidden");
+  window.addEventListener("pointerdown",event=>{
+    if(event.button===0&&visible()&&!menu.contains(event.target)&&!trigger.contains(event.target)){
+      menu.classList.remove("is-open");
+    }
+  },true);
+  window.addEventListener("click",event=>{
+    if(!visible()||menu.contains(event.target))return;
+    menu.classList.remove("is-open");
+    if(trigger.contains(event.target)){
+      // Closing is not store management. Don't let the same click reopen the menu.
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  },true);
+  document.addEventListener("keydown",event=>{
+    if(event.key!=="Escape"||event.defaultPrevented||!visible())return;
+    const focusedInside=menu.contains(document.activeElement);
+    menu.classList.remove("is-open");
+    if(focusedInside)trigger.focus();
+    event.preventDefault();
+  });
+})();
 
 const THEMES={mono:"theme-mono"};
 

@@ -383,3 +383,35 @@ test('分析AIの開閉はページ別に滑らかで重い月次分析はスラ
   expect(cancelled).toEqual({calls:0,open:false});
   expect(errors).toEqual([]);
 });
+
+test('店舗メニューは項目を選ばず閉じられ、保存内容が変わらない',async({page})=>{
+  const errors=await openInsight(page);
+  const trigger=page.locator('#storeMenuBtn'),menu=page.locator('#storeMenu');
+  const snapshot=()=>page.evaluate(()=>({stored:localStorage.getItem('insight_v11'),id:allStores.current}));
+  const before=await snapshot();
+  await trigger.click();
+  await expect(menu.getByRole('button',{name:/天気地点/})).toBeVisible();
+  await expect(menu.getByRole('button',{name:/店舗名を変更/})).toBeVisible();
+  await menu.click({position:{x:3,y:3}});
+  await expect(menu).toBeVisible();
+  await page.locator('#main').click({position:{x:220,y:200}});
+  await expect(menu).toBeHidden();
+  await trigger.click();
+  await trigger.click();
+  await expect(menu).toBeHidden();
+  await trigger.click();
+  const rename=menu.getByRole('button',{name:/店舗名を変更/});
+  await rename.focus();
+  await rename.press('Escape');
+  await expect(menu).toBeHidden();
+  await expect(trigger).toBeFocused();
+  // Four quick toggles must not install delayed/duplicate dismissal listeners.
+  await trigger.evaluate(el=>{for(let n=0;n<4;n++)el.click();});
+  await expect(menu).toBeHidden();
+  await trigger.click();
+  await expect(menu).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  expect(await snapshot()).toEqual(before);
+  expect(errors).toEqual([]);
+});

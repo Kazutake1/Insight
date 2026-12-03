@@ -6,7 +6,7 @@ test.beforeEach(async({page})=>{
     if(!location.pathname.endsWith('-fixture'))return;
     window.__INSIGHT_SHELL_VERSION__=build;
     window.__INSIGHT_FEATURE_SIGNATURE__=features;
-  },{build:'20261204-management-waste-budget-build-185',features:'50f48baa'});
+  },{build:'20261204-store-menu-dismiss-build-186',features:'50f48baa'});
   await page.route(/https:\/\/(www\.jma\.go\.jp|[^/]*api\.open-meteo\.com)\//,route=>route.abort());
 });
 // The fixture server uses HTTP; keep the rest of the shell's CSP in effect.
@@ -1613,6 +1613,21 @@ test('management preview saves a store rename, add and delete as separate revisi
   const menu=page.locator('#storeMenu');
   const open=()=>page.locator('#storeMenuBtn').click();
   const status=page.locator('#storeSel + [role=status]');
+
+  const original=await committedInput(page);
+  await open();
+  await expect(menu).toBeVisible();
+  await menu.evaluate(el=>el.click());
+  await expect(menu).toBeVisible();
+  await page.locator('#main').click({position:{x:220,y:200}});
+  await expect(menu).toBeHidden();
+  await open();
+  await open();
+  await expect(menu).toBeHidden();
+  await open();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  expect(await committedInput(page)).toEqual(original);
 
   await open();
   page.once('dialog',dialog=>dialog.accept('架空の名称変更'));
@@ -3519,7 +3534,7 @@ test('a fully restarted browser keeps the adopted revision and holds the legacy 
       const page=context.pages()[0]??await context.newPage();
       await page.goto(url);
       await page.evaluate(()=>{
-        window.__INSIGHT_SHELL_VERSION__='20261204-management-waste-budget-build-185';
+        window.__INSIGHT_SHELL_VERSION__='20261204-store-menu-dismiss-build-186';
         window.__INSIGHT_FEATURE_SIGNATURE__='50f48baa';
       });
       await page.addScriptTag({url:new URL('/insight_indexeddb_storage_v1.js',url).href});
@@ -3556,7 +3571,7 @@ async function openLegacyPwaFixture(page){
     contentType:'text/html',body:'<!doctype html><title>Fictional online migration page</title>'
   }));
   await page.route('**/tests/e2e/fixtures/Index.html?insight_migration_probe=*',route=>route.fulfill({
-    contentType:'text/html',body:'<!doctype html><meta name="insight-shell-version" content="20261204-management-waste-budget-build-185">'
+    contentType:'text/html',body:'<!doctype html><meta name="insight-shell-version" content="20261204-store-menu-dismiss-build-186">'
   }));
   await page.goto(legacyPwaFixture);
   await page.addScriptTag({url:'/insight_indexeddb_storage_v1.js'});
@@ -3781,7 +3796,7 @@ test('cached legacy shell runs with its origin unavailable and adopted startup s
 });
 
 test('migration enforces the pinned environment before and after backup confirmation',async({page})=>{
-  const fixture='/forced-migration-gate-fixture',build='20261204-management-waste-budget-build-185';
+  const fixture='/forced-migration-gate-fixture',build='20261204-store-menu-dismiss-build-186';
   await page.route('**'+fixture,route=>route.fulfill({
     contentType:'text/html',body:'<!doctype html><title>Fictional forced migration fixture</title>'
   }));
