@@ -79,11 +79,16 @@ function calendarFor(snapshot,id,nowMs,eventsApi) {
   return {[id]:days};
 }
 
-function savedBudget(shop) {
+function savedMonthlyWasteBudget(shop, businessDate) {
   const raw = shop?.haikibudget?.total;
   if (typeof raw!=='number' && !(typeof raw==='string' && /^\d+$/.test(raw))) return null;
-  const value = Number(raw);
-  return Number.isSafeInteger(value) && value>0 ? value : null;
+  const daily = Number(raw);
+  if (!Number.isSafeInteger(daily) || daily<=0) return null;
+  // businessDate represents the JST calendar using UTC fields.
+  const monthEnd = new Date(businessDate);
+  monthEnd.setUTCMonth(monthEnd.getUTCMonth()+1,0);
+  const monthly = daily*monthEnd.getUTCDate();
+  return Number.isSafeInteger(monthly) ? monthly : null;
 }
 
 function analyze(snapshot,id,nowMs,api) {
@@ -97,7 +102,8 @@ function analyze(snapshot,id,nowMs,api) {
     calendar:calendarFor(snapshot,id,nowMs,api.events)};
   const condition = {condition:'weather',baseline:'晴系',target:'雨系',
     weatherLabels:{'快晴':'晴系','晴':'晴系','小雨':'雨系','雨':'雨系','大雨':'雨系'}};
-  const month = iso(nowMs+JST).slice(0,7), budget = savedBudget(shop);
+  const businessDate = new Date(nowMs+JST);
+  const month = iso(businessDate).slice(0,7), budget = savedMonthlyWasteBudget(shop,businessDate);
   // Evaluate parts independently. A missing category registry cannot suppress the KPI forecast.
   const safe = fn => {try{return fn()??null;}catch(_){return null;}};
   return {
