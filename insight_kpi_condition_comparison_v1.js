@@ -317,7 +317,10 @@ function compareStore(store, calendar, zeros, query) {
       exclusions.outsideGroups++;
       continue;
     }
-    const value = conditions[condition];
+    let value = conditions[condition];
+    if (condition === 'weather' && query.weatherLabels) {
+      value = Object.hasOwn(query.weatherLabels, value) ? query.weatherLabels[value] : null;
+    }
     if (value === null) {
       exclusions.unavailableCondition++;
       continue;
@@ -352,7 +355,7 @@ function compareStore(store, calendar, zeros, query) {
  */
 function compare({
   snapshot, readiness, storeIds, condition, baseline, target, startDate, endDate,
-  nowMs, calendar = {}, explicitZeros = {}, commonWeekday,
+  nowMs, calendar = {}, explicitZeros = {}, commonWeekday, weatherLabels,
 } = {}) {
   if (readiness?.confirmed !== true || readiness.pending !== false ||
       readiness.conflict !== false || readiness.held !== false || readiness.dirty !== false) {
@@ -381,7 +384,7 @@ function compare({
   }
   const matching = MATCHING_FIELDS.filter(field => field !== condition &&
     !(condition === 'consecutiveHoliday' && field === 'holiday'));
-  const query = { start, end, cutoff, condition, baseline, target, isTemperature, matching, commonWeekday };
+  const query = { start, end, cutoff, condition, baseline, target, isTemperature, matching, commonWeekday, weatherLabels };
   const stores = storeIds.map(id => ({
     id, ...compareStore(snapshot.stores[id], calendar[id], explicitZeros[id], query),
   }));

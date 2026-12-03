@@ -193,6 +193,7 @@ function createCategoryComparison(resolver) {
       if(!registered.has(d.slice(0,4))){exclusions.unregisteredDate++;continue;}
       const c=conditions(shop,registered,calendar,id,t,q.cutoff,rowCache);
       if(q.commonWeekday!==undefined&&c.weekday!==q.commonWeekday){exclusions.outsideGroups++;continue;}
+      if(q.condition==='weather'&&q.weatherLabels)c.weather=own(q.weatherLabels,c.weather)??null;
       if(c[q.condition]===null){exclusions.unavailableCondition++;continue;}
       const group=groupFor(c[q.condition],q);
       if(!group){exclusions.outsideGroups++;continue;}
@@ -212,7 +213,7 @@ function createCategoryComparison(resolver) {
     return {id,name:String(category.name??id),hidden:category.hidden===true,exclusions,
       daily:metrics(null),trips:[0,1,2].map(i=>({trip:i+1,metrics:metrics(i)}))};
   }
-  function compare({snapshot,readiness,storeIds,categoryIds,condition,baseline,target,startDate,endDate,nowMs,calendar={},commonWeekday}={}) {
+  function compare({snapshot,readiness,storeIds,categoryIds,condition,baseline,target,startDate,endDate,nowMs,calendar={},commonWeekday,weatherLabels}={}) {
     if(readiness?.confirmed!==true||['pending','held','conflict','dirty'].some(f=>readiness[f]!==false))
       return {status:'unavailableSnapshot'};
     if(!resolver||typeof resolver.resolveDate!=='function')throw new Error('Historical trip resolver unavailable');
@@ -234,7 +235,7 @@ function createCategoryComparison(resolver) {
     if(commonWeekday!==undefined&&(condition==='weekday'||!validGroup('weekday',commonWeekday)))
       throw new TypeError('Invalid common weekday');
     const matching=MATCH.filter(f=>f!==condition&&!(condition==='consecutiveHoliday'&&f==='holiday'));
-    const q={start,end,cutoff,today:iso(today),condition,baseline,target,temperature:isTemp,matching,commonWeekday};
+    const q={start,end,cutoff,today:iso(today),condition,baseline,target,temperature:isTemp,matching,commonWeekday,weatherLabels};
     const stores=storeIds.map(id=>{
       const shop=snapshot.stores[id],registered=years(shop),rowCache=new Map(),monthCache=new Map();
       return {id,categories:categoryIds.map(cat=>categoryReport(snapshot,shop,id,master.find(c=>c.id===cat),

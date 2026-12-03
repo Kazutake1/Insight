@@ -6,9 +6,11 @@ const kpi = node ? require('./insight_kpi_condition_comparison_v1.js') : root.In
 const category = node ? require('./insight_category_condition_comparison_v1.js') : root.InsightCategoryConditionComparison;
 
 // Baseline → target. Earlier entries win exact ties within a metric/category.
+const weatherLabels = Object.freeze({'快晴': '晴系', '晴': '晴系', '小雨': '雨系', '雨': '雨系', '大雨': '雨系'});
+const weather = {condition: 'weather', baseline: '晴系', target: '雨系', weatherLabels};
 const comparisons = [
-  {condition: 'weather', baseline: '晴', target: '雨'},
-  {condition: 'weather', baseline: '晴', target: '雨', commonWeekday: 6},
+  weather,
+  {...weather, commonWeekday: 6},
   {condition: 'weekday', baseline: 1, target: 6},
   {condition: 'tempMaxC', baseline: {min: 20, max: 25}, target: {min: 25, max: 30}},
   {condition: 'holiday', baseline: false, target: true},
@@ -26,6 +28,7 @@ function collect(bucket, result, report, metric, storeId, categoryId) {
   bucket.push({storeId, metric, ...(categoryId === undefined ? {} : {categoryId}),
     startDate: report.startDate, endDate: report.endDate, condition: report.condition,
     baseline: report.baseline, target: report.target,
+    ...(report.condition === 'weather' ? {weatherLabels: {...weatherLabels}} : {}),
     ...(report.commonWeekday === undefined ? {} : {commonWeekday: report.commonWeekday}),
     difference: result.difference, unit: units[metric], baselineDays, targetDays});
   bucket.sort((a, b) => Math.abs(b.difference) - Math.abs(a.difference));
