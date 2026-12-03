@@ -106,6 +106,7 @@ jobs:
       matrix:
         file:
           - analysis_context.test.cjs
+          - kpi_condition_comparison.test.cjs
           - analysis_history.test.cjs
           - ai_context.test.cjs
           - ai_interpretation.test.cjs
