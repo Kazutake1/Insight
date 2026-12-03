@@ -65,7 +65,10 @@ test('FICTIONAL management workspace uses committed data and follows the selecte
   await page.locator('#storeSel').selectOption('fictionalManagementPeer');
   await expect(card.getByText(/3,100,000円/)).toHaveCount(0);
   await analyze.click();
-  await expect(card.getByText(/2,480,000円/)).toBeVisible();
+  const peerSalesValue=sales.locator('.imw-metric-value');
+  await expect(peerSalesValue).toBeVisible();
+  await expect(peerSalesValue).toHaveText('2,480,000円');
   await page.locator('.ai-workspace-close').click();
-  await expect(card.getByText(/2,480,000円/)).toHaveCount(0);
+  await expect(card.locator('.imw-metric')).toHaveCount(0);
+  await expect(card.locator('.imw-status')).toBeEmpty();
 });
