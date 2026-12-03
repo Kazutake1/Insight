@@ -6,7 +6,7 @@ test.beforeEach(async({page})=>{
     if(!location.pathname.endsWith('-fixture'))return;
     window.__INSIGHT_SHELL_VERSION__=build;
     window.__INSIGHT_FEATURE_SIGNATURE__=features;
-  },{build:'20261202-input-save-labels-build-182',features:'b02f7034'});
+  },{build:'20261202-ai-month-nav-build-183',features:'a428eb33'});
   await page.route(/https:\/\/(www\.jma\.go\.jp|[^/]*api\.open-meteo\.com)\//,route=>route.abort());
 });
 // The fixture server uses HTTP; keep the rest of the shell's CSP in effect.
@@ -407,6 +407,54 @@ for(const config of [
     await date.fill(seed.year+'-05-01');
     await expect(field).toHaveValue('864');
     expect(await page.evaluate(()=>localStorage.getItem('insight_v11'))).toBe(seed.raw);
+  });
+}
+
+for(const dark of [false,true]){
+  test('combined analysis month navigation guards an adopted sales draft, dark '+dark,async({page})=>{
+    await page.setViewportSize({width:1194,height:834});
+    await page.addInitScript(enabled=>localStorage.setItem('insight_dark',enabled?'1':'0'),dark);
+    const seed=await openQuickInputPreview(page,{followMonthlyInputs:true,manageStoresAndYears:true});
+    const before=await committedInput(page);
+    await page.locator('#nav2').click();
+    const date=page.getByLabel('売上入力の日付を選択');
+    await date.fill(seed.year+'-06-01');
+    const sales=page.locator('#sf_売上');
+    await fillCombinedInput(sales,'175');
+    await sales.blur();
+    expect(await page.evaluate(()=>InsightIndexedDBSalesInputPreviewV1.getConnectedStatus('sales'))).toMatchObject({hasUnsavedInput:true});
+    await page.locator('#aiAnalysisToggle').click();
+    const target=page.locator('#aiAnalysisTarget');
+    const panel=page.locator('#aiAnalysisPanel');
+    const prev=page.locator('#aiAnalysisMonthNav').getByRole('button',{name:'前月へ'});
+    await expect(target).toHaveText('分析対象：'+seed.year+'年6月');
+    await expect(sales).toHaveValue('175');
+    expect(await page.evaluate(()=>InsightIndexedDBSalesInputPreviewV1.getConnectedStatus('sales'))).toMatchObject({hasUnsavedInput:true});
+    await page.evaluate(()=>{
+      window.monthMovePrompts=[];
+      window.approveMonthMove=false;
+      window.confirm=message=>{
+        monthMovePrompts.push(String(message));
+        return approveMonthMove;
+      };
+    });
+    await prev.click();
+    expect(await page.evaluate(()=>monthMovePrompts)).toHaveLength(1);
+    await expect(panel).toHaveAttribute('aria-hidden','false');
+    await expect(target).toHaveText('分析対象：'+seed.year+'年6月');
+    await expect(date).toHaveValue(seed.year+'-06-01');
+    await expect(sales).toHaveValue('175');
+    expect(await committedInput(page)).toEqual(before);
+    await page.evaluate(()=>{window.approveMonthMove=true;});
+    await prev.click();
+    await expect(panel).toHaveAttribute('aria-hidden','false');
+    await expect(target).toHaveText('分析対象：'+seed.year+'年5月');
+    await expect(date).toHaveValue(seed.year+'-05-01');
+    await expect(page.locator('#aiInputAnalysisMonth')).toHaveText('入力ページの集計　'+seed.year+'年5月');
+    expect(await page.evaluate(()=>({
+      storeId:allStores.current,raw:localStorage.getItem('insight_v11'),prompts:monthMovePrompts
+    }))).toEqual({storeId:seed.active,raw:seed.raw,prompts:Array(2).fill('未保存の入力があります。\n保存せずに別の日付へ移動しますか？')});
+    expect(await committedInput(page)).toEqual(before);
   });
 }
 
@@ -3471,8 +3519,8 @@ test('a fully restarted browser keeps the adopted revision and holds the legacy 
       const page=context.pages()[0]??await context.newPage();
       await page.goto(url);
       await page.evaluate(()=>{
-        window.__INSIGHT_SHELL_VERSION__='20261202-input-save-labels-build-182';
-        window.__INSIGHT_FEATURE_SIGNATURE__='b02f7034';
+        window.__INSIGHT_SHELL_VERSION__='20261202-ai-month-nav-build-183';
+        window.__INSIGHT_FEATURE_SIGNATURE__='a428eb33';
       });
       await page.addScriptTag({url:new URL('/insight_indexeddb_storage_v1.js',url).href});
       return {context,page};
@@ -3508,7 +3556,7 @@ async function openLegacyPwaFixture(page){
     contentType:'text/html',body:'<!doctype html><title>Fictional online migration page</title>'
   }));
   await page.route('**/tests/e2e/fixtures/Index.html?insight_migration_probe=*',route=>route.fulfill({
-    contentType:'text/html',body:'<!doctype html><meta name="insight-shell-version" content="20261202-input-save-labels-build-182">'
+    contentType:'text/html',body:'<!doctype html><meta name="insight-shell-version" content="20261202-ai-month-nav-build-183">'
   }));
   await page.goto(legacyPwaFixture);
   await page.addScriptTag({url:'/insight_indexeddb_storage_v1.js'});
@@ -3733,7 +3781,7 @@ test('cached legacy shell runs with its origin unavailable and adopted startup s
 });
 
 test('migration enforces the pinned environment before and after backup confirmation',async({page})=>{
-  const fixture='/forced-migration-gate-fixture',build='20261202-input-save-labels-build-182';
+  const fixture='/forced-migration-gate-fixture',build='20261202-ai-month-nav-build-183';
   await page.route('**'+fixture,route=>route.fulfill({
     contentType:'text/html',body:'<!doctype html><title>Fictional forced migration fixture</title>'
   }));

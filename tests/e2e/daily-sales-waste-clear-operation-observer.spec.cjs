@@ -172,19 +172,28 @@ for(const keepOtherDay of [false,true]){
   test('FICTIONAL sales label after day clear, other draft '+keepOtherDay,async({page})=>{
     await openFictionalDailyClear(page);
     await page.locator('#nav2').click();
-    await page.evaluate(()=>selectSalesCalendarDay(1));
     const status=page.locator('#salesSaveState');
-    const field=page.locator('#sf_売上');
+    const day1=page.locator('#salesForm [data-sales-day="1"]');
+    const day2=page.locator('#salesForm [data-sales-day="2"]');
+    const field=day1.locator('input[data-k="売上"]');
+    const other=day2.locator('input[data-k="売上"]');
+    await day1.getByRole('button',{name:'1日を選択',exact:true}).click();
+    await expect(day1.locator('.sales-day-number')).toHaveAttribute('aria-current','date');
     await expect(status).toHaveText('保存済み');
     if(keepOtherDay){
-      await page.evaluate(()=>selectSalesCalendarDay(2));
-      await field.fill('654');
-      await field.blur();
-      await page.evaluate(()=>selectSalesCalendarDay(1));
+      await day2.getByRole('button',{name:'2日を選択',exact:true}).click();
+      await expect(day2.locator('.sales-day-number')).toHaveAttribute('aria-current','date');
+      await other.fill('654');
+      await other.blur();
+      await expect(other).toHaveValue('654');
+      expect(await page.evaluate(()=>drafts.sales[1].売上)).toBe(654);
+      await day1.getByRole('button',{name:'1日を選択',exact:true}).click();
+      await expect(day1.locator('.sales-day-number')).toHaveAttribute('aria-current','date');
     }
     await field.fill('321');
     await field.blur();
     await expect(status).toHaveText('未保存');
+    await expect(day1.locator('.sales-day-number')).toHaveAttribute('aria-current','date');
     const raw=await page.evaluate(()=>localStorage.getItem('insight_v11'));
     await page.evaluate(()=>{window.confirm=()=>false;});
     await page.locator('#salesClearBtn').click();
@@ -194,9 +203,18 @@ for(const keepOtherDay of [false,true]){
     await page.evaluate(()=>{window.confirm=()=>true;});
     await page.locator('#salesClearBtn').click();
     await expect(status).toHaveText(keepOtherDay?'未保存':'保存済み');
+    await expect(field).toHaveValue('');
+    const cleared=await page.evaluate(()=>({
+      row:JSON.parse(localStorage.getItem('insight_v11')).stores[allStores.current].data[editYear.sales][editMonth.sales],
+      draft:drafts.sales[1].売上,raw:localStorage.getItem('insight_v11')
+    }));
+    expect(cleared.row[0].売上).toBe(0);
+    expect(cleared.row[1].売上).toBe(0);
     if(keepOtherDay){
-      await page.evaluate(()=>selectSalesCalendarDay(2));
-      await expect(field).toHaveValue('654');
+      expect(cleared.draft).toBe(654);
+      await expect(other).toHaveValue('654');
+      await day2.getByRole('button',{name:'2日を選択',exact:true}).click();
+      await expect(day2.locator('.sales-day-number')).toHaveAttribute('aria-current','date');
       await page.evaluate(()=>{
         const setItem=Storage.prototype.setItem;
         Storage.prototype.setItem=function(key,value){
@@ -206,6 +224,8 @@ for(const keepOtherDay of [false,true]){
       });
       await page.locator('#salesSaveBtn').click();
       await expect(status).toHaveText('未保存');
+      await expect(other).toHaveValue('654');
+      expect(await page.evaluate(()=>localStorage.getItem('insight_v11'))).toBe(cleared.raw);
     }
   });
 }
