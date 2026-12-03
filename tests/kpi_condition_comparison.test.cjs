@@ -306,3 +306,16 @@ test('never infers registered years from stored rows or malformed registration m
   shop.years = [2026];
   assert.equal(compare(q).stores[0].metrics.salesYen.status, 'descriptive');
 });
+
+test('common weekday retains prior-day temperature evidence before the reporting period',()=>{
+  const q=fixture();
+  q.startDate=day(0);q.endDate=day(35);
+  for(let i=0;i<6;i++){
+    add(q,i*7-1,{tempMaxC:20});
+    add(q,i*7,{tempMaxC:i<3?19:22});
+  }
+  const result=compare({...q,commonWeekday:1,condition:'tempMaxChangeC',
+    baseline:{min:-2,max:0},target:{min:1,max:3}});
+  assert.equal(result.stores[0].metrics.salesYen.counts.baseline.matched,3);
+  assert.equal(result.stores[0].metrics.salesYen.counts.target.matched,3);
+});

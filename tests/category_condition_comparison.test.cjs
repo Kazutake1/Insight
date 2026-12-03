@@ -202,3 +202,49 @@ test('multi-year aggregation uses registered years and rejects rows from unregis
   assert.equal(r.daily.sales.target.average,91.5);
   assert.ok(r.exclusions.unregisteredDate>0);
 });
+
+const {discover}=require('../insight_trend_discovery_v1.js');
+test('STEP4 uses the confirmed snapshot, six matched dates, and bounded per-store allocation',()=>{
+  const q=fixture();
+  q.storeIds=['a','b'];
+  for(const id of q.storeIds){
+    for(let i=0;i<14;i++){
+      const wet=i>=7, sign=id==='a'?1:-1;
+      add(q,i,wet?'雨':'晴',10+(wet?2*sign:0),20,0,id);
+      const row=q.snapshot.stores[id].data['2026']['11月'][i];
+      Object.assign(row,{売上:100+(wet?sign:0),客数:20+(wet?sign:0),廃棄金額:100+(wet?sign:0)});
+    }
+  }
+  const before=JSON.stringify(q);
+  const r=discover(q);
+  assert.deepEqual(r,discover(q));
+  assert.equal(JSON.stringify(q),before);
+  for(const [index,store] of r.stores.entries()){
+    assert.deepEqual(store.candidates.map(c=>c.metric),['salesYen','customers','categorySales']);
+    assert.deepEqual(store.candidates.map(c=>c.difference),[1000,1,6].map(x=>index?-x:x));
+    for(const c of store.candidates){
+      assert.equal(c.storeId,store.id);assert.equal(c.baselineDays,7);assert.equal(c.targetDays,7);
+      assert.equal(c.condition,'weather');assert.equal(c.endDate,day(27));
+    }
+    assert.equal(store.candidates[2].categoryId,'x');
+  }
+  q.readiness.dirty=true;
+  assert.deepEqual(discover(q),{status:'unavailableSnapshot'});
+  q.readiness.dirty=false;
+  for(const row of q.snapshot.stores.a.data['2026']['11月'].slice(0,2))row.weather='';
+  assert.deepEqual(discover(q).stores[0].candidates,[]);
+});
+
+test('STEP4 respects category sale scope and explicit zero sales',()=>{
+  const q=fixture();q.categoryIds=['y','x'];
+  for(let i=0;i<14;i++){
+    const sale=i>=7;
+    const evidence=sale?{...normal,sale:'registered',saleCategoryIds:['x'],saleKeysByCategory:{x:['discount']}}:normal;
+    for(const cat of q.categoryIds)add(q,i,'晴',sale?5:0,20,0,'a',cat,evidence);
+  }
+  const candidates=discover(q).stores[0].candidates;
+  assert.equal(candidates.length,1);
+  assert.deepEqual([candidates[0].condition,candidates[0].categoryId,candidates[0].difference],['sale','x',15]);
+  delete q.snapshot.stores.a.years;
+  assert.deepEqual(discover(q).stores[0].candidates,[]);
+});

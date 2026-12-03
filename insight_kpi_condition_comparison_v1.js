@@ -313,6 +313,10 @@ function compareStore(store, calendar, zeros, query) {
     }
     const previousDate = iso(timestamp - DAY);
     const conditions = dailyConditions(row, data.rows.get(previousDate), calendar, timestamp, cutoff);
+    if (query.commonWeekday !== undefined && conditions.weekday !== query.commonWeekday) {
+      exclusions.outsideGroups++;
+      continue;
+    }
     const value = conditions[condition];
     if (value === null) {
       exclusions.unavailableCondition++;
@@ -348,7 +352,7 @@ function compareStore(store, calendar, zeros, query) {
  */
 function compare({
   snapshot, readiness, storeIds, condition, baseline, target, startDate, endDate,
-  nowMs, calendar = {}, explicitZeros = {},
+  nowMs, calendar = {}, explicitZeros = {}, commonWeekday,
 } = {}) {
   if (readiness?.confirmed !== true || readiness.pending !== false ||
       readiness.conflict !== false || readiness.held !== false || readiness.dirty !== false) {
@@ -372,9 +376,12 @@ function compare({
         !snapshot.stores[id]?.data || typeof snapshot.stores[id].data !== 'object')) {
     throw new TypeError('Invalid store scope');
   }
+  if (commonWeekday !== undefined && (condition === 'weekday' || !validGroup('weekday', commonWeekday))) {
+    throw new TypeError('Invalid common weekday');
+  }
   const matching = MATCHING_FIELDS.filter(field => field !== condition &&
     !(condition === 'consecutiveHoliday' && field === 'holiday'));
-  const query = { start, end, cutoff, condition, baseline, target, isTemperature, matching };
+  const query = { start, end, cutoff, condition, baseline, target, isTemperature, matching, commonWeekday };
   const stores = storeIds.map(id => ({
     id, ...compareStore(snapshot.stores[id], calendar[id], explicitZeros[id], query),
   }));
@@ -390,7 +397,7 @@ function compare({
     status: 'descriptive', startDate: iso(start), endDate: iso(end), condition,
     baseline: isTemperature ? { min: baseline.min, max: baseline.max } : baseline,
     target: isTemperature ? { min: target.min, max: target.max } : target,
-    matching, stores,
+    ...(commonWeekday === undefined ? {} : { commonWeekday }), matching, stores,
     // Index-point difference of the second store versus the first.
     storeComparison,
   };
