@@ -121,6 +121,13 @@ function holidayAt(calendar, timestamp) {
   return typeof value === 'boolean' ? value : null;
 }
 
+// Calendar days off are not store closures. Weekends are known from the
+// date itself; a weekday with no confirmed holiday evidence stays unknown.
+function calendarDayOff(calendar, timestamp) {
+  const weekday = new Date(timestamp).getUTCDay();
+  return weekday === 0 || weekday === 6 ? true : holidayAt(calendar, timestamp);
+}
+
 function temperatures(row) {
   const max = numeric(row?.tempMaxC, true).value ?? null;
   const min = numeric(row?.tempMinC, true).value ?? null;
@@ -131,15 +138,16 @@ function dailyConditions(row, previousRow, calendar, timestamp, cutoff) {
   const date = new Date(timestamp);
   const entry = calendar?.[iso(timestamp)];
   const holiday = holidayAt(calendar, timestamp);
-  const adjoining = [holidayAt(calendar, timestamp - DAY),
-    timestamp < cutoff ? holidayAt(calendar, timestamp + DAY) : null];
+  const dayOff = calendarDayOff(calendar, timestamp);
+  const adjoining = [calendarDayOff(calendar, timestamp - DAY),
+    timestamp < cutoff ? calendarDayOff(calendar, timestamp + DAY) : null];
   const [max, min] = temperatures(row);
   const [previousMax, previousMin] = temperatures(previousRow);
   return {
     weekday: date.getUTCDay(),
     season: ['winter', 'spring', 'summer', 'autumn'][Math.floor((date.getUTCMonth() + 1) % 12 / 3)],
     holiday,
-    consecutiveHoliday: holiday === false ? false : holiday === null ? null
+    consecutiveHoliday: dayOff === false ? false : dayOff === null ? null
       : adjoining.includes(true) ? true : adjoining.includes(null) ? null : false,
     event: knownRegistration(entry?.event),
     sale: knownRegistration(entry?.sale),
@@ -276,8 +284,11 @@ function matchingCondition(field, conditions, entry) {
 
 function compareStore(store, calendar, zeros, query) {
   const { start, end, cutoff, condition, baseline, target, isTemperature, matching } = query;
-  const registeredYears = new Set((Array.isArray(store.years)
-    ? store.years : Object.keys(store.data)).map(String));
+  // Missing registration metadata must not promote historical rows to
+  // registered years. Use only explicit, valid calendar-year identifiers.
+  const registeredYears = new Set((Array.isArray(store.years) ? store.years : [])
+    .filter(year => (typeof year === 'string' || typeof year === 'number') &&
+      /^[1-9]\d{3}$/.test(String(year))).map(String));
   const data = readRows(store, registeredYears, start - (condition.endsWith('ChangeC') ? DAY : 0), end);
   const exclusions = { unregisteredDate: 0, duplicateDate: 0, missingDate: 0,
     invalidDateRows: data.invalidDates, unavailableCondition: 0, outsideGroups: 0, unavailableMatching: 0 };
