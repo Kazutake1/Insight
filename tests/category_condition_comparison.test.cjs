@@ -202,3 +202,86 @@ test('multi-year aggregation uses registered years and rejects rows from unregis
   assert.equal(r.daily.sales.target.average,91.5);
   assert.ok(r.exclusions.unregisteredDate>0);
 });
+
+const {discover}=require('../insight_trend_discovery_v1.js');
+test('STEP4 uses the confirmed snapshot, six matched dates, and bounded per-store allocation',()=>{
+  const q=fixture();
+  q.storeIds=['a','b'];
+  for(const id of q.storeIds){
+    for(let i=0;i<14;i++){
+      const wet=i>=7, sign=id==='a'?1:-1;
+      add(q,i,wet?'雨':'晴',10+(wet?2*sign:0),20,0,id);
+      const row=q.snapshot.stores[id].data['2026']['11月'][i];
+      Object.assign(row,{売上:100+(wet?sign:0),客数:20+(wet?sign:0),廃棄金額:100+(wet?sign:0)});
+    }
+  }
+  const before=JSON.stringify(q);
+  const r=discover(q);
+  assert.deepEqual(r,discover(q));
+  assert.equal(JSON.stringify(q),before);
+  for(const [index,store] of r.stores.entries()){
+    assert.deepEqual(store.candidates.map(c=>c.metric),['salesYen','customers','categorySales']);
+    assert.deepEqual(store.candidates.map(c=>c.difference),[1000,1,6].map(x=>index?-x:x));
+    for(const c of store.candidates){
+      assert.equal(c.storeId,store.id);assert.equal(c.baselineDays,7);assert.equal(c.targetDays,7);
+      assert.equal(c.condition,'weather');assert.equal(c.endDate,day(27));
+    }
+    assert.equal(store.candidates[2].categoryId,'x');
+  }
+  q.readiness.dirty=true;
+  assert.deepEqual(discover(q),{status:'unavailableSnapshot'});
+  q.readiness.dirty=false;
+  for(const row of q.snapshot.stores.a.data['2026']['11月'].slice(0,2))row.weather='';
+  assert.deepEqual(discover(q).stores[0].candidates,[]);
+});
+
+test('STEP4 respects category sale scope and explicit zero sales',()=>{
+  const q=fixture();q.categoryIds=['y','x'];
+  for(let i=0;i<14;i++){
+    const sale=i>=7;
+    const evidence=sale?{...normal,sale:'registered',saleCategoryIds:['x'],saleKeysByCategory:{x:['discount']}}:normal;
+    for(const cat of q.categoryIds)add(q,i,'晴',sale?5:0,20,0,'a',cat,evidence);
+  }
+  const candidates=discover(q).stores[0].candidates;
+  assert.equal(candidates.length,1);
+  assert.deepEqual([candidates[0].condition,candidates[0].categoryId,candidates[0].difference],['sale','x',15]);
+  delete q.snapshot.stores.a.years;
+  assert.deepEqual(discover(q).stores[0].candidates,[]);
+});
+
+test('84 days: sunny and rainy Saturday families preserve exact labels and six days per group',()=>{
+  const q=fixture();
+  const start=Date.UTC(2026,2,1);
+  q.startDate='2026-03-01';q.endDate='2026-05-23';q.nowMs=Date.UTC(2026,4,24);
+  const sunny=['快晴','晴'],rainy=['小雨','雨','大雨'],excluded=['晴曇','雷雨','雪','不明'];
+  const shop=q.snapshot.stores.a;
+  for(let i=0;i<84;i++){
+    const d=new Date(start+i*86400000),week=Math.floor(i/7),weekday=d.getUTCDay();
+    const wet=week%2===1,labels=wet?rainy:sunny;
+    const weather=weekday===2?excluded[week%4]:labels[Math.floor(week/2)%labels.length];
+    const uplift=wet&&weekday===6?90:0;
+    add(q,d.toISOString().slice(0,10),weather,10+uplift,110);
+    shop.data['2026'][(d.getUTCMonth()+1)+'月'].at(-1).売上=100+uplift;
+  }
+  const before=JSON.stringify(q);
+  const candidates=discover(q).stores[0].candidates;
+  assert.equal(JSON.stringify(q),before);
+  for(const [metric,difference] of [['salesYen',90000],['categorySales',270]]){
+    const c=candidates.find(candidate=>candidate.metric===metric&&candidate.commonWeekday===6);
+    assert.ok(c,metric);assert.equal(c.condition,'weather');
+    assert.deepEqual([c.baseline,c.target,c.baselineDays,c.targetDays,c.difference],['晴系','雨系',6,6,difference]);
+    assert.deepEqual(c.weatherLabels,{'快晴':'晴系','晴':'晴系','小雨':'雨系','雨':'雨系','大雨':'雨系'});
+  }
+  const exact={...q,commonWeekday:6};
+  const kpi=require('../insight_kpi_condition_comparison_v1.js').compare(exact).stores[0].metrics.salesYen;
+  for(const m of [kpi,compare(exact).stores[0].categories[0].daily.sales]){
+    assert.equal(m.counts.baseline.matched,3);assert.equal(m.counts.target.matched,2);
+  }
+  // Replacing one eligible wet Saturday must drop both metrics below threshold.
+  const saturday=shop.data['2026']['3月'].find(row=>row.d===14);
+  assert.equal(saturday.weather,'小雨');
+  for(const label of excluded){
+    saturday.weather=label;
+    assert.ok(discover(q).stores[0].candidates.every(c=>c.commonWeekday!==6),label);
+  }
+});
