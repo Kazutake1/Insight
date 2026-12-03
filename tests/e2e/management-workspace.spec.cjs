@@ -37,16 +37,32 @@ test('FICTIONAL management workspace uses committed data and follows the selecte
   await expect(card.getByRole('heading',{name:'経営の傾向・見通し'})).toBeVisible();
   await analyze.click();
   await expect(card.getByText('分析を更新しました。')).toBeVisible();
-  await expect(card.getByText(/売上：3,100,000円/)).toBeVisible();
+  const sales=card.locator('[data-metric="salesYen"]');
+  await expect(card.locator('.imw-metric')).toHaveCount(3);
+  await expect(sales.locator('dt')).toHaveText('売上');
+  await expect(sales.locator('.imw-metric-value')).toHaveText('3,100,000円');
+  const comparison=card.getByText('晴系と雨系の比較（1日平均）',{exact:true});
+  const comparisonDetails=comparison.locator('..');
+  await expect(comparisonDetails).not.toHaveAttribute('open','');
+  await comparison.click();
+  await expect(comparisonDetails).toHaveAttribute('open','');
+  await comparison.click();
+  await expect(comparisonDetails).not.toHaveAttribute('open','');
+  expect(await card.locator('.imw-notice').evaluate(n=>Boolean(n.compareDocumentPosition(
+    n.parentElement.querySelector('.imw-metrics')) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+  await page.setViewportSize({width:768,height:834});
+  await expect(sales.locator('.imw-metric-value')).toBeVisible();
+  expect(await card.locator('.imw-metric').evaluateAll(items=>items.every(e=>e.scrollWidth<=e.clientWidth+1))).toBe(true);
+  await page.setViewportSize({width:1194,height:834});
   await expect(card.getByText(/廃棄予算超過のおそれ/)).toBeVisible();
-  await expect(card.getByText(/売上：3,999,000円/)).toHaveCount(0);
+  await expect(card.getByText(/3,999,000円/)).toHaveCount(0);
   const unchanged=await page.evaluate(()=>localStorage.getItem('insight_v11')===window.managementBefore);
   expect(unchanged).toBe(true);
 
   await page.locator('#storeSel').selectOption('fictionalManagementPeer');
-  await expect(card.getByText(/売上：3,100,000円/)).toHaveCount(0);
+  await expect(card.getByText(/3,100,000円/)).toHaveCount(0);
   await analyze.click();
-  await expect(card.getByText(/売上：2,480,000円/)).toBeVisible();
+  await expect(card.getByText(/2,480,000円/)).toBeVisible();
   await page.locator('.ai-workspace-close').click();
-  await expect(card.getByText(/売上：2,480,000円/)).toHaveCount(0);
+  await expect(card.getByText(/2,480,000円/)).toHaveCount(0);
 });

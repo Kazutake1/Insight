@@ -9,7 +9,7 @@
   const storeName='snapshots';
   // Pin the version exercised by the Draft migration. It must be updated with the release that enables it.
   const migrationBuild='20261204-management-workspace-build-184';
-  const migrationFeatures='774e28d9';
+  const migrationFeatures='b9a4ec0c';
 
   function parse(raw){
     const snapshot=JSON.parse(raw);

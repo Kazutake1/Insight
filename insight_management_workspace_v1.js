@@ -188,31 +188,73 @@ function mount(container,panel) {
     root.InsightHooks?.on(event,'management-workspace-invalidate',clear,120);
   }
 
-  function group(titleText,items,open=false,empty='データ不足') {
-    const part = make('details');
-    part.open = open;
+  function group(titleText,items,empty='データ不足') {
+    const part = make('details',undefined,'imw-detail');
     part.append(make('summary',titleText));
     if (!items.length) part.append(make('p',empty,'ai-analysis-comment'));
     else {
       const ul = make('ul');
-      items.forEach(text=>ul.append(make('li',text,'ai-analysis-comment')));
+      items.forEach(item=>{
+        const li=make('li',undefined,'ai-analysis-comment');
+        if(typeof item==='string') li.textContent=item;
+        else {
+          const statusLabel=make('span',item.status,'imw-badge');
+          if (item.status==='同傾向') statusLabel.classList.add('imw-badge-confirmed');
+          li.append(statusLabel,doc.createTextNode(item.text));
+        }
+        ul.append(li);
+      });
       part.append(ul);
     }
     body.append(part);
   }
   function render(data) {
     const outlook = data.outlook, projected = outlook?.stores?.[0]?.metrics ?? {};
-    const forecast = Object.entries(projected).map(([key,m])=>{
-      if (m.status!=='estimated') return KPI[key]+'：データ不足（確定 '+m.progress.observedDays+'/'+m.progress.elapsedDays+'日）';
-      const unit = m.unit==='people'?'人':'円', band = m.monthEnd;
-      return KPI[key]+'：'+amount(band.estimate,unit)+'（参考幅 '+amount(band.low,unit)+'〜'+amount(band.high,unit)+'）'+
-        (Number.isFinite(m.priorYearChangePercent)?'、前年同月比 '+delta(m.priorYearChangePercent,'%'):'');
-    });
+    const title = make('h4','今月の月末見込み','imw-section-title');
+    body.append(title);
     const waste = projected.wasteYen?.alert;
-    if (waste?.status==='warning') forecast.push('廃棄予算超過のおそれ（予算 '+amount(waste.target,'円')+'）。'+waste.proposal);
-    else if (waste?.status==='uncertain') forecast.push('廃棄予算は参考幅の中です。超過は未確定です。');
-    if (forecast.length) forecast.push('実績は '+outlook.throughDate+' まで。天気・祝日・催事の影響は見込んでいません。');
-    group('今月の月末見込み',forecast,true);
+    if (waste?.status==='warning' || waste?.status==='uncertain') {
+      const urgent = waste.status==='warning';
+      const notice = make('div',undefined,'imw-notice'+(urgent?' imw-notice-warning':''));
+      notice.append(make('strong',urgent?'要確認：廃棄予算超過のおそれ':'廃棄予算：超過は未確定'));
+      notice.append(make('p',urgent?'予算 '+amount(waste.target,'円')+'。'+waste.proposal:
+        '予算 '+amount(waste.target,'円')+' は見込みの参考範囲内です。'));
+      body.append(notice);
+    }
+
+    const forecast = make('dl',undefined,'imw-metrics');
+    const reasons = {
+      incompleteMonthActuals:'当月の未入力・未確定の実績があります',
+      tooEarlyInMonth:'月初は7日分の実績がそろうまで保留',
+      weekdayCoverage:'比較に使える同じ曜日の記録が不足',
+      definitionMismatch:'廃棄金額の集計方法をそろえられません',
+      numericRange:'金額または件数の範囲を確認してください',
+    };
+    for (const key of ['salesYen','customers','wasteYen']) {
+      const m=projected[key], block=make('div',undefined,'imw-metric');
+      block.dataset.metric=key;
+      block.append(make('dt',KPI[key],'imw-metric-label'));
+      const info=make('dd',undefined,'imw-metric-info');
+      if (m?.status==='estimated') {
+        const unit=m.unit==='people'?'人':'円', band=m.monthEnd;
+        info.append(make('strong',amount(band.estimate,unit),'imw-metric-value'));
+        info.append(make('span','参考幅 '+(band.low===band.high?amount(band.low,unit):
+          amount(band.low,unit)+'〜'+amount(band.high,unit)),'imw-metric-note'));
+        if (Number.isFinite(m.priorYearChangePercent)) {
+          info.append(make('span','前年同月比 '+delta(m.priorYearChangePercent,'%'),'imw-metric-note'));
+        }
+      } else {
+        info.append(make('strong','データ不足','imw-metric-value imw-metric-insufficient'));
+        if (m?.reason) info.append(make('span',own(reasons,m.reason)??'必要な実績を確認してください','imw-metric-note'));
+        if (m?.progress?.elapsedDays>0) info.append(make('span',
+          '確認済み '+m.progress.observedDays+' / '+m.progress.elapsedDays+' 日','imw-metric-note'));
+      }
+      block.append(info);
+      forecast.append(block);
+    }
+    body.append(forecast);
+    if(outlook?.throughDate) body.append(make('p','実績は '+outlook.throughDate+
+      ' まで。曜日別の参考見込みです。天気・祝日・催事は含みません。','ai-analysis-question-help'));
 
     const metrics = data.kpi?.stores?.[0]?.metrics ?? {};
     const comparisons = Object.keys(KPI).filter(key=>key!=='categorySales').map(key=>{
@@ -238,9 +280,9 @@ function mount(container,panel) {
     const evaluated = data.reliability?.stores?.[0]?.evaluations ?? [];
     group('別期間でも同じ傾向か',evaluated.map(e=>{
       const c=e.candidate;
-      return e.status+'｜'+(c.categoryId?names(c,data)+'の販売数':KPI[c.metric])+'・'+label(c)+
-        '（最近 '+e.recent.startDate+'〜'+e.recent.endDate+'：'+days(e.recent.baselineDays,e.recent.targetDays)+'）';
-    }),false,'別期間で確かめられる候補がありません。');
+      return {status:e.status,text:(c.categoryId?names(c,data)+'の販売数':KPI[c.metric])+'・'+label(c)+
+        '（最近 '+e.recent.startDate+'〜'+e.recent.endDate+'：'+days(e.recent.baselineDays,e.recent.targetDays)+'）'};
+    }),'別期間で確かめられる候補がありません。');
     body.append(make('p','条件をそろえた比較です。増減の原因を示すものではありません。','ai-analysis-question-help'));
   }
 
