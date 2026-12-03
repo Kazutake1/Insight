@@ -63,11 +63,11 @@ function summarize(period, strata) {
     baselineDays: 0, targetDays: 0, difference: null};
   let total = 0;
   for (const s of strata) {
-    summary.baselineDays += s.baselineDays;
-    summary.targetDays += s.targetDays;
+    summary.baselineDays += s.baselineDays - (s.conflicts?.baseline ?? 0);
+    summary.targetDays += s.targetDays - (s.conflicts?.target ?? 0);
     total += s.target - s.baseline;
   }
-  if (Math.min(summary.baselineDays, summary.targetDays) >= 6) summary.difference = total / strata.length;
+  if (!strata.some(s => s.conflicts) && Math.min(summary.baselineDays, summary.targetDays) >= 6) summary.difference = total / strata.length;
   return summary;
 }
 
@@ -91,6 +91,7 @@ function evaluateCandidate(input, windows, candidate) {
   }
   const old = summarize(oldPeriod, oldShared), current = summarize(newPeriod, newShared);
   const reason = !oldShared.length ? (differentDefinition ? 'wasteDefinitionMismatch' : 'noCommonStrata')
+    : oldShared.some(s => s.conflicts) || newShared.some(s => s.conflicts) ? 'tripOverrideConflict'
     : old.difference === null || current.difference === null ? 'insufficientMatchedDays' : null;
   const sign = Math.sign(candidate.difference);
   const same = Math.sign(old.difference) === sign && Math.sign(current.difference) === sign;

@@ -167,7 +167,12 @@ function createCategoryComparison(resolver) {
       if(day.factors===null){c.excluded++;continue;}
       const key=JSON.stringify([day.factors,v.mask]);
       if(!strata.has(key))strata.set(key,{baseline:[],target:[]});
-      strata.get(key)[day.group].push(v.values);
+      const stratum=strata.get(key);
+      if(captureStrata&&day.tripConflict){
+        stratum.conflicts??={baseline:0,target:0};
+        stratum.conflicts[day.group]++;
+      }
+      stratum[day.group].push(v.values);
     }
     const shared=[],matchedConditions=[];
     for(const [key,s] of strata){
@@ -183,7 +188,7 @@ function createCategoryComparison(resolver) {
         if(!s.baseline.length||!s.target.length)continue;
         const baseline=describe([s],'baseline',false),target=describe([s],'target',false);
         result.strata.push({key,baselineDays:baseline.days,targetDays:target.days,
-          baseline:baseline.average,target:target.average});
+          baseline:baseline.average,target:target.average,...(s.conflicts?{conflicts:s.conflicts}:{})});
       }
     }
     if(counts.baseline.matched<3||counts.target.matched<3)return {...result,status:'insufficient'};
@@ -223,7 +228,15 @@ function createCategoryComparison(resolver) {
           ? (values.sales.state==='valid'?'active':'unverifiedTrip')
           : tripStatus(decision?.trips?.[i],values,maskValid)};
       });
-      days.push({group,factors:match,trips});
+      // A dated inactive override can contradict an observation. It cannot establish
+      // which trips ran historically in an unfinished month.
+      let tripConflict=false;
+      if(observedOnly&&q.captureStrata&&shop.tripHistoryOverrides?.version===1){
+        const months=own(shop.tripHistoryOverrides.categories,id);
+        const month=own(months,d.slice(0,7));
+        tripConflict=trips.some((trip,i)=>trip.values.sales.state==='valid'&&own(month,String(i+1))==='inactive');
+      }
+      days.push({group,factors:match,trips,tripConflict});
     }
     const metrics=index=>Object.fromEntries(Object.keys(METRICS).map(m=>[m,compareMetric(days,m,index,q.captureStrata&&m==='sales'&&index===null)]));
     return {id,name:String(category.name??id),hidden:category.hidden===true,exclusions,

@@ -140,3 +140,29 @@ test('common strata are equally weighted and a flat historical intersection is n
   assert.equal(flat.previous.difference,0);
   assert.equal(flat.status,'一致せず');
 });
+
+for(const [month,period] of [['2027-02','previous'],['2028-02','recent']]){
+  test('partial-month inactive override affects only the matched category in '+period,()=>{
+    const q=fixture(['a','b']);
+    q.nowMs=Date.parse('2028-02-17T00:00:00+09:00');
+    for(const id of q.storeIds){
+      fortnight(q,'2027-02-01',1,id);
+      fortnight(q,'2028-02-01',1,id);
+      for(const entry of Object.values(q.snapshot.stores[id].salesCounts))entry.x.trips[2].sales=0;
+    }
+    const normal=evaluate(q);
+    const shop=q.snapshot.stores.a;
+    shop.tripHistoryOverrides={version:1,categories:{y:{[month]:{3:'inactive'}},x:{'2028-03':{3:'inactive'}}}};
+    q.snapshot.salesCountManagement.categories[0].activeTrips=[false,false,false];
+    assert.deepEqual(evaluate(q),normal);
+    shop.tripHistoryOverrides.categories.x[month]={3:'inactive'};
+    const actual=evaluate(q);
+    assert.deepEqual(actual.stores[1],normal.stores[1]);
+    const expected=structuredClone(normal.stores[0].evaluations);
+    const cat=expected.find(e=>e.candidate.metric==='categorySales');
+    assert.equal(cat.status,'同傾向');
+    cat.status='データ不足';cat.reason='tripOverrideConflict';
+    Object.assign(cat[period],{difference:null,baselineDays:0,targetDays:0});
+    assert.deepEqual(actual.stores[0].evaluations,expected);
+  });
+}
