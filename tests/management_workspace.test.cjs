@@ -52,7 +52,7 @@ test('single committed store is passed to all five modules with a scoped waste b
     assert.deepEqual(input.categoryIds,['rice','bread']);
     assert.equal(input.explicitZeros,undefined);
     assert.deepEqual(input.readiness,{confirmed:true,pending:false,held:false,conflict:false,dirty:false});
-    if(name==='outlook')assert.deepEqual(input.targets,{a:{'2026-05':{wasteBudgetYen:9000}}});
+    if(name==='outlook')assert.deepEqual(input.targets,{a:{'2026-05':{wasteBudgetYen:279000}}});
     return {status:name};
   };
   const res=analyze(s,'a',now,{events:eventsApi([]),kpi:{compare:stub('kpi')},category:{compare:stub('category')},
@@ -60,6 +60,32 @@ test('single committed store is passed to all five modules with a scoped waste b
   assert.deepEqual(hits,['kpi','category','discovery','reliability','outlook']);
   for(const key of hits)assert.equal(res[key].status,key);
   assert.deepEqual(s,copy);
+});
+test('daily waste budget becomes the selected JST calendar month target',()=>{
+  const snapshot=make();
+  snapshot.stores.b.haikibudget.total='10000';
+  const capture=(id,when)=>analyze(snapshot,id,Date.parse(when),{
+    events:eventsApi([]),outlook:{project:({targets})=>targets},
+  }).outlook;
+  for(const [when,month,budget] of [
+    ['2026-02-15T12:00:00Z','2026-02',280000],
+    ['2028-02-15T12:00:00Z','2028-02',290000],
+    ['2026-04-15T12:00:00Z','2026-04',300000],
+    ['2026-05-15T12:00:00Z','2026-05',310000],
+    ['2026-12-31T14:59:59Z','2026-12',310000],
+    ['2026-12-31T15:00:00Z','2027-01',310000],
+    ['2027-01-31T15:00:00Z','2027-02',280000],
+  ]) assert.deepEqual(capture('b',when),{b:{[month]:{wasteBudgetYen:budget}}});
+  assert.deepEqual(capture('a','2026-04-15T12:00:00Z'),{a:{'2026-04':{wasteBudgetYen:270000}}});
+});
+test('unset, invalid and overflowing daily waste budgets do not become targets',()=>{
+  const snapshot=make();
+  for(const value of [undefined,null,'',0,'0',-1,1.5,NaN,Infinity,'1e5','2.5','1,000',
+    '9007199254740992',Number.MAX_SAFE_INTEGER,Math.floor(Number.MAX_SAFE_INTEGER/31)+1]){
+    snapshot.stores.a.haikibudget.total=value;
+    const {outlook}=analyze(snapshot,'a',now,{events:eventsApi([]),outlook:{project:({targets})=>targets}});
+    assert.deepEqual(outlook,{},String(value));
+  }
 });
 test('individual module failures do not hide usable outlooks',()=>{
   const r=analyze(make(),'a',now,{outlook:{project:()=>({status:'evaluated'})}});

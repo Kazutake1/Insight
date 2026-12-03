@@ -22,6 +22,7 @@ test('FICTIONAL management workspace uses committed data and follows the selecte
     }
     // A separate committed store and a differing unsaved live value.
     const peer=structuredClone(store);peer.name='架空店舗B';
+    peer.haikibudget.total=1000; // 31,000円 per May; waste projects to 46,500円.
     for(const month of ['2月','3月','4月','5月']){
       for(const row of peer.data['2026'][month])row.売上=80;
     }
@@ -51,13 +52,13 @@ test('FICTIONAL management workspace uses committed data and follows the selecte
   await expect(comparisonDetails).toHaveAttribute('open','');
   await comparison.click();
   await expect(comparisonDetails).not.toHaveAttribute('open','');
-  expect(await card.locator('.imw-notice').evaluate(n=>Boolean(n.compareDocumentPosition(
-    n.parentElement.querySelector('.imw-metrics')) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
   await page.setViewportSize({width:768,height:834});
   await expect(sales.locator('.imw-metric-value')).toBeVisible();
   expect(await card.locator('.imw-metric').evaluateAll(items=>items.every(e=>e.scrollWidth<=e.clientWidth+1))).toBe(true);
   await page.setViewportSize({width:1194,height:834});
-  await expect(card.getByText(/廃棄予算超過のおそれ/)).toBeVisible();
+  // 10,000円 per day is a 310,000円 May budget, so 46,500円 is not an overrun.
+  await expect(card.locator('[data-metric="wasteYen"] .imw-metric-value')).toHaveText('46,500円');
+  await expect(card.locator('.imw-notice')).toHaveCount(0);
   await expect(card.getByText(/3,999,000円/)).toHaveCount(0);
   const unchanged=await page.evaluate(()=>localStorage.getItem('insight_v11')===window.managementBefore);
   expect(unchanged).toBe(true);
@@ -68,6 +69,10 @@ test('FICTIONAL management workspace uses committed data and follows the selecte
   const peerSalesValue=sales.locator('.imw-metric-value');
   await expect(peerSalesValue).toBeVisible();
   await expect(peerSalesValue).toHaveText('2,480,000円');
+  await expect(card.getByText(/廃棄予算超過のおそれ/)).toBeVisible();
+  await expect(card.locator('.imw-notice')).toContainText('31,000円');
+  expect(await card.locator('.imw-notice').evaluate(n=>Boolean(n.compareDocumentPosition(
+    n.parentElement.querySelector('.imw-metrics')) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
   await page.locator('.ai-workspace-close').click();
   await expect(card.locator('.imw-metric')).toHaveCount(0);
   await expect(card.locator('.imw-status')).toBeEmpty();
