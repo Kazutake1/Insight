@@ -109,3 +109,96 @@ test('rejects non-confirmed snapshots and invalid scope; no browser or network a
   try{globalThis.fetch=()=>{throw Error('unexpected network');};six(q);assert.equal(result(q).daily.sales.status,'descriptive');}
   finally{globalThis.fetch=prev;}
 });
+
+function historicalOctober(q){
+  q.startDate='2026-10-05';
+  for(const [kind,dates] of [['晴',['05','06','07']],['雨',['12','13','14']]]){
+    for(const date of dates){
+      const d='2026-10-'+date;
+      add(q,d,kind,kind==='晴'?10:20,30);
+      const shop=q.snapshot.stores.a;
+      shop.salesCounts[d].x.trips[2]={delivery:null,sales:null};
+      shop.wasteCounts[d].x.trips[2]=null;
+    }
+  }
+}
+
+function setOctoberThirdTripInactive(q){
+  q.snapshot.stores.a.tripHistoryOverrides={version:1,categories:{x:{'2026-10':{3:'inactive'}}}};
+}
+
+test('historical manual inactivity permits like-for-like daily totals and excludes the inactive trip',()=>{
+  const q=fixture();historicalOctober(q);setOctoberThirdTripInactive(q);
+  const before=JSON.stringify(q),r=result(q);
+  assert.equal(r.daily.sales.status,'descriptive');
+  assert.equal(r.daily.sales.baseline.average,20);
+  assert.equal(r.daily.sales.target.average,40);
+  assert.deepEqual(r.daily.sales.matchedConditions.map(([,mask])=>mask),Array(3).fill([true,true,false]));
+  assert.equal(r.trips[2].metrics.sales.counts.baseline.inactiveTrip,3);
+  assert.equal(r.trips[2].metrics.sales.counts.target.inactiveTrip,3);
+  assert.equal(r.daily.deliverySales.baseline.deliveryAverage,60);
+  assert.equal(JSON.stringify(q),before);
+});
+
+test('historically inferred inactivity does not establish a complete daily total',()=>{
+  const q=fixture();historicalOctober(q);
+  const extra='2026-10-19';
+  add(q,extra,'くもり',10,30);
+  q.snapshot.stores.a.salesCounts[extra].x.trips[2]={delivery:null,sales:null};
+  q.snapshot.stores.a.wasteCounts[extra].x.trips[2]=null;
+  const resolver=require('../insight_trip_history_resolver_v1.js');
+  const decision=resolver.resolveDate(q.snapshot,'a','x','2026-10-05',{today:'2026-11-30'});
+  assert.equal(decision.trips[2].status,'inactive');
+  assert.equal(decision.trips[2].source,'inference');
+  assert.equal(decision.trips[2].tentative,true);
+  const r=result(q);
+  assert.equal(r.daily.sales.status,'insufficient');
+  assert.equal(r.daily.sales.counts.baseline.unverifiedTrip,3);
+  assert.equal(r.trips[0].metrics.sales.status,'descriptive');
+  assert.equal(r.trips[2].metrics.sales.counts.baseline.inactiveTrip,0);
+});
+
+test('a saved historical zero conflicting with a manual override requires review',()=>{
+  const q=fixture();historicalOctober(q);setOctoberThirdTripInactive(q);
+  q.snapshot.stores.a.salesCounts['2026-10-05'].x.trips[2].sales=0;
+  const resolver=require('../insight_trip_history_resolver_v1.js');
+  const decision=resolver.resolveDate(q.snapshot,'a','x','2026-10-05',{today:'2026-11-30'});
+  assert.equal(decision.trips[2].conflict,true);
+  const r=result(q);
+  assert.equal(r.daily.sales.status,'insufficient');
+  assert.equal(r.daily.sales.counts.baseline.unverifiedTrip,3);
+  assert.equal(r.trips[2].metrics.sales.counts.baseline.valid,0);
+  assert.equal(r.trips[0].metrics.sales.status,'descriptive');
+});
+
+test('different active trip masks exclude daily pairs but still allow comparisons for a shared trip',()=>{
+  const q=fixture();historicalOctober(q);setOctoberThirdTripInactive(q);
+  for(const d of [12,13,14]){
+    q.snapshot.stores.a.data['2026']['10月'].find(row=>row.d===d).weather='くもり';
+  }
+  for(const n of [0,1,2])add(q,n,'雨',20,30);
+  const r=result(q);
+  assert.equal(r.daily.sales.status,'insufficient');
+  assert.equal(r.daily.sales.counts.baseline.valid,3);
+  assert.equal(r.daily.sales.counts.target.valid,3);
+  assert.equal(r.daily.sales.counts.baseline.excluded,3);
+  assert.equal(r.daily.sales.counts.target.excluded,3);
+  assert.equal(r.daily.deliverySales.matchedStrata,0);
+  assert.equal(r.trips[0].metrics.sales.status,'descriptive');
+});
+
+test('multi-year aggregation uses registered years and rejects rows from unregistered years',()=>{
+  const q=fixture();six(q);
+  q.startDate='2024-11-01';
+  q.snapshot.stores.a.years=['2025','2026'];
+  for(const d of ['03','04','05'])add(q,'2025-11-'+d,'晴',30,40);
+  for(const d of ['10','11','12'])add(q,'2025-11-'+d,'雨',40,50);
+  add(q,'2024-11-04','晴',1000,1000);
+  const r=result(q);
+  assert.equal(r.daily.sales.status,'descriptive');
+  assert.equal(r.daily.sales.baseline.days,6);
+  assert.equal(r.daily.sales.target.days,6);
+  assert.equal(r.daily.sales.baseline.average,61.5);
+  assert.equal(r.daily.sales.target.average,91.5);
+  assert.ok(r.exclusions.unregisteredDate>0);
+});
