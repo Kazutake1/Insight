@@ -35,8 +35,11 @@ test('FICTIONAL management workspace uses committed data and follows the selecte
   const card=page.locator('#aiManagementWorkspace');
   const analyze=card.getByRole('button',{name:'保存済みデータを分析'});
   await expect(card.getByRole('heading',{name:'経営の傾向・見通し'})).toBeVisible();
+  await expect(card.getByText(/選択中の店舗の保存済み実績/)).toBeVisible();
   await analyze.click();
-  await expect(card.getByText('分析を更新しました。')).toBeVisible();
+  await expect(card.getByRole('status')).toHaveText('分析を更新しました。');
+  await expect(card.getByRole('status')).toBeVisible();
+  await expect(card.getByText(/曜日別の参考見込みです/)).toBeVisible();
   const sales=card.locator('[data-metric="salesYen"]');
   await expect(card.locator('.imw-metric')).toHaveCount(3);
   await expect(sales.locator('dt')).toHaveText('売上');

@@ -163,13 +163,13 @@ function mount(container,panel) {
   const title = make('h3','経営の傾向・見通し','ai-analysis-card-title');
   title.id = 'aiManagementHeading';
   card.setAttribute('aria-labelledby',title.id);
-  const button = make('button','保存済みデータを分析','ai-analysis-question-send');
+  const button = make('button','保存済みデータを分析','imw-analyze');
   button.type = 'button';
-  const status = make('p','', 'ai-analysis-question-help');
+  const status = make('p','', 'imw-status');
   status.setAttribute('role','status');
   const body = make('div');
   const prompt = '選択中の店舗の保存済み実績を分析します。月末見込みは今月分です。';
-  card.append(title,make('p',prompt,'ai-analysis-question-help'),button,status,body);
+  card.append(title,make('p',prompt,'imw-note'),button,status,body);
   container.append(card);
   const chooser = doc.getElementById('storeSel');
   let request = 0;
@@ -254,7 +254,7 @@ function mount(container,panel) {
     }
     body.append(forecast);
     if(outlook?.throughDate) body.append(make('p','実績は '+outlook.throughDate+
-      ' まで。曜日別の参考見込みです。天気・祝日・催事は含みません。','ai-analysis-question-help'));
+      ' まで。曜日別の参考見込みです。天気・祝日・催事は含みません。','imw-note'));
 
     const metrics = data.kpi?.stores?.[0]?.metrics ?? {};
     const comparisons = Object.keys(KPI).filter(key=>key!=='categorySales').map(key=>{
@@ -283,7 +283,7 @@ function mount(container,panel) {
       return {status:e.status,text:(c.categoryId?names(c,data)+'の販売数':KPI[c.metric])+'・'+label(c)+
         '（最近 '+e.recent.startDate+'〜'+e.recent.endDate+'：'+days(e.recent.baselineDays,e.recent.targetDays)+'）'};
     }),'別期間で確かめられる候補がありません。');
-    body.append(make('p','条件をそろえた比較です。増減の原因を示すものではありません。','ai-analysis-question-help'));
+    body.append(make('p','条件をそろえた比較です。増減の原因を示すものではありません。','imw-note'));
   }
 
   button.addEventListener('click',async()=>{

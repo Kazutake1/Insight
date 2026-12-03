@@ -148,7 +148,7 @@ for(const dark of [false,true]){
     await page.locator('#nav1').click();
     await expect(page.locator('#aiAnalysisQuestion')).toBeVisible();
     await page.locator('#aiAnalysisQuestion').fill('売上を確認したい');
-    await page.locator('.ai-analysis-question-send').click();
+    await page.getByRole('button',{name:'質問',exact:true}).click();
     await expect(page.locator('#aiAnalysisAnswer')).toBeVisible();
     for(const id of ['issRow','ikyRow','iwcRow'])await expect(page.locator('#'+id)).toHaveCount(1);
     expect(errors).toEqual([]);
