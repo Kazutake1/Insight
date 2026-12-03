@@ -294,13 +294,29 @@ function matchingCondition(field, conditions, entry) {
   return [...new Set(ids)].sort();
 }
 
-function compareStore(store, calendar, zeros, query) {
-  const { start, end, cutoff, condition, baseline, target, isTemperature, matching } = query;
+function registeredYearsOf(store) {
   // Missing registration metadata must not promote historical rows to
   // registered years. Use only explicit, valid calendar-year identifiers.
-  const registeredYears = new Set((Array.isArray(store.years) ? store.years : [])
+  return new Set((Array.isArray(store.years) ? store.years : [])
     .filter(year => (typeof year === 'string' || typeof year === 'number') &&
       /^[1-9]\d{3}$/.test(String(year))).map(String));
+}
+
+// Reuse the comparison module's exact KPI units, zero evidence and waste-source rules.
+function readDailyKpis(store, startDate, endDate, explicitZeros = {}) {
+  const start = dateNumber(startDate);
+  const end = dateNumber(endDate);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || start > end ||
+      (end - start) / DAY >= 366) throw new RangeError('Invalid KPI reading period');
+  const { rows } = readRows(store, registeredYearsOf(store), start, end);
+  return new Map([...rows].map(([date, row]) => [
+    date, dailyMetrics(row, Object.hasOwn(explicitZeros, date) ? explicitZeros[date] : undefined),
+  ]));
+}
+
+function compareStore(store, calendar, zeros, query) {
+  const { start, end, cutoff, condition, baseline, target, isTemperature, matching } = query;
+  const registeredYears = registeredYearsOf(store);
   const data = readRows(store, registeredYears, start - (condition.endsWith('ChangeC') ? DAY : 0), end);
   const exclusions = { unregisteredDate: 0, duplicateDate: 0, missingDate: 0,
     invalidDateRows: data.invalidDates, unavailableCondition: 0, outsideGroups: 0, unavailableMatching: 0 };
@@ -418,7 +434,7 @@ function compare({
   };
 }
 
-const model = Object.freeze({ compare });
+const model = Object.freeze({ compare, readDailyKpis });
 if (typeof module !== 'undefined' && module.exports) module.exports = model;
 else root.InsightKpiConditionComparison = model;
 })(globalThis);
