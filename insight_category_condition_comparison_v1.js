@@ -159,7 +159,7 @@ function createCategoryComparison(resolver) {
     return {deliveryAverage:x,salesAverage:y,observedDeliveryAverage:rawX/days,
       observedSalesAverage:rawY/days,correlation:xx>0&&yy>0?Math.max(-1,Math.min(1,xy/Math.sqrt(xx*yy))):null,days};
   }
-  function compareMetric(days,metric,index) {
+  function compareMetric(days,metric,index,captureStrata) {
     const counts={baseline:tally(),target:tally()},strata=new Map();
     for(const day of days){
       const v=sample(day.trips,metric,index),c=counts[day.group];c[v.state]++;
@@ -177,6 +177,15 @@ function createCategoryComparison(resolver) {
       }else for(const g of ['baseline','target'])counts[g].excluded+=s[g].length;
     }
     const result={counts,matchedStrata:shared.length,matchedConditions:matchedConditions.sort().map(k=>JSON.parse(k))};
+    if(captureStrata){
+      result.strata=[];
+      for(const [key,s] of strata){
+        if(!s.baseline.length||!s.target.length)continue;
+        const baseline=describe([s],'baseline',false),target=describe([s],'target',false);
+        result.strata.push({key,baselineDays:baseline.days,targetDays:target.days,
+          baseline:baseline.average,target:target.average});
+      }
+    }
     if(counts.baseline.matched<3||counts.target.matched<3)return {...result,status:'insufficient'};
     const pair=metric==='deliverySales',baseline=describe(shared,'baseline',pair),target=describe(shared,'target',pair);
     return pair?{...result,status:'descriptive',baseline,target,
@@ -200,20 +209,27 @@ function createCategoryComparison(resolver) {
       const factors=q.matching.map(f=>matchingValue(f,c,calendarEntry(calendar,t),id));
       const match=factors.includes(null)?null:factors;
       if(match===null)exclusions.unavailableMatching++;
+      // An unfinished month has no historical monthly decision at the window cutoff.
+      // Only a recorded sale (including zero) establishes that trip for STEP5.
+      const observedOnly=q.historicalWindow&&d.slice(0,7)===q.today.slice(0,7);
       let decision;
-      try{decision=resolver.resolveDate(snapshot,storeId,id,d,{today:q.today,monthCache});}
-      catch(_){decision=null;}
+      if(!observedOnly){
+        try{decision=resolver.resolveDate(snapshot,storeId,id,d,{today:q.today,monthCache});}
+        catch(_){decision=null;}
+      }
       const trips=[0,1,2].map(i=>{
         const values=recordValues(shop,d,id,i);
-        return {values,state:tripStatus(decision?.trips?.[i],values,maskValid)};
+        return {values,state:observedOnly
+          ? (values.sales.state==='valid'?'active':'unverifiedTrip')
+          : tripStatus(decision?.trips?.[i],values,maskValid)};
       });
       days.push({group,factors:match,trips});
     }
-    const metrics=index=>Object.fromEntries(Object.keys(METRICS).map(m=>[m,compareMetric(days,m,index)]));
+    const metrics=index=>Object.fromEntries(Object.keys(METRICS).map(m=>[m,compareMetric(days,m,index,q.captureStrata&&m==='sales'&&index===null)]));
     return {id,name:String(category.name??id),hidden:category.hidden===true,exclusions,
       daily:metrics(null),trips:[0,1,2].map(i=>({trip:i+1,metrics:metrics(i)}))};
   }
-  function compare({snapshot,readiness,storeIds,categoryIds,condition,baseline,target,startDate,endDate,nowMs,calendar={},commonWeekday,weatherLabels}={}) {
+  function compare({snapshot,readiness,storeIds,categoryIds,condition,baseline,target,startDate,endDate,nowMs,calendar={},commonWeekday,weatherLabels,historicalWindow,captureStrata}={}) {
     if(readiness?.confirmed!==true||['pending','held','conflict','dirty'].some(f=>readiness[f]!==false))
       return {status:'unavailableSnapshot'};
     if(!resolver||typeof resolver.resolveDate!=='function')throw new Error('Historical trip resolver unavailable');
@@ -235,7 +251,7 @@ function createCategoryComparison(resolver) {
     if(commonWeekday!==undefined&&(condition==='weekday'||!validGroup('weekday',commonWeekday)))
       throw new TypeError('Invalid common weekday');
     const matching=MATCH.filter(f=>f!==condition&&!(condition==='consecutiveHoliday'&&f==='holiday'));
-    const q={start,end,cutoff,today:iso(today),condition,baseline,target,temperature:isTemp,matching,commonWeekday,weatherLabels};
+    const q={start,end,cutoff,today:iso(today),condition,baseline,target,temperature:isTemp,matching,commonWeekday,weatherLabels,historicalWindow,captureStrata};
     const stores=storeIds.map(id=>{
       const shop=snapshot.stores[id],registered=years(shop),rowCache=new Map(),monthCache=new Map();
       return {id,categories:categoryIds.map(cat=>categoryReport(snapshot,shop,id,master.find(c=>c.id===cat),

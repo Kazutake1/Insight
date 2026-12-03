@@ -35,14 +35,18 @@ function collect(bucket, result, report, metric, storeId, categoryId) {
   if (bucket.length > 3) bucket.pop();
 }
 
-function discover({snapshot, readiness, storeIds, categoryIds, nowMs, calendar, explicitZeros} = {}) {
+function discover(input) {
+  return selectCandidates(input);
+}
+
+function selectCandidates({snapshot, readiness, storeIds, categoryIds, nowMs, calendar, explicitZeros} = {}, windows) {
   const input = {snapshot, readiness, storeIds, categoryIds, nowMs, calendar, explicitZeros};
   const byStore = new Map();
   for (const comparison of comparisons) {
     const query = {...input, ...comparison};
-    const totals = kpi.compare(query);
+    const totals = kpi.compare({...query, ...windows?.kpi});
     if (totals.status !== 'descriptive') return totals;
-    const counts = category.compare(query);
+    const counts = category.compare({...query, ...windows?.category});
     for (const store of totals.stores) {
       if (!byStore.has(store.id)) byStore.set(store.id,
         Object.fromEntries(Object.keys(units).map(metric => [metric, []])));
@@ -68,7 +72,7 @@ function discover({snapshot, readiness, storeIds, categoryIds, nowMs, calendar, 
   }
   return {status: 'descriptive', stores};
 }
-const api = Object.freeze({discover});
+const api = Object.freeze({discover, selectCandidates});
 if (node) module.exports = api;
 else root.InsightTrendDiscovery = api;
 })(globalThis);
