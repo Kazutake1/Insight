@@ -277,6 +277,7 @@
     inputMonth.id='aiInputAnalysisMonth';
     inputCards.append(inputMonth);
     scrollRegion.append(mainHead,historyToolbar,summaryCard,inputCards);
+    window.InsightManagementWorkspace?.mount(scrollRegion,panel);
     main.append(scrollRegion,questionCard);
 
     var right=document.createElement('aside');

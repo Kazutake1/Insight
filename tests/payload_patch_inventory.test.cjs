@@ -284,7 +284,7 @@ test('AI表示CSSはIndexの文字列置換ではなくpresentation moduleが所
     '  .ai-analysis-panel{width:92vw;}',
     '.ai-analysis-empty{font-size:12px;line-height:1.7;color:var(--text4);}'
   ]) assert.ok(!index.includes("html=html.replace('"+marker),marker+' がIndexのreplaceに残っています');
-  assert.match(index,/insight_ai_presentation_v1\.js\?v=20261202-ai-month-nav-1/);
+  assert.match(index,/insight_ai_presentation_v1\.js\?v=20261204-management-workspace-1/);
   assert.doesNotMatch(presentation,/insightAiPresentationStyle|createElement\(['\"]style/);
   assert.doesNotMatch(presentation,/数値と要点を優先して表示/);
   assert.match(css,/body\.ai-analysis-open #main\{margin-right:0!important\}/);
@@ -1082,7 +1082,7 @@ test('分析AIはダッシュボード再掲ではなく4ブロックの意思�
   const presentation=read('insight_ai_presentation_v1.js');
   assert.match(index,/insight_ai_interpretation_v1\.js\?v=20261001-decision-analysis/);
   assert.match(index,/insight_ai_page_comments_v1\.js\?v=20261001-decision-analysis/);
-  assert.match(index,/insight_ai_presentation_v1\.js\?v=20261202-ai-month-nav-1/);
+  assert.match(index,/insight_ai_presentation_v1\.js\?v=20261204-management-workspace-1/);
   assert.match(index,/insight_ai_visual_v1\.js\?v=20261006-balanced-layout-1/);
   assert.ok(index.indexOf('insight_analysis_history_v1.js')<index.indexOf('insight_ai_interpretation_v1.js'));
   assert.ok(index.indexOf('insight_ai_interpretation_v1.js')<index.indexOf('insight_ai_page_comments_v1.js'));
@@ -1136,7 +1136,7 @@ test('STEP5完了: bootstrap文字列patch依存は0件',()=>{
 
 test('分析AI workspace assetはcache bustされている',()=>{
   const index=readShell();
-  assert.match(index,/insight_ai_presentation_v1\.js\?v=20261202-ai-month-nav-1/);
+  assert.match(index,/insight_ai_presentation_v1\.js\?v=20261204-management-workspace-1/);
   assert.match(index,/insight_ops_v1\.js\?v=20261129-redline-copy-1/);
 });
 
