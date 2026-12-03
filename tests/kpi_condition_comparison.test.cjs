@@ -147,10 +147,19 @@ test('treats a missing consecutive-holiday neighbor as unknown', () => {
   q.baseline = false;
   q.target = true;
   for (const d of [21, 28, 35]) q.calendar.a[day(d)].holiday = true;
-  for (const d of [20, 27]) q.calendar.a[day(d)] = { ...NORMAL, holiday: true };
-  const result = compare(q).stores[0];
+  // Mondays after Sundays are consecutive days off even without Sunday
+  // holiday metadata. Use Wednesday for the missing-neighbor case instead.
+  const w = fixture();
+  w.condition = 'consecutiveHoliday';
+  w.baseline = false;
+  w.target = true;
+  for (const d of [2, 9, 16]) add(w, d);
+  for (const d of [23, 30, 37]) add(w, d, {}, { ...NORMAL, holiday: true });
+  for (const d of [22, 29]) w.calendar.a[day(d)] = { ...NORMAL, holiday: true };
+  const result = compare(w).stores[0];
   assert.equal(result.exclusions.unavailableCondition, 1);
   assert.equal(result.metrics.salesYen.counts.target.matched, 2);
+  assert.equal(compare(q).stores[0].metrics.salesYen.counts.target.matched, 3);
 });
 
 test('does not bridge a missing calendar day when calculating temperature changes', () => {
@@ -232,4 +241,68 @@ test('browser entry performs the same comparison without storage writes or netwo
   assert.equal(JSON.stringify(sandbox.InsightKpiConditionComparison.compare(q)),
     JSON.stringify(compare(q)));
   assert.equal(JSON.stringify(q), before);
+});
+
+test('calendar consecutive holidays include weekends, adjoining holidays and isolated holidays', () => {
+  const q = fixture();
+  q.condition = 'consecutiveHoliday';
+  q.baseline = false;
+  q.target = true;
+  // Saturday/Sunday are known without national-holiday flags.
+  add(q, 5, {}, { ...NORMAL, holiday: undefined });
+  add(q, 6, {}, { ...NORMAL, holiday: undefined });
+  add(q, 7, {}, { ...NORMAL, holiday: true });
+  add(q, 11, {}, { ...NORMAL, holiday: true }); // Friday before Saturday
+  add(q, 16, {}, { ...NORMAL, holiday: true }); // isolated Wednesday
+  q.calendar.a[day(15)] = NORMAL;
+  q.calendar.a[day(17)] = NORMAL;
+  add(q, 23, {}, { ...NORMAL, holiday: undefined }); // unknown weekday
+  const r = compare(q).stores[0];
+  assert.equal(r.metrics.salesYen.counts.target.valid, 4);
+  assert.equal(r.metrics.salesYen.counts.baseline.valid, 1);
+  assert.equal(r.exclusions.unavailableCondition, 1);
+  // National holiday comparison retains its original meaning.
+  q.condition = 'holiday';
+  assert.equal(compare(q).stores[0].metrics.salesYen.counts.target.valid, 3);
+});
+
+test('calendar consecutive holidays respect year boundaries and the JST cutoff', () => {
+  const q = fixture();
+  q.condition = 'consecutiveHoliday';
+  q.baseline = false;
+  q.target = true;
+  q.snapshot.stores.a.years = ['2026', '2027'];
+  q.startDate = '2026-12-31';
+  q.endDate = '2027-01-02';
+  q.nowMs = Date.parse('2027-01-03T00:00:00+09:00');
+  add(q, '2026-12-31', {}, { ...NORMAL, holiday: true });
+  add(q, '2027-01-01', {}, { ...NORMAL, holiday: true });
+  add(q, '2027-01-02', {}, { ...NORMAL, holiday: undefined });
+  assert.equal(compare(q).stores[0].metrics.salesYen.counts.target.valid, 3);
+  const cutoff = fixture();
+  cutoff.condition = 'consecutiveHoliday';
+  cutoff.baseline = false;
+  cutoff.target = true;
+  cutoff.startDate = cutoff.endDate = day(2); // Wednesday
+  cutoff.nowMs = Date.parse(day(3) + 'T00:00:00+09:00');
+  add(cutoff, 2, {}, { ...NORMAL, holiday: true });
+  cutoff.calendar.a[day(1)] = NORMAL;
+  cutoff.calendar.a[day(3)] = { ...NORMAL, holiday: true };
+  assert.equal(compare(cutoff).stores[0].exclusions.unavailableCondition, 1);
+});
+
+test('never infers registered years from stored rows or malformed registration metadata', () => {
+  const q = fixture();
+  six(q);
+  const shop = q.snapshot.stores.a;
+  for (const registration of [undefined, null, {}, '2026', [], ['2025'], ['2026 ', ['2026'], {}, true, null]]) {
+    shop.years = registration;
+    const r = compare(q).stores[0];
+    assert.deepEqual(r.years, []);
+    assert.equal(r.exclusions.unregisteredDate, 42);
+    assert.equal(r.metrics.salesYen.counts.baseline.valid, 0);
+    assert.equal(r.metrics.salesYen.status, 'insufficient');
+  }
+  shop.years = [2026];
+  assert.equal(compare(q).stores[0].metrics.salesYen.status, 'descriptive');
 });
