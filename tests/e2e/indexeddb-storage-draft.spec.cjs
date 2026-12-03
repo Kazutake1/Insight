@@ -4274,7 +4274,7 @@ httpsTest('Draft Index rehearses migration, editing and recovery at the release 
     const url=new URL(route.request().url());
     const path=url.pathname.slice('/Insight/'.length)||'Index.html';
     // Serve the Draft files from the test fixture and never contact GitHub Pages.
-    const response=await route.fetch({url:httpsInsight+'/'+path+url.search,maxRedirects:0});
+    const response=await route.fetch({url:httpsInsight+'/'+path+url.search,maxRedirects:0,maxRetries:route.request().method()==='GET'?1:0});
     if(path!=='Index.html'||manualMigration)return route.fulfill({response});
     await route.fulfill({response,body:(await response.text()).replace(' data-indexeddb-migration="manual"','')});
   });
