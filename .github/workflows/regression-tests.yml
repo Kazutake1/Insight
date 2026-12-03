@@ -108,6 +108,7 @@ jobs:
           - analysis_context.test.cjs
           - kpi_condition_comparison.test.cjs
           - category_condition_comparison.test.cjs
+          - trend_reliability.test.cjs
           - analysis_history.test.cjs
           - ai_context.test.cjs
           - ai_interpretation.test.cjs

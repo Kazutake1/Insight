@@ -218,7 +218,7 @@ function groupKpi(strata, spec, group) {
   };
 }
 
-function compareKpi(days, spec) {
+function compareKpi(days, spec, captureStrata) {
   const strata = new Map();
   const tally = { baseline: emptyTally(), target: emptyTally() };
   for (const day of days) {
@@ -248,6 +248,18 @@ function compareKpi(days, spec) {
   }
   const result = { counts: tally, matchedStrata: shared.length,
     matchedConditions: matchedConditions.sort().map(key => JSON.parse(key)) };
+  if (captureStrata) {
+    result.strata = [];
+    for (const [key, stratum] of strata) {
+      if (!stratum.baseline.length || !stratum.target.length) continue;
+      const baseline = groupKpi([stratum], spec, 'baseline');
+      const target = groupKpi([stratum], spec, 'target');
+      const definitions = spec.fields.includes('wasteYen') ? [...new Set(
+        stratum.baseline.concat(stratum.target).map(row => row.definition))] : [];
+      result.strata.push({key, definitions, baselineDays: baseline.days, targetDays: target.days,
+        baseline: baseline.value, target: target.value});
+    }
+  }
   if (tally.baseline.matched < 3 || tally.target.matched < 3) {
     return { ...result, status: 'insufficient' };
   }
@@ -339,7 +351,7 @@ function compareStore(store, calendar, zeros, query) {
   return {
     years: [...years], exclusions,
     metrics: Object.fromEntries(Object.entries(KPI).map(([metric, spec]) =>
-      [metric, compareKpi(days, spec)])),
+      [metric, compareKpi(days, spec, query.captureStrata && ['salesYen', 'customers', 'wasteYen'].includes(metric))])),
   };
 }
 
@@ -355,7 +367,7 @@ function compareStore(store, calendar, zeros, query) {
  */
 function compare({
   snapshot, readiness, storeIds, condition, baseline, target, startDate, endDate,
-  nowMs, calendar = {}, explicitZeros = {}, commonWeekday, weatherLabels,
+  nowMs, calendar = {}, explicitZeros = {}, commonWeekday, weatherLabels, captureStrata,
 } = {}) {
   if (readiness?.confirmed !== true || readiness.pending !== false ||
       readiness.conflict !== false || readiness.held !== false || readiness.dirty !== false) {
@@ -384,7 +396,7 @@ function compare({
   }
   const matching = MATCHING_FIELDS.filter(field => field !== condition &&
     !(condition === 'consecutiveHoliday' && field === 'holiday'));
-  const query = { start, end, cutoff, condition, baseline, target, isTemperature, matching, commonWeekday, weatherLabels };
+  const query = { start, end, cutoff, condition, baseline, target, isTemperature, matching, commonWeekday, weatherLabels, captureStrata };
   const stores = storeIds.map(id => ({
     id, ...compareStore(snapshot.stores[id], calendar[id], explicitZeros[id], query),
   }));
