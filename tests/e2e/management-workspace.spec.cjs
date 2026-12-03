@@ -1,0 +1,74 @@
+const {test,expect}=require('@playwright/test');
+require('./helpers/verified-chart.cjs')(test);
+
+test('FICTIONAL management workspace uses committed data and follows the selected store',async({page,browserName})=>{
+  await page.setViewportSize({width:1194,height:834});
+  await page.clock.setFixedTime(new Date('2026-05-15T03:00:00Z'));
+  if(browserName==='webkit')await page.route('**/Index.html*',async route=>{
+    const response=await route.fetch();
+    await route.fulfill({response,body:(await response.text()).replace(/;?\s*upgrade-insecure-requests/g,'')});
+  });
+  await page.goto('/Index.html');
+  await page.waitForFunction(()=>window.InsightManagementWorkspace&&document.getElementById('aiManagementWorkspace'));
+  await page.evaluate(()=>{
+    store.years=['2025','2026'];
+    store.data={'2025':blankYearData('2025'),'2026':blankYearData('2026')};
+    store.haikibudget={total:10000,cats:{}};
+    for(const month of ['2月','3月','4月','5月']){
+      for(const row of store.data['2026'][month]){
+        row.売上=100;row.客数=200;row.廃棄金額=1500;
+        row.weather=row.d%2===0?'晴':'雨';
+      }
+    }
+    // A separate committed store and a differing unsaved live value.
+    const peer=structuredClone(store);peer.name='架空店舗B';
+    for(const month of ['2月','3月','4月','5月']){
+      for(const row of peer.data['2026'][month])row.売上=80;
+    }
+    allStores.stores.fictionalManagementPeer=peer;
+    InsightStorage.persistCurrent(allStores);
+    renderStoreSel();
+    store.data['2026']['5月'][0].売上=999;
+    window.managementBefore=localStorage.getItem('insight_v11');
+  });
+  await page.locator('#aiAnalysisToggle').click();
+  const card=page.locator('#aiManagementWorkspace');
+  const analyze=card.getByRole('button',{name:'保存済みデータを分析'});
+  await expect(card.getByRole('heading',{name:'経営の傾向・見通し'})).toBeVisible();
+  await expect(card.getByText(/選択中の店舗の保存済み実績/)).toBeVisible();
+  await analyze.click();
+  await expect(card.getByRole('status')).toHaveText('分析を更新しました。');
+  await expect(card.getByRole('status')).toBeVisible();
+  await expect(card.getByText(/曜日別の参考見込みです/)).toBeVisible();
+  const sales=card.locator('[data-metric="salesYen"]');
+  await expect(card.locator('.imw-metric')).toHaveCount(3);
+  await expect(sales.locator('dt')).toHaveText('売上');
+  await expect(sales.locator('.imw-metric-value')).toHaveText('3,100,000円');
+  const comparison=card.getByText('晴系と雨系の比較（1日平均）',{exact:true});
+  const comparisonDetails=comparison.locator('..');
+  await expect(comparisonDetails).not.toHaveAttribute('open','');
+  await comparison.click();
+  await expect(comparisonDetails).toHaveAttribute('open','');
+  await comparison.click();
+  await expect(comparisonDetails).not.toHaveAttribute('open','');
+  expect(await card.locator('.imw-notice').evaluate(n=>Boolean(n.compareDocumentPosition(
+    n.parentElement.querySelector('.imw-metrics')) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+  await page.setViewportSize({width:768,height:834});
+  await expect(sales.locator('.imw-metric-value')).toBeVisible();
+  expect(await card.locator('.imw-metric').evaluateAll(items=>items.every(e=>e.scrollWidth<=e.clientWidth+1))).toBe(true);
+  await page.setViewportSize({width:1194,height:834});
+  await expect(card.getByText(/廃棄予算超過のおそれ/)).toBeVisible();
+  await expect(card.getByText(/3,999,000円/)).toHaveCount(0);
+  const unchanged=await page.evaluate(()=>localStorage.getItem('insight_v11')===window.managementBefore);
+  expect(unchanged).toBe(true);
+
+  await page.locator('#storeSel').selectOption('fictionalManagementPeer');
+  await expect(card.getByText(/3,100,000円/)).toHaveCount(0);
+  await analyze.click();
+  const peerSalesValue=sales.locator('.imw-metric-value');
+  await expect(peerSalesValue).toBeVisible();
+  await expect(peerSalesValue).toHaveText('2,480,000円');
+  await page.locator('.ai-workspace-close').click();
+  await expect(card.locator('.imw-metric')).toHaveCount(0);
+  await expect(card.locator('.imw-status')).toBeEmpty();
+});

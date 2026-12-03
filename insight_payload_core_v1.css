@@ -1889,3 +1889,28 @@ body.ai-analysis-open #main{margin-right:0!important}
 #pageSales .sales-weather-dialog .sales-weather-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(44px,1fr));gap:8px;margin-bottom:14px}
 #pageSales .sales-weather-dialog button{min-width:44px;min-height:44px;cursor:pointer}
 #pageSales .sales-weather-dialog form{display:flex;justify-content:flex-end}
+
+/* STEP7: short summary up front; evidence remains keyboard-accessible in details. */
+#aiManagementWorkspace .imw-analyze{min-height:44px;border:0;border-radius:9px;background:var(--navy);color:#fff;padding:.5rem .9rem;font:inherit;font-weight:750;cursor:pointer}
+.dark #aiManagementWorkspace .imw-analyze{background:#e0e0e8;color:#111}
+#aiManagementWorkspace .imw-analyze:disabled{cursor:wait;opacity:.65}
+#aiManagementWorkspace .imw-note,#aiManagementWorkspace .imw-status{margin:.45rem 0;font-size:.8rem;line-height:1.5;color:var(--text2)}
+#aiManagementWorkspace .imw-status:empty{margin:0}
+#aiManagementWorkspace .imw-section-title{margin:.8rem 0 .55rem;font-size:.95rem;color:var(--text)}
+#aiManagementWorkspace .imw-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:.55rem;margin:.55rem 0}
+#aiManagementWorkspace .imw-metric{min-width:0;padding:.65rem;border:1px solid var(--border);border-radius:.65rem;background:var(--surface2);overflow-wrap:anywhere}
+#aiManagementWorkspace .imw-metric-label{font-size:.78rem;font-weight:700;color:var(--text2)}
+#aiManagementWorkspace .imw-metric-info{display:grid;gap:.2rem;margin:.3rem 0 0}
+#aiManagementWorkspace .imw-metric-value{color:var(--text);font-size:1.12rem;font-variant-numeric:tabular-nums;line-height:1.25}
+#aiManagementWorkspace .imw-metric-insufficient{font-size:.88rem}
+#aiManagementWorkspace .imw-metric-note{color:var(--text2);font-size:.73rem;line-height:1.4}
+#aiManagementWorkspace .imw-notice{margin:.55rem 0;padding:.6rem .7rem;background:var(--surface2);border:1px solid var(--border);border-radius:.65rem;color:var(--text)}
+#aiManagementWorkspace .imw-notice-warning{border-inline-start:4px solid #c47b18}
+#aiManagementWorkspace .imw-notice p{margin:.2rem 0 0;line-height:1.5}
+#aiManagementWorkspace .imw-detail{margin-top:.45rem;border:1px solid var(--border);border-radius:.55rem}
+#aiManagementWorkspace .imw-detail summary{cursor:pointer;padding:.52rem .6rem;color:var(--text);font-weight:650}
+#aiManagementWorkspace .imw-detail summary:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+#aiManagementWorkspace .imw-detail>ul{margin:.2rem .7rem .65rem;padding-inline-start:1.1rem}
+#aiManagementWorkspace .imw-detail>p{margin:.2rem .7rem .65rem}
+#aiManagementWorkspace .imw-badge{display:inline-block;margin-inline-end:.35rem;padding:.08rem .35rem;border:1px solid var(--border);border-radius:.3rem;background:var(--surface2);font-weight:650}
+#aiManagementWorkspace .imw-badge-confirmed{border-inline-start:3px solid #31825f}

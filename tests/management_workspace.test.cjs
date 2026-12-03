@@ -1,0 +1,95 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {analyze,calendarFor,readConfirmed}=require('../insight_management_workspace_v1.js');
+const now=Date.parse('2026-05-15T00:00:00+09:00');
+const dates=id=>[id,'2026-05-01','2026-05-03'];
+const eventsApi=entries=>({validate(){},list(){return entries;}});
+const make=()=>({current:'a',stores:{a:{haikibudget:{total:9000}},b:{haikibudget:{total:20}}},
+  salesCountManagement:{categories:[{id:'rice',name:'米飯',aliases:['おにぎり']},{id:'bread',name:'パン'},{id:'retired',hidden:true}]}});
+const registered=(id,type,sale)=>({id,type,startDate:'2026-05-01',endDate:'2026-05-03',snapshot:{sale}});
+
+test('retains calendar provenance and period boundaries, without extrapolating holidays',()=>{
+  const d=calendarFor(make(),'a',now,eventsApi([])).a;
+  assert.deepEqual(d['2026-05-06'],{holiday:true,event:'noRegistration',sale:'noRegistration'});
+  assert.equal(d['2026-05-14'].holiday,false);
+  assert.equal(d['2026-05-15'],undefined);
+  const earlier=calendarFor(make(),'a',Date.parse('2026-01-01T00:00:00+09:00'),eventsApi([])).a;
+  assert.equal(earlier['2023-12-30'].holiday,undefined);
+});
+test('map sale to explicit category aliases and use registration identities on covered dates',()=>{
+  const a=calendarFor(make(),'a',now,eventsApi([
+    registered('sale-1','sale',{category:'おにぎり'}),
+    registered('sale-2','sale',{categoryId:'bread'}),
+    registered('fair','nearby'),
+  ])).a;
+  for(const date of dates('2026-05-02')){
+    assert.deepEqual(a[date].saleKeysByCategory,{rice:['sale-1'],bread:['sale-2']});
+    assert.deepEqual(a[date].eventKeys,['fair']);
+  }
+  assert.equal(a['2026-05-04'].sale,'noRegistration');
+});
+test('ambiguous or obsolete sale category stays unknown without changing store registration',()=>{
+  const s=make();
+  s.salesCountManagement.categories[1].aliases=['おにぎり'];
+  for(const sale of [{category:'おにぎり'},{categoryId:'obsolete',category:'米飯'}]){
+    const cal=calendarFor(s,'a',now,eventsApi([registered('sale-unknown','sale',sale)])).a;
+    assert.equal(cal['2026-05-02'].sale,'registered');
+    assert.equal(cal['2026-05-02'].saleCategoryIds,undefined);
+    assert.equal(cal['2026-05-02'].saleKeysByCategory,undefined);
+  }
+  const bad=calendarFor(s,'a',now,{validate(){throw Error('bad data');}}).a;
+  assert.equal(bad['2026-05-02'].sale,undefined);
+  assert.equal(bad['2026-05-02'].holiday,false);
+});
+test('single committed store is passed to all five modules with a scoped waste budget and no fabricated zero evidence',()=>{
+  const s=make(),copy=structuredClone(s),hits=[];
+  const stub=name=>input=>{
+    hits.push(name);
+    assert.equal(input.snapshot,s);
+    assert.deepEqual(input.storeIds,['a']);
+    assert.deepEqual(Object.keys(input.calendar),['a']);
+    assert.deepEqual(input.categoryIds,['rice','bread']);
+    assert.equal(input.explicitZeros,undefined);
+    assert.deepEqual(input.readiness,{confirmed:true,pending:false,held:false,conflict:false,dirty:false});
+    if(name==='outlook')assert.deepEqual(input.targets,{a:{'2026-05':{wasteBudgetYen:9000}}});
+    return {status:name};
+  };
+  const res=analyze(s,'a',now,{events:eventsApi([]),kpi:{compare:stub('kpi')},category:{compare:stub('category')},
+    discovery:{discover:stub('discovery')},reliability:{evaluate:stub('reliability')},outlook:{project:stub('outlook')}});
+  assert.deepEqual(hits,['kpi','category','discovery','reliability','outlook']);
+  for(const key of hits)assert.equal(res[key].status,key);
+  assert.deepEqual(s,copy);
+});
+test('individual module failures do not hide usable outlooks',()=>{
+  const r=analyze(make(),'a',now,{outlook:{project:()=>({status:'evaluated'})}});
+  assert.equal(r.category,null);
+  assert.equal(r.reliability,null);
+  assert.equal(r.outlook.status,'evaluated');
+});
+test('localStorage source requires a stable revision and no holds, pending operations or conflict',async()=>{
+  const snapshot=make();let n=1,read=0;
+  const state={revision:1,pending:0,held:false,conflict:false};
+  const env={localStorage:{getItem:()=>null},InsightStorage:{reportState:()=>({...state}),snapshotWritesHeld:()=>false,
+    readSnapshot(){read++; if(n>1)state.revision++;return snapshot;}}};
+  assert.equal(await readConfirmed(env),snapshot);
+  for(const v of [{pending:1},{held:true},{conflict:true}]){
+    Object.assign(state,v);
+    await assert.rejects(readConfirmed(env),/analysis_source/);
+    assert.equal(read,1);
+    for(const key of Object.keys(v))state[key]=key==='pending'?0:false;
+  }
+  n=2;
+  await assert.rejects(readConfirmed(env),/analysis_source/);
+  assert.equal(read,2);
+});
+test('IndexedDB reader never falls back to legacy, even when adoption is unresolved',async()=>{
+  const s=make(),env={localStorage:{getItem:()=>'{adoption}'},InsightStorage:{readSnapshot(){assert.fail('legacy');}}};
+  await assert.rejects(readConfirmed(env),/analysis_source/);
+  env.InsightIndexedDBCandidateV1={isAdopted:()=>true};
+  await assert.rejects(readConfirmed(env),/analysis_source/);
+  env.InsightIndexedDBSalesInputPreviewV1={readCommittedView:async()=>({snapshot:s})};
+  assert.equal(await readConfirmed(env),s);
+  env.InsightIndexedDBSalesInputPreviewV1.readCommittedView=async()=>{throw Error('changed');};
+  await assert.rejects(readConfirmed(env),/changed/);
+});
