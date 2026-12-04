@@ -223,21 +223,29 @@ function ensureBackupContinuing(operation,state){
   assertBackupState(state);
 }
 function backupBusy(message,operation){window.InsightBackupPasswordV1.busy(message,function(){operation.cancelled=true;},operation.settingsBackup);}
-async function confirmBackupDownload(filename,kind,operation,state){
+function beginBackupDownload(kind){
   var bytes=new Uint8Array(16);window.crypto.getRandomValues(bytes);
   var id=Array.from(bytes,function(n){return n.toString(16).padStart(2,'0');}).join('');
   var record={version:1,id:id,startedAt:Date.now(),kind:kind};
   var raw=JSON.stringify(record);
   window.InsightStorage.writeMetadata(DOWNLOAD_KEY,raw);
   if(typeof updateBackupDaysLabel==='function')updateBackupDaysLabel();
+  var confirmed=false;
+  return function(){
+    if(confirmed)return;
+    // Never confirm a file from a newer download in a different tab.
+    if(window.localStorage.getItem(DOWNLOAD_KEY)!==raw)throw new Error('別のバックアップ処理が開始されたため、確認を記録しませんでした。');
+    record.confirmedAt=Date.now();record.confirmation='user';
+    window.InsightStorage.writeMetadata(CONFIRMED_KEY,JSON.stringify(record));
+    confirmed=true;
+    if(typeof updateBackupDaysLabel==='function')updateBackupDaysLabel();
+  };
+}
+async function confirmBackupDownload(filename,kind,operation,state){
+  var recordConfirmation=beginBackupDownload(kind);
   if(await window.InsightBackupPasswordV1.confirmSaved({filename:filename,kind:kind,settingsBackup:operation.settingsBackup})!==true)throw cancelledBackup();
   ensureBackupContinuing(operation,state);
-  // Another tab may have initiated a newer download while this modal waited.
-  // Never confirm its file, or replace an existing confirmation on its behalf.
-  if(window.localStorage.getItem(DOWNLOAD_KEY)!==raw)throw new Error('別のバックアップ処理が開始されたため、確認を記録しませんでした。');
-  record.confirmedAt=Date.now();record.confirmation='user';
-  window.InsightStorage.writeMetadata(CONFIRMED_KEY,JSON.stringify(record));
-  if(typeof updateBackupDaysLabel==='function')updateBackupDaysLabel();
+  recordConfirmation();
 }
 async function backupPassword(title,confirmPassword,operation){
   cryptoCodec();
@@ -689,6 +697,7 @@ async function encodeCommittedBackup(snapshot,password){
 window.InsightMigrationBackupV1=Object.freeze({
   confirm:confirmMigrationBackup,assertReady:assertMigrationReady,verify:verifyMigrationBackup,
   inspectMissingStorage:inspectMissingStorageBackup,readRestoreCandidate:readRestoreCandidate,
-  encodeCommitted:encodeCommittedBackup,downloadEncrypted:downloadBackupPayload
+  encodeCommitted:encodeCommittedBackup,downloadEncrypted:downloadBackupPayload,
+  beginNormalDownload:function(){return beginBackupDownload('normal');}
 });
 })();

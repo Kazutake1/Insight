@@ -8,8 +8,8 @@
   const recordKey='current';
   const storeName='snapshots';
   // Pin the version exercised by the Draft migration. It must be updated with the release that enables it.
-  const migrationBuild='20261204-print-preview-build-192';
-  const migrationFeatures='1543d9f7';
+  const migrationBuild='20261204-backup-status-build-193';
+  const migrationFeatures='e2346163';
 
   function parse(raw){
     const snapshot=JSON.parse(raw);
@@ -505,7 +505,10 @@
       if(after.markerRaw!==before.markerRaw||JSON.stringify(after.record)!==JSON.stringify(before.record))
         throw new Error('Backup data changed');
       backup.downloadEncrypted(file.encrypted,file.filename,container);
-      return after.record.revision;
+      // Confirmation records only the user's report, not a verified file or a data write.
+      let confirmSaved=null;
+      try{confirmSaved=backup.beginNormalDownload();}catch(_){}
+      return {filename:file.filename,confirmSaved};
     });
   }
 

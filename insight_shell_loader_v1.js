@@ -32,7 +32,7 @@ var orderedFeatureLoads=[
   './insight_ai_ops_v1.js?v=20260930-hooks2',
   './insight_backup_crypto_v1.js?v=20261126-backup-usage-1',
   './insight_backup_password_v1.js?v=20261125-input-backup-1',
-  './insight_backup_guard_v1.js?v=20261126-backup-usage-1',
+  './insight_backup_guard_v1.js?v=20261204-backup-status-1',
   './insight_data_health_v1.js?v=20261128-daily-wording-1',
   './insight_prediction_data_health_v1.js?v=20261129-settings-details-1',
   './insight_waste_insights_v1.js?v=20261202-waste-cutoff-1',
@@ -151,9 +151,9 @@ async function start(){
   if(!workers||workers.controller||await workers.getRegistration(location.href))
     throw new Error('旧版のキャッシュ状態を確認できないため、起動と保存を停止しています。');
   await Promise.all([
-    import('./insight_indexeddb_storage_v1.js?v=20261204-print-preview-1'),
+    import('./insight_indexeddb_storage_v1.js?v=20261204-backup-status-1'),
     import('./insight_indexeddb_migration_preview_v1.js?v=20261129-first-start-161'),
-    import('./draft/insight_indexeddb_candidate_v1.js?v=20261202-monthly-save-1')
+    import('./draft/insight_indexeddb_candidate_v1.js?v=20261204-backup-status-1')
   ]);
   async function prepareRecovery(){
     await import('./insight_initial_snapshot_v1.js?v=20261129-first-start-1');
@@ -163,7 +163,7 @@ async function start(){
     await Promise.all(modules.map(name=>new Promise((resolve,reject)=>{
       const script=document.createElement('script');
       const src=orderedFeatureLoads.find(entry=>entry.startsWith('./'+name+'?'));
-      const version=name==='insight_indexeddb_recovery_preview_v1.js'?'20261129-first-start-1':'20261124-indexeddb-preview-7';
+      const version=name==='insight_indexeddb_recovery_preview_v1.js'?'20261204-backup-status-1':'20261124-indexeddb-preview-7';
       script.src=src??'./'+name+'?v='+version;
       script.dataset.insightRecoveryModel='true';
       script.onload=resolve;
