@@ -989,11 +989,13 @@
         var categories=Array.from(sheet.querySelectorAll(':scope > .sc-print-category'));
         if(!header||!categories.length)return false;
         var measure=el('div',undefined,sheet.className+' sc-print-measure');
-        var pages=doc.createDocumentFragment(),page,section,pageHasRows;
+        var pages=doc.createDocumentFragment(),page,section,pageRows;
+        var maxRows=landscape?4:5;
         // Use JIS B5 as the common minimum for supported stocks; CSS selects
         // the matching variant from actual print-area width, not window size.
-        // The limit reserves two 10mm page margins plus 18mm for print engines.
-        var limit=((landscape?182:257)-38)*96/25.4;
+        // Keep both 11mm margins and a buffer on the shortest supported paper.
+        // Portrait has room to keep the original larger reserve.
+        var limit=(landscape?156.5:217)*96/25.4;
         measure.setAttribute('aria-hidden','true');
         measure.inert=true;
         doc.body.append(measure);
@@ -1003,7 +1005,7 @@
           page.append(header.cloneNode(true));
           measure.append(page);
           section=null;
-          pageHasRows=false;
+          pageRows=0;
         }
         function appendRow(group,category){
           if(!section){
@@ -1017,19 +1019,20 @@
           for(var category of categories){
             section=null;
             for(var group of Array.from(category.children)){
+              if(pageRows===maxRows)beginPage();
               appendRow(group,category);
               if(page.getBoundingClientRect().height>limit){
                 group.remove();
                 if(!section.firstElementChild)section.remove();
-                if(!pageHasRows)return false;
+                if(!pageRows)return false;
                 beginPage();
                 appendRow(group,category);
                 if(page.getBoundingClientRect().height>limit)return false;
               }
-              pageHasRows=true;
+              pageRows++;
             }
           }
-          if(!pageHasRows)return false;
+          if(!pageRows)return false;
           pages.append(page);
           sheet.replaceChildren(pages);
           return true;
