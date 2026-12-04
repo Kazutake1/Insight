@@ -451,35 +451,44 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
   await inputDate.fill(originalDate);
   const draft=page.locator('#scCalendar .sc-day:not(.empty) .sc-delivery-row input').first();
   await draft.fill('99');
-  await page.getByRole('button',{name:'カードを印刷'}).click();
+  const launch=page.getByRole('button',{name:'カードを印刷'});
+  await expect(launch).toHaveText('');
+  await expect(launch).toHaveAttribute('title','カードを印刷');
+  await expect(launch.locator('svg')).toHaveAttribute('aria-hidden','true');
+  await expect.poll(()=>launch.evaluate(button=>{
+    const box=button.getBoundingClientRect(),peer=button.previousElementSibling.getBoundingClientRect();
+    return Math.max(Math.abs(box.width-box.height),Math.abs(box.height-peer.height));
+  })).toBeLessThan(1);
+  await launch.click();
   const dialog=page.getByRole('dialog',{name:'納品・販売・廃棄カード'});
   const from=dialog.getByLabel('開始日'),to=dialog.getByLabel('終了日'),paper=dialog.getByLabel('用紙',{exact:true});
   const orientation=dialog.getByLabel('用紙の向き');
   const onigiri=dialog.getByRole('checkbox',{name:'おにぎり'});
   const sandwich=dialog.getByRole('checkbox',{name:'サンドイッチ'});
   const noodles=dialog.getByRole('checkbox',{name:'麺類'});
-  const preview=dialog.getByRole('button',{name:'プレビュー'}),print=dialog.getByRole('button',{name:'印刷',exact:true});
+  const print=dialog.getByRole('button',{name:'印刷',exact:true});
+  await expect(dialog.getByRole('button',{name:'プレビュー'})).toHaveCount(0);
   await expect(paper).toHaveValue('a4');
   await expect(orientation).toHaveValue('portrait');
   await expect(onigiri).toBeChecked();
   await expect(sandwich).not.toBeChecked();
+  await expect(onigiri.locator('..')).toHaveCSS('background-color','rgb(29, 78, 216)');
+  await expect(sandwich.locator('..')).not.toHaveCSS('background-color','rgb(29, 78, 216)');
+  await expect(dialog.locator('.sc-print-category-options')).toHaveCSS('flex-wrap','nowrap');
   await expect(dialog.getByText('1件選択',{exact:true})).toBeVisible();
   await dialog.getByRole('button',{name:'全選択'}).click();
   await expect(dialog.getByText('3件選択',{exact:true})).toBeVisible();
   await expect(dialog.getByRole('checkbox',{checked:true})).toHaveCount(3);
   await dialog.getByRole('button',{name:'全解除'}).click();
   await expect(dialog.getByText('0件選択',{exact:true})).toBeVisible();
-  await expect(preview).toBeDisabled();
   await expect(print).toBeDisabled();
   await onigiri.check();
   await from.fill('2026-01-31');
   await to.fill('2026-01-30');
-  await preview.click();
   await expect(dialog.getByRole('status')).toHaveText('期間を確認してください。');
   await expect(print).toBeDisabled();
 
   await to.fill('2026-02-05');
-  await preview.click();
   const sheet=dialog.locator('.sc-print-sheet'),cards=sheet.locator('.sc-day');
   await expect(sheet.locator('h2')).toHaveText(['架空店舗A ／ おにぎり']);
   await expect(cards.locator('.sc-day-num')).toHaveText([
@@ -500,7 +509,6 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
   await sandwich.check();
   await expect(print).toBeDisabled();
   await expect(sheet).toHaveCount(0);
-  await preview.click();
   const sections=sheet.locator('.sc-print-category');
   await expect(sections.locator('h2')).toHaveText(['架空店舗A ／ おにぎり','架空店舗A ／ サンドイッチ']);
   await expect(sections.nth(0).locator('.sc-day')).toHaveCount(6);
@@ -704,7 +712,7 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
   await from.fill('2021-03-20');
   await to.fill('2026-04-20');
   await page.setViewportSize({width:1194,height:834});
-  await preview.click();
+  await expect(cards.locator('.sc-day-num').first()).toHaveText(/^2021\/3\/20/);
   const recordedOrder=await cards.locator('.sc-day-num').allTextContents();
   for(const {value,direction,width,mm,columns} of layouts){
     await paper.selectOption(value);
@@ -740,18 +748,21 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
   await expect.poll(()=>narrowPreview.evaluate(node=>node.scrollWidth>node.clientWidth)).toBe(true);
   await expect(rows.first().locator('.sc-day')).toHaveCount(7);
   await page.setViewportSize(originalViewport);
+  await expect.poll(()=>dialog.evaluate(node=>{
+    node.scrollTop=node.scrollHeight;
+    const header=node.querySelector('.sc-print-header').getBoundingClientRect();
+    return node.scrollTop>0&&Math.abs(header.top-node.getBoundingClientRect().top)<=2;
+  })).toBe(true);
 
   // Contiguous print groups omit selected categories with no cards in the period.
   await from.fill('2026-01-31');
   await to.fill('2026-02-01');
   await noodles.check();
-  await preview.click();
   await expect(sections.locator('h2')).toHaveText(['架空店舗A ／ おにぎり','架空店舗A ／ サンドイッチ']);
   await expect(dialog.getByRole('status')).toHaveText('保存済みのカードのみ表示');
   await from.fill('2026-05-01');
   await to.fill('2026-05-01');
   await expect(print).toBeDisabled();
-  await preview.click();
   await expect(dialog.getByRole('status')).toHaveText('選択した期間に保存済みのカードはありません。');
   await from.fill('');
   await dialog.getByRole('button',{name:'閉じる'}).click();
