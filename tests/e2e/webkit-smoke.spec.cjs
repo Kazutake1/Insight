@@ -384,6 +384,38 @@ test('分析AIの開閉はページ別に滑らかで重い月次分析はスラ
   expect(errors).toEqual([]);
 });
 
+test('店舗メニューは項目を選ばず閉じられ、保存内容が変わらない',async({page})=>{
+  const errors=await openInsight(page);
+  const trigger=page.locator('#storeMenuBtn'),menu=page.locator('#storeMenu');
+  const snapshot=()=>page.evaluate(()=>({stored:localStorage.getItem('insight_v11'),id:allStores.current}));
+  const before=await snapshot();
+  await trigger.click();
+  await expect(menu.getByRole('button',{name:/天気地点/})).toBeVisible();
+  await expect(menu.getByRole('button',{name:/店舗名を変更/})).toBeVisible();
+  await menu.click({position:{x:3,y:3}});
+  await expect(menu).toBeVisible();
+  await page.locator('#main').click({position:{x:220,y:200}});
+  await expect(menu).toBeHidden();
+  await trigger.click();
+  await trigger.click();
+  await expect(menu).toBeHidden();
+  await trigger.click();
+  const rename=menu.getByRole('button',{name:/店舗名を変更/});
+  await rename.focus();
+  await rename.press('Escape');
+  await expect(menu).toBeHidden();
+  await expect(trigger).toBeFocused();
+  // Four quick toggles must not install delayed/duplicate dismissal listeners.
+  await trigger.evaluate(el=>{for(let n=0;n<4;n++)el.click();});
+  await expect(menu).toBeHidden();
+  await trigger.click();
+  await expect(menu).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  expect(await snapshot()).toEqual(before);
+  expect(errors).toEqual([]);
+});
+
 test('カード印刷のカテゴリーは横一列で、キーボード操作と自動プレビューに対応する',async({page})=>{
   const errors=await openInsight(page);
   await page.evaluate(()=>{
@@ -442,9 +474,13 @@ test('明細の見出しと印刷ヘッダーを分け、長い店舗名と指�
   const storeName='架空店舗'.repeat(17);
   await page.evaluate(name=>{
     store.name=name;
-    store.salesCounts={'2026-01-07':{cat_onigiri:{trips:[
+    const data={cat_onigiri:{trips:[
       {delivery:10,sales:8},{delivery:null,sales:null},{delivery:null,sales:null}
-    ]}}};
+    ]}};
+    store.salesCounts=Object.fromEntries(Array.from({length:62},(_,i)=>{
+      const date=new Date(Date.UTC(2026,0,7+i)).toISOString().slice(0,10);
+      return [date,data];
+    }));
     InsightStorage.writeSnapshot(allStores);
   },storeName);
   await page.reload();
@@ -452,27 +488,33 @@ test('明細の見出しと印刷ヘッダーを分け、長い店舗名と指�
   await page.getByRole('button',{name:'カードを印刷'}).click();
   const dialog=page.getByRole('dialog',{name:'納品・販売・廃棄カード'});
   await dialog.getByLabel('開始日').fill('2026-01-01');
-  await dialog.getByLabel('終了日').fill('2026-01-08');
+  await dialog.getByLabel('終了日').fill('2026-03-31');
   await dialog.getByLabel('用紙',{exact:true}).selectOption('b5');
   const sheet=dialog.locator('.sc-print-sheet'),printed=page.locator('#scPrintSheet');
   await expect(sheet.locator('.sc-print-store')).toHaveText(storeName);
-  await expect(sheet.locator('.sc-print-period')).toHaveText('2026/01/01 ～ 2026/01/08');
+  await expect(sheet.locator('.sc-print-period')).toHaveText('2026/01/01 ～ 2026/03/31');
   await expect(sheet.locator('h2')).toHaveText('おにぎり');
-  await expect(sheet.locator('.sc-day-num')).toHaveText(/^2026\/1\/7/);
+  await expect(sheet.locator('.sc-day-num').first()).toHaveText(/^2026\/1\/7/);
+  await expect(sheet.locator('.sc-day-num')).toHaveCount(62);
   await page.evaluate(()=>{window.print=()=>{};});
   await dialog.getByRole('button',{name:'印刷',exact:true}).click();
   await page.setViewportSize({width:612,height:972});
   await page.emulateMedia({media:'print'});
   await expect(printed).toBeVisible();
-  expect(await printed.evaluate(node=>{
-    const name=node.querySelector('.sc-print-store').getBoundingClientRect();
-    const period=node.querySelector('.sc-print-period').getBoundingClientRect();
-    const header=node.querySelector('.sc-print-document-header').getBoundingClientRect();
-    const category=node.querySelector('h2').getBoundingClientRect();
-    return name.right<period.left&&header.bottom<category.top&&
-      period.right<=innerWidth&&['box-decoration-break','-webkit-box-decoration-break'].some(
-        property=>getComputedStyle(node).getPropertyValue(property)==='clone');
-  })).toBe(true);
+  await expect(printed.locator('.sc-day')).toHaveCount(62);
+  const layout=await printed.locator('.sc-print-page').evaluateAll(pages=>pages.map(page=>{
+    const name=page.querySelector('.sc-print-store');
+    const period=page.querySelector('.sc-print-period');
+    const header=page.querySelector('.sc-print-document-header').getBoundingClientRect();
+    const firstRow=page.querySelector('.sc-print-row').getBoundingClientRect();
+    return {name:name.textContent,period:period.textContent,
+      noOverlap:name.getBoundingClientRect().right<period.getBoundingClientRect().left&&header.bottom<firstRow.top,
+      breakBefore:getComputedStyle(page).breakBefore};
+  }));
+  expect(layout.length).toBeGreaterThan(1);
+  layout.forEach((item,index)=>expect(item).toMatchObject({
+    name:storeName,period:'2026/01/01 ～ 2026/03/31',noOverlap:true,breakBefore:index?'page':'auto'
+  }));
   await page.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
   await expect(printed).toHaveCount(0);
   expect(errors).toEqual([]);

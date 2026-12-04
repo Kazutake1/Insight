@@ -115,6 +115,8 @@ input[type=number]{-moz-appearance:textfield;}
 .store-menu-btn{width:30px;height:30px;border-radius:10px;border:0.5px solid var(--border);
   background:var(--surface2);color:var(--text3);font-size:15px;font-weight:600;cursor:pointer;
   display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+/* Keep the existing trigger above the open panel, including on IndexedDB input screens. */
+#sidebar:has(#storeMenu.is-open) #storeMenuBtn{position:relative;z-index:51}
 .store-menu{position:absolute;left:13px;z-index:50;background:var(--surface);
   border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,0.12);
   padding:6px;min-width:170px;border:0.5px solid var(--border);}
@@ -1783,6 +1785,10 @@ body.ai-analysis-open #main{margin-right:0!important}
 .sc-print-sheet .sc-day.sc-readonly-waste .sc-total-waste{color:#111}
 .sc-print-sheet .sc-day.sc-readonly-waste .sc-total-waste.has-val{color:#2563eb!important}
 #scPrintSheet{display:none}
+.sc-print-measure{display:block;position:fixed;top:0;left:-100000px;width:var(--sc-print-preview-width);visibility:hidden;pointer-events:none}
+.sc-print-page{display:flow-root}
+.sc-print-page .sc-print-document-header{color:#111;font-size:11px}
+.sc-print-page .sc-print-category+.sc-print-category{margin-top:16px}
 @page insightSalesCards{size:A4 portrait;margin:10mm}
 @page insightSalesCardsB5{size:182mm 257mm;margin:10mm}
 @page insightSalesCardsLandscape{size:A4 landscape;margin:10mm}
@@ -1790,15 +1796,11 @@ body.ai-analysis-open #main{margin-right:0!important}
 @media print{
   html:has(body.sc-printing-cards),body.sc-printing-cards{height:auto;overflow:visible;background:#fff}
   body.sc-printing-cards>*:not(#scPrintSheet){display:none!important}
-  /* Fixed content repeats in paged media. Clone the top padding onto every fragment
-     so later card rows sit below the header, not underneath it. */
-  body.sc-printing-cards>#scPrintSheet{display:block;page:insightSalesCards;padding:7mm 0 0;-webkit-box-decoration-break:clone;box-decoration-break:clone}
-  body.sc-printing-cards>#scPrintSheet.sc-print-long-header{padding-top:16mm}
-  #scPrintSheet .sc-print-document-header{position:fixed;inset:0 0 auto;margin:0;color:#111;font-size:11px}
+  body.sc-printing-cards>#scPrintSheet{display:block;page:insightSalesCards;padding:0}
+  #scPrintSheet>.sc-print-page+.sc-print-page{break-before:page;page-break-before:always}
   body.sc-printing-cards>#scPrintSheet.sc-print-b5{page:insightSalesCardsB5}
   body.sc-printing-cards>#scPrintSheet.sc-print-landscape{page:insightSalesCardsLandscape}
   body.sc-printing-cards>#scPrintSheet.sc-print-b5.sc-print-landscape{page:insightSalesCardsB5Landscape}
-  #scPrintSheet .sc-print-category+.sc-print-category{margin-top:16px}
   #scPrintSheet .sc-print-start,#scPrintSheet .sc-print-row{break-inside:avoid;page-break-inside:avoid}
 }
 
