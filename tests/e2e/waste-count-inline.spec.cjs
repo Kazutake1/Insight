@@ -461,15 +461,13 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
   })).toBeLessThan(1);
   await launch.click();
   const dialog=page.getByRole('dialog',{name:'納品・販売・廃棄カード'});
-  const from=dialog.getByLabel('開始日'),to=dialog.getByLabel('終了日'),paper=dialog.getByLabel('用紙',{exact:true});
-  const orientation=dialog.getByLabel('用紙の向き');
+  const from=dialog.getByLabel('開始日'),to=dialog.getByLabel('終了日');
   const onigiri=dialog.getByRole('checkbox',{name:'おにぎり'});
   const sandwich=dialog.getByRole('checkbox',{name:'サンドイッチ'});
   const noodles=dialog.getByRole('checkbox',{name:'麺類'});
   const print=dialog.getByRole('button',{name:'印刷',exact:true});
   await expect(dialog.getByRole('button',{name:'プレビュー'})).toHaveCount(0);
-  await expect(paper).toHaveValue('a4');
-  await expect(orientation).toHaveValue('portrait');
+  await expect(dialog.getByRole('combobox')).toHaveCount(0);
   await expect(onigiri).toBeChecked();
   await expect(sandwich).not.toBeChecked();
   await expect(onigiri.locator('..')).toHaveCSS('background-color','rgb(29, 78, 216)');
@@ -520,7 +518,8 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
 
   await page.evaluate(()=>{window.print=()=>{window.fixturePrintCalled=true;};});
   const originalViewport=page.viewportSize();
-  const printed=page.locator('#scPrintSheet');
+  const printRoot=page.locator('#scPrintSheet');
+  const printed=printRoot.locator(':scope > .sc-print-sheet:visible');
   async function checkPrintPalette(container){
     const first=container.locator('.sc-day').first();
     const wasteZero=first.locator('.sc-waste-row .sc-print-value').first();
@@ -606,7 +605,7 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
       starts.forEach((start,index)=>mark(start.querySelector('h2'),'category-'+index));
       return {pageCount:printedPages.length,rowCount:rows.length,firstRows:starts.map(start=>rows.indexOf(start.querySelector('.sc-print-row')))};
     });
-    const pdf=(await page.pdf({preferCSSPageSize:true})).toString('latin1');
+    const pdf=(await page.pdf({width:paperSize[0]+'mm',height:paperSize[1]+'mm',preferCSSPageSize:true})).toString('latin1');
     const objects=new Map([...pdf.matchAll(/\b(\d+) 0 obj\s+([\s\S]*?)\s+endobj/g)].map(match=>[match[1],match[2]]));
     const pages=[...objects.values()].filter(object=>/\/Type\s*\/Page\b/.test(object));
     for(const object of pages){
@@ -667,22 +666,15 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
     expected.firstRows.forEach((row,index)=>expect(pageOf('category-'+index)).toBe(pageOf('row-'+row+'-start')));
   }
   const layouts=[
-    {value:'a4',direction:'portrait',width:718,pageName:'insightSalesCards',size:/^a4 portrait$/i,mm:[210,297],columns:5},
-    {value:'b5',direction:'portrait',width:612,pageName:'insightSalesCardsB5',size:/^182mm 257mm$/i,mm:[182,257],columns:5},
-    {value:'a4',direction:'landscape',width:1047,pageName:'insightSalesCardsLandscape',size:/^a4 landscape$/i,mm:[297,210],columns:7},
-    {value:'b5',direction:'landscape',width:896,pageName:'insightSalesCardsB5Landscape',size:/^257mm 182mm$/i,mm:[257,182],columns:7}
+    {width:718,mm:[210,297],columns:5},
+    {width:612,mm:[182,257],columns:5},
+    {width:1047,mm:[297,210],columns:7},
+    {width:896,mm:[257,182],columns:7}
   ];
-  const a4PreviewWidth=await sheet.evaluate(node=>node.getBoundingClientRect().width);
-  for(const {value,direction,width,pageName,size,mm,columns} of layouts){
-    await paper.selectOption(value);
-    await orientation.selectOption(direction);
+  for(const {width,mm,columns} of layouts){
     await expect(print).toBeEnabled();
     await expect(cards).toHaveCount(7);
-    await expect(rows.first().locator('.sc-day')).toHaveCount(Math.min(6,columns));
-    expect(await rows.first().evaluate(row=>getComputedStyle(row).gridTemplateColumns.split(' ').length)).toBe(columns);
-    if(value==='b5'&&direction==='portrait'){
-      expect(await sheet.evaluate(node=>node.getBoundingClientRect().width)).toBeLessThan(a4PreviewWidth);
-    }
+    await expect(rows.first().locator('.sc-day')).toHaveCount(5);
     for(const dark of [false,true]){
       await page.evaluate(value=>document.documentElement.classList.toggle('dark',value),dark);
       await checkCardColors(sheet,shortColors);
@@ -696,10 +688,11 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
     await page.emulateMedia({media:'print'});
     await expect(printed.locator('.sc-day')).toHaveCount(7);
     await expect(printed).toBeVisible();
+    await expect(printed).toHaveCount(1);
     const printLayout=await printed.evaluate(sheet=>{
       const rows=[...sheet.querySelectorAll('.sc-print-row')];
       const sections=[...sheet.querySelectorAll('.sc-print-category')];
-      const name=getComputedStyle(sheet).getPropertyValue('page');
+      const name=getComputedStyle(sheet.parentElement).getPropertyValue('page');
       const style=[...document.styleSheets].find(item=>item.href?.includes('/insight_payload_core_v1.css?'));
       const pageRule=[...style.cssRules].find(rule=>rule.type===CSSRule.PAGE_RULE&&rule.selectorText===name);
       const headers=[...sheet.querySelector('.sc-col-head').children];
@@ -722,7 +715,7 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
       };
     });
     expect(printLayout).toMatchObject({
-      name:pageName,size,margin:'10mm',columns,categoryStarts:['auto','auto'],keepRows:true,keepHeadings:true,
+      name:'insightSalesCards',size:'auto',margin:'10mm',columns,categoryStarts:['auto','auto'],keepRows:true,keepHeadings:true,
       tripLabels:['1便','2便','3便'],aligned:true,wrapped:false,fits:true
     });
     await expect(page.locator('#app')).toBeHidden();
@@ -730,7 +723,7 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
     await checkPrintPalette(printed);
     await checkPDFPages(mm,1);
     await page.evaluate(()=>{window.fixturePrintCalled=false;window.dispatchEvent(new Event('afterprint'));});
-    await expect(printed).toHaveCount(0);
+    await expect(printRoot).toHaveCount(0);
     await page.emulateMedia({media:'screen'});
     await page.setViewportSize(originalViewport);
   }
@@ -740,13 +733,11 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
   await page.setViewportSize({width:1194,height:834});
   await expect(cards.locator('.sc-day-num').first()).toHaveText(/^2021\/3\/20/);
   const recordedOrder=await cards.locator('.sc-day-num').allTextContents();
-  for(const {value,direction,width,mm,columns} of layouts){
-    await paper.selectOption(value);
-    await orientation.selectOption(direction);
+  for(const {width,mm,columns} of layouts){
     await expect(cards.locator('.sc-day-num')).toHaveText(recordedOrder);
     for(const dark of [false,true]){
       await page.evaluate(value=>document.documentElement.classList.toggle('dark',value),dark);
-      await checkHolidayAlignment(sheet,columns);
+      await checkHolidayAlignment(sheet,5);
     }
     await page.evaluate(()=>document.documentElement.classList.remove('dark'));
     await print.click();
@@ -769,14 +760,14 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
     expect(longHeadingFits).toBe(true);
     await checkPDFPages(mm);
     await page.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
-    await expect(printed).toHaveCount(0);
+    await expect(printRoot).toHaveCount(0);
     await page.emulateMedia({media:'screen'});
     await page.setViewportSize({width:1194,height:834});
   }
   await page.setViewportSize({width:600,height:834});
   const narrowPreview=dialog.locator('.sc-print-preview');
   await expect.poll(()=>narrowPreview.evaluate(node=>node.scrollWidth>node.clientWidth)).toBe(true);
-  await expect(rows.first().locator('.sc-day')).toHaveCount(7);
+  await expect(rows.first().locator('.sc-day')).toHaveCount(5);
   await page.setViewportSize(originalViewport);
   await expect.poll(()=>dialog.evaluate(node=>{
     node.scrollTop=node.scrollHeight;
@@ -804,31 +795,32 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
   await page.reload();
   await page.locator('#navSalesCount').click();
   await page.getByRole('button',{name:'カードを印刷'}).click();
-  await expect(paper).toHaveValue('b5');
-  await expect(orientation).toHaveValue('landscape');
+  await expect(dialog.getByRole('combobox')).toHaveCount(0);
   await dialog.getByRole('button',{name:'閉じる'}).click();
 
+  // An old app-side setting is neither read nor overwritten.
   const settingsKey='insight.ui.salesCountPrint.v1';
-  for(const value of ['broken',JSON.stringify({paper:'b5',orientation:'invalid'})]){
-    await page.evaluate(({settingsKey,value})=>localStorage.setItem(settingsKey,value),{settingsKey,value});
-    await page.getByRole('button',{name:'カードを印刷'}).click();
-    await expect(paper).toHaveValue('a4');
-    await expect(orientation).toHaveValue('portrait');
-    await dialog.getByRole('button',{name:'閉じる'}).click();
-  }
-  await page.evaluate(key=>{
-    for(const method of ['getItem','setItem']){
-      const original=Storage.prototype[method];
-      Storage.prototype[method]=function(name,...args){
-        if(name===key)throw new Error('Fictional unavailable print settings');
-        return original.call(this,name,...args);
-      };
-    }
-  },settingsKey);
+  const legacy=JSON.stringify({paper:'b5',orientation:'landscape'});
+  await page.evaluate(({settingsKey,legacy})=>{
+    localStorage.setItem(settingsKey,legacy);
+    const original=Storage.prototype.getItem;
+    const originalWrite=Storage.prototype.setItem;
+    window.legacyPrintAccesses=[];
+    window.oldPrintValue=()=>original.call(localStorage,settingsKey);
+    Storage.prototype.getItem=function(name,...args){
+      if(name===settingsKey)window.legacyPrintAccesses.push('read');
+      return original.call(this,name,...args);
+    };
+    Storage.prototype.setItem=function(name,...args){
+      if(name===settingsKey)window.legacyPrintAccesses.push('write');
+      return originalWrite.call(this,name,...args);
+    };
+  },{settingsKey,legacy});
   await page.getByRole('button',{name:'カードを印刷'}).click();
-  await expect(paper).toHaveValue('a4');
-  await expect(orientation).toHaveValue('portrait');
-  await orientation.selectOption('landscape');
-  await expect(orientation).toHaveValue('landscape');
+  await expect(dialog.getByRole('combobox')).toHaveCount(0);
+  await from.fill('2026-01-31');
+  await to.fill('2026-01-31');
+  await expect(print).toBeEnabled();
+  expect(await page.evaluate(()=>[window.legacyPrintAccesses,window.oldPrintValue()])).toEqual([[],legacy]);
   await dialog.getByRole('button',{name:'閉じる'}).click();
 });
