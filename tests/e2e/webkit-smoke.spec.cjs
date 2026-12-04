@@ -470,7 +470,8 @@ test('明細の見出しと印刷ヘッダーを分け、長い店舗名と指�
     const header=node.querySelector('.sc-print-document-header').getBoundingClientRect();
     const category=node.querySelector('h2').getBoundingClientRect();
     return name.right<period.left&&header.bottom<category.top&&
-      period.right<=innerWidth&&getComputedStyle(node).getPropertyValue('box-decoration-break')==='clone';
+      period.right<=innerWidth&&['box-decoration-break','-webkit-box-decoration-break'].some(
+        property=>getComputedStyle(node).getPropertyValue(property)==='clone');
   })).toBe(true);
   await page.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
   await expect(printed).toHaveCount(0);
