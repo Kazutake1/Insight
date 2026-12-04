@@ -151,9 +151,9 @@ async function start(){
   if(!workers||workers.controller||await workers.getRegistration(location.href))
     throw new Error('旧版のキャッシュ状態を確認できないため、起動と保存を停止しています。');
   await Promise.all([
-    import('./insight_indexeddb_storage_v1.js?v=20261204-quick-action-bar-1'),
+    import('./insight_indexeddb_storage_v1.js?v=20261204-backup-dialog-close-1'),
     import('./insight_indexeddb_migration_preview_v1.js?v=20261129-first-start-161'),
-    import('./draft/insight_indexeddb_candidate_v1.js?v=20261204-backup-status-1')
+    import('./draft/insight_indexeddb_candidate_v1.js?v=20261204-backup-dialog-close-1')
   ]);
   async function prepareRecovery(){
     await import('./insight_initial_snapshot_v1.js?v=20261129-first-start-1');
@@ -163,7 +163,7 @@ async function start(){
     await Promise.all(modules.map(name=>new Promise((resolve,reject)=>{
       const script=document.createElement('script');
       const src=orderedFeatureLoads.find(entry=>entry.startsWith('./'+name+'?'));
-      const version=name==='insight_indexeddb_recovery_preview_v1.js'?'20261204-backup-status-1':'20261124-indexeddb-preview-7';
+      const version=name==='insight_indexeddb_recovery_preview_v1.js'?'20261204-backup-dialog-close-1':'20261124-indexeddb-preview-7';
       script.src=src??'./'+name+'?v='+version;
       script.dataset.insightRecoveryModel='true';
       script.onload=resolve;

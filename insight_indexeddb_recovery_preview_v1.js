@@ -179,7 +179,7 @@
     });
   }
 
-  function mountExport(container){
+  function mountExport(container,{onSaved}={}){
     const form=element('form');
     const fields=element('fieldset');
     fields.append(element('legend','暗号化バックアップ'));
@@ -201,16 +201,19 @@
     let pending=null;
     confirm.addEventListener('click',()=>{
       if(!pending)return;
+      let saved=false;
       try{
         pending();
+        saved=true;
         status.textContent='ファイルの保存確認を記録しました。';
       }catch(error){
         status.textContent='ファイルの保存確認を記録できませんでした。';
       }finally{
         pending=null;
         confirm.remove();
-        password.focus();
       }
+      if(saved&&onSaved)onSaved();
+      else password.focus();
     });
     fields.append(submit);
     form.append(fields,status);
@@ -280,7 +283,10 @@
         dialog.classList.toggle('insight-backup-export',mode==='export');
         heading.textContent=title;
         formHost.replaceChildren();
-        if(mode==='export')mountExport(formHost);
+        if(mode==='export')mountExport(formHost,{onSaved:()=>{
+          dialog.close();
+          button.focus({preventScroll:true});
+        }});
         else mount(formHost,{mode,onCommitted:async revision=>{
           committed=true;
           close.disabled=true;
