@@ -6,7 +6,7 @@ test.beforeEach(async({page})=>{
     if(!location.pathname.endsWith('-fixture'))return;
     window.__INSIGHT_SHELL_VERSION__=build;
     window.__INSIGHT_FEATURE_SIGNATURE__=features;
-  },{build:'20261204-quick-action-bar-build-194',features:'e2346163'});
+  },{build:'20261204-backup-dialog-close-build-195',features:'e2346163'});
   await page.route(/https:\/\/(www\.jma\.go\.jp|[^/]*api\.open-meteo\.com)\//,route=>route.abort());
 });
 // The fixture server uses HTTP; keep the rest of the shell's CSP in effect.
@@ -3469,6 +3469,14 @@ test('adopted settings opens only isolated backup controls and reloads after res
     })()
   ]);
   const safety=await fs.readFile(await download.path(),'utf8');
+  await page.evaluate(()=>{
+    const record=JSON.parse(localStorage.getItem('insight_backup_download_v1'));
+    record.id=record.id==='a'.repeat(32)?'b'.repeat(32):'a'.repeat(32);
+    localStorage.setItem('insight_backup_download_v1',JSON.stringify(record));
+  });
+  await dialog.getByRole('button',{name:'保存したファイルを確認した',exact:true}).click();
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('status')).toHaveText('ファイルの保存確認を記録できませんでした。');
   await dialog.getByRole('button',{name:'閉じる'}).click();
   await expect(dialog).not.toBeVisible();
 
@@ -3544,7 +3552,7 @@ test('a fully restarted browser keeps the adopted revision and holds the legacy 
       const page=context.pages()[0]??await context.newPage();
       await page.goto(url);
       await page.evaluate(()=>{
-        window.__INSIGHT_SHELL_VERSION__='20261204-quick-action-bar-build-194';
+        window.__INSIGHT_SHELL_VERSION__='20261204-backup-dialog-close-build-195';
         window.__INSIGHT_FEATURE_SIGNATURE__='e2346163';
       });
       await page.addScriptTag({url:new URL('/insight_indexeddb_storage_v1.js',url).href});
@@ -3581,7 +3589,7 @@ async function openLegacyPwaFixture(page){
     contentType:'text/html',body:'<!doctype html><title>Fictional online migration page</title>'
   }));
   await page.route('**/tests/e2e/fixtures/Index.html?insight_migration_probe=*',route=>route.fulfill({
-    contentType:'text/html',body:'<!doctype html><meta name="insight-shell-version" content="20261204-quick-action-bar-build-194">'
+    contentType:'text/html',body:'<!doctype html><meta name="insight-shell-version" content="20261204-backup-dialog-close-build-195">'
   }));
   await page.goto(legacyPwaFixture);
   await page.addScriptTag({url:'/insight_indexeddb_storage_v1.js'});
@@ -3806,7 +3814,7 @@ test('cached legacy shell runs with its origin unavailable and adopted startup s
 });
 
 test('migration enforces the pinned environment before and after backup confirmation',async({page})=>{
-  const fixture='/forced-migration-gate-fixture',build='20261204-quick-action-bar-build-194';
+  const fixture='/forced-migration-gate-fixture',build='20261204-backup-dialog-close-build-195';
   await page.route('**'+fixture,route=>route.fulfill({
     contentType:'text/html',body:'<!doctype html><title>Fictional forced migration fixture</title>'
   }));
@@ -4674,14 +4682,14 @@ httpsTest('Draft Index rehearses migration, editing and recovery at the release 
   expect(waiting.download).not.toBe(earlier.download);
   expect(waiting.label).toContain('ダウンロード開始・保存未確認');
   await settings.getByRole('button',{name:'保存したファイルを確認した',exact:true}).click();
-  await expect(settings.getByRole('status')).toHaveText('ファイルの保存確認を記録しました。');
+  await expect(settings).toBeHidden();
+  await expect(page.locator('#backupBtn')).toBeFocused();
   const confirmed=await confirmationState();
   expect(JSON.parse(confirmed.last)).toMatchObject({
     id:JSON.parse(waiting.download).id,kind:'normal',confirmation:'user'
   });
   expect(confirmed.label).toBe('今日 保存確認（本人申告）');
   expect(await committedInput(page)).toEqual(beforeRestore);
-  await settings.getByRole('button',{name:'閉じる'}).click();
   await page.locator('#restoreBtn').tap();
   await expect(settings).not.toHaveClass(/insight-backup-export/);
   await settings.getByLabel('復元するバックアップ',{exact:true}).setInputFiles(file);
