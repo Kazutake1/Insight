@@ -909,7 +909,7 @@
           setSheetLayout(sheet);
           var landscape=orientation.value==='landscape';
           if(wasLandscape!==landscape){
-            Array.from(sheet.children).forEach(function(section){
+            sheet.querySelectorAll(':scope > .sc-print-category').forEach(function(section){
               var cards=Array.from(section.querySelectorAll('.sc-day'));
               var firstRowGroup=section.firstElementChild;
               section.querySelectorAll('.sc-print-row').forEach(function(row){row.remove();});
@@ -999,7 +999,7 @@
             if(!recordedDates.length)return;
             var section=el('section',undefined,'sc-print-category');
             var firstRowGroup=el('div',undefined,'sc-print-start');
-            firstRowGroup.append(el('h2',source.name+' ／ '+item.name));
+            firstRowGroup.append(el('h2',item.name));
             section.append(firstRowGroup);
             var cards=recordedDates.map(function(date){
               return printableCard(snapshot,item,date,counts[date]?.[item.id],wastes[date]?.[item.id],monthCache);
@@ -1013,11 +1013,69 @@
           }
           if(!current())return;
           status.textContent=sheet.childElementCount<selected.size?'保存済みのカードのみ表示':'';
+          var printHeader=el('header',undefined,'sc-print-document-header');
+          printHeader.append(el('strong',source.name,'sc-print-store'),
+            el('span',from.replace(/-/g,'/')+' ～ '+to.replace(/-/g,'/'),'sc-print-period'));
+          sheet.prepend(printHeader);
           previewArea.append(sheet);
           readyRevision=revision;
           print.disabled=false;
         }catch(_){
           if(current())status.textContent='保存済みデータを読み込めませんでした。';
+        }
+      }
+
+      function paginatePrintSheet(sheet){
+        var header=sheet.querySelector(':scope > .sc-print-document-header');
+        var categories=Array.from(sheet.querySelectorAll(':scope > .sc-print-category'));
+        if(!header||!categories.length)return false;
+        var measure=el('div',undefined,sheet.className+' sc-print-measure');
+        var pages=doc.createDocumentFragment(),page,section,pageHasRows;
+        // Mirroring the named @page sizes in CSS: printable height subtracts two
+        // 10mm margins. Keep an 18mm safety margin for native print engines.
+        var b5=sheet.classList.contains('sc-print-b5'),landscape=sheet.classList.contains('sc-print-landscape');
+        var limit=((landscape?(b5?182:210):(b5?257:297))-38)*96/25.4;
+        measure.setAttribute('aria-hidden','true');
+        measure.inert=true;
+        doc.body.append(measure);
+        function beginPage(){
+          if(page)pages.append(page);
+          page=el('div',undefined,'sc-print-page');
+          page.append(header.cloneNode(true));
+          measure.append(page);
+          section=null;
+          pageHasRows=false;
+        }
+        function appendRow(group,category){
+          if(!section){
+            section=category.cloneNode(false);
+            page.append(section);
+          }
+          section.append(group);
+        }
+        try{
+          beginPage();
+          for(var category of categories){
+            section=null;
+            for(var group of Array.from(category.children)){
+              appendRow(group,category);
+              if(page.getBoundingClientRect().height>limit){
+                group.remove();
+                if(!section.firstElementChild)section.remove();
+                if(!pageHasRows)return false;
+                beginPage();
+                appendRow(group,category);
+                if(page.getBoundingClientRect().height>limit)return false;
+              }
+              pageHasRows=true;
+            }
+          }
+          if(!pageHasRows)return false;
+          pages.append(page);
+          sheet.replaceChildren(pages);
+          return true;
+        }finally{
+          measure.remove();
         }
       }
 
@@ -1032,11 +1090,16 @@
         var sheet=previewArea.firstElementChild?.cloneNode(true);
         if(!sheet)return;
         clearPrintSheet();
-        sheet.id='scPrintSheet';
-        doc.body.append(sheet);
-        doc.body.classList.add('sc-printing-cards');
-        try{root.print();}
-        catch(_){
+        try{
+          if(!paginatePrintSheet(sheet)){
+            status.textContent='1ページにカードを収められません。用紙や向きを変更してください。';
+            return;
+          }
+          sheet.id='scPrintSheet';
+          doc.body.append(sheet);
+          doc.body.classList.add('sc-printing-cards');
+          root.print();
+        }catch(_){
           clearPrintSheet();
           status.textContent='印刷画面を開けませんでした。';
         }
