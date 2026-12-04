@@ -737,8 +737,12 @@
       });
     }
     function connectCardPrinting(page){
-      var launch=el('button','カードを印刷');
+      var printerIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8V3h12v5M6 17H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M6 14h12v7H6zM6 12h.01"/></svg>';
+      var launch=el('button',undefined,'sc-print-launch');
       launch.type='button';
+      launch.setAttribute('aria-label','カードを印刷');
+      launch.title='カードを印刷';
+      launch.innerHTML=printerIcon;
       page.querySelector('.sc-toolbar').append(launch);
 
       var dialog=el('dialog',undefined,'sc-print-dialog');
@@ -789,26 +793,36 @@
       var selectAll=el('button','全選択'),selectNone=el('button','全解除'),selectedCount=el('span');
       selectAll.type=selectNone.type='button';
       selectedCount.setAttribute('aria-live','polite');
-      categoryTools.append(selectAll,selectNone,selectedCount);
+      categoryTools.append(selectAll,selectNone);
+      var categoryLegend=el('legend','カテゴリー');
+      categoryLegend.append(selectedCount);
       var categoryOptions=el('div',undefined,'sc-print-category-options');
-      categoryGroup.append(el('legend','カテゴリー'),categoryTools,categoryOptions);
+      categoryGroup.append(categoryLegend,categoryTools,categoryOptions);
       controls.append(fields,categoryGroup);
+      var header=el('header',undefined,'sc-print-header');
       var actions=el('div',undefined,'sc-print-actions');
-      var prepare=el('button','プレビュー'),print=el('button','印刷'),close=el('button','閉じる');
-      prepare.type='submit';
+      var print=el('button',undefined,'sc-print-submit'),close=el('button','×','sc-print-close');
+      print.innerHTML=printerIcon+'<span>印刷</span>';
+      close.setAttribute('aria-label','閉じる');
+      close.title='閉じる';
       print.type=close.type='button';
       print.disabled=true;
-      actions.append(prepare,print,close);
+      actions.append(print,close);
+      header.append(heading,actions);
       var status=el('p',undefined,'sc-print-status');
       status.setAttribute('role','status');
       var previewArea=el('div',undefined,'sc-print-preview');
-      form.append(controls,actions);
-      dialog.append(heading,form,status,previewArea);
+      form.append(controls);
+      form.onsubmit=function(event){event.preventDefault();};
+      dialog.append(header,form,status,previewArea);
 
-      var storeId,preparing=false,previewRevision=0;
+      var storeId,previewRevision=0,previewTimer=null,readyRevision=-1;
       var metrics=['納品','販売','廃棄'];
       function clearPreview(){
         previewRevision++;
+        readyRevision=-1;
+        if(previewTimer!==null)root.clearTimeout(previewTimer);
+        previewTimer=null;
         previewArea.replaceChildren();
         status.textContent='';
         print.disabled=true;
@@ -822,17 +836,16 @@
         if(selectedCount.textContent!==text)selectedCount.textContent=text;
         selectAll.disabled=count===categoryOptions.childElementCount;
         selectNone.disabled=count===0;
-        prepare.disabled=preparing||count===0;
       }
       function setAllCategories(checked){
         categoryOptions.querySelectorAll('input').forEach(function(input){input.checked=checked;});
         updateSelection();
-        clearPreview();
+        queuePreview();
       }
       selectAll.onclick=function(){setAllCategories(true);};
       selectNone.onclick=function(){setAllCategories(false);};
       launch.onclick=function(){
-        if(preparing||dialog.open||(preview&&!preview.canEdit()))return;
+        if(dialog.open||(preview&&!preview.canEdit()))return;
         storeId=allStores.current;
         start.value=monthPrefix()+'-01';
         end.value=monthPrefix()+'-'+pad(daysInMonth());
@@ -842,13 +855,15 @@
           input.type='checkbox';
           input.value=item.id;
           input.checked=item.id===state.categoryId;
-          label.append(input,el('span',item.name));
+          var check=el('span','✓','sc-print-chip-check');
+          check.setAttribute('aria-hidden','true');
+          label.append(input,check,el('span',item.name,'sc-print-chip-name'));
           return label;
         }));
         updateSelection();
-        clearPreview();
         page.append(dialog);
         dialog.showModal();
+        queuePreview();
       };
       function closeDialog(){
         dialog.close();
@@ -896,8 +911,8 @@
           }
           return;
         }
-        if(event.type==='change')updateSelection();
-        clearPreview();
+        updateSelection();
+        queuePreview();
       }
       controls.addEventListener('input',onPrintControl);
       controls.addEventListener('change',onPrintControl);
@@ -922,17 +937,34 @@
       }
 
       var emptyMessage='選択した期間に保存済みのカードはありません。';
-      form.onsubmit=async function(event){
-        event.preventDefault();
-        var selected=selectedCategories();
-        if(preparing||!selected.size)return;
+      function queuePreview(){
         clearPreview();
-        var from=start.value,to=end.value,revision=previewRevision;
+        if(!dialog.open)return;
+        if(storeId!==allStores.current){
+          status.textContent='店舗が変わりました。印刷画面を開き直してください。';
+          return;
+        }
+        var selected=selectedCategories(),from=start.value,to=end.value;
+        if(!selected.size){
+          status.textContent='カテゴリーを選択してください。';
+          return;
+        }
         if(!validDateKey(from)||!validDateKey(to)||from>to){
           status.textContent='期間を確認してください。';
           return;
         }
-        preparing=controls.disabled=prepare.disabled=true;
+        var revision=previewRevision,requestedStore=storeId;
+        status.textContent='プレビューを準備しています…';
+        previewTimer=root.setTimeout(function(){
+          previewTimer=null;
+          void renderPreview(requestedStore,revision,selected,from,to);
+        },140);
+      }
+      doc.getElementById('storeSel')?.addEventListener('change',function(){if(dialog.open)queuePreview();});
+      async function renderPreview(requestedStore,revision,selected,from,to){
+        var current=function(){return dialog.open&&revision===previewRevision&&
+          requestedStore===storeId&&requestedStore===allStores.current;};
+        if(!current())return;
         try{
           var adopted=root.InsightIndexedDBCandidateV1?.isAdopted();
           if(!adopted&&root.localStorage.getItem(SK)===null){
@@ -942,9 +974,10 @@
           var snapshot=adopted
             ?(await root.InsightIndexedDBSalesInputPreviewV1.readCommittedView()).snapshot
             :root.InsightStorage.readSnapshot();
-          if(!dialog.open||revision!==previewRevision)return;
+          if(!current())return;
+          if(snapshot?.current!==requestedStore)throw new Error('Print store has changed');
           ensure(snapshot);
-          var source=snapshot.stores[storeId];
+          var source=snapshot.stores[requestedStore];
           if(!source)throw new Error('Print store is unavailable');
           var counts=source.salesCounts,wastes=source.wasteCounts||{};
           var dates=Array.from(new Set([...Object.keys(counts),...Object.keys(wastes)])).sort().filter(function(date){
@@ -971,16 +1004,15 @@
             status.textContent=emptyMessage;
             return;
           }
-          if(sheet.childElementCount<selected.size)status.textContent='保存済みのカードのみ表示';
+          if(!current())return;
+          status.textContent=sheet.childElementCount<selected.size?'保存済みのカードのみ表示':'';
           previewArea.append(sheet);
+          readyRevision=revision;
           print.disabled=false;
         }catch(_){
-          if(dialog.open&&revision===previewRevision)status.textContent='保存済みデータを読み込めませんでした。';
-        }finally{
-          preparing=controls.disabled=false;
-          updateSelection();
+          if(current())status.textContent='保存済みデータを読み込めませんでした。';
         }
-      };
+      }
 
       function clearPrintSheet(){
         doc.getElementById('scPrintSheet')?.remove();
@@ -988,8 +1020,10 @@
       }
       root.addEventListener('afterprint',clearPrintSheet);
       print.onclick=function(){
+        if(!dialog.open||print.disabled||readyRevision!==previewRevision)return;
+        if(storeId!==allStores.current){queuePreview();return;}
         var sheet=previewArea.firstElementChild?.cloneNode(true);
-        if(!sheet||print.disabled)return;
+        if(!sheet)return;
         clearPrintSheet();
         sheet.id='scPrintSheet';
         doc.body.append(sheet);

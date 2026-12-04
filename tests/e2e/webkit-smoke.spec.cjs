@@ -383,3 +383,36 @@ test('分析AIの開閉はページ別に滑らかで重い月次分析はスラ
   expect(cancelled).toEqual({calls:0,open:false});
   expect(errors).toEqual([]);
 });
+
+test('カード印刷のカテゴリーは横一列で、キーボード操作と自動プレビューに対応する',async({page})=>{
+  const errors=await openInsight(page);
+  await page.evaluate(()=>{
+    const categories=allStores.salesCountManagement.categories;
+    for(let i=0;i<9;i++)categories.push({...categories[0],id:'fictional_print_category_'+i,name:'架空カテゴリー・'+i+'・長い名称'});
+    InsightStorage.writeSnapshot(allStores);
+  });
+  await page.reload();
+  await page.locator('#navSalesCount').click();
+  await page.getByRole('button',{name:'カードを印刷'}).press('Enter');
+  const dialog=page.getByRole('dialog',{name:'納品・販売・廃棄カード'});
+  const chips=dialog.locator('.sc-print-category-options');
+  const all=dialog.getByRole('button',{name:'全選択'}),none=dialog.getByRole('button',{name:'全解除'});
+  await expect(chips).toHaveCSS('flex-wrap','nowrap');
+  await expect.poll(()=>chips.evaluate(el=>el.scrollWidth>el.clientWidth)).toBe(true);
+  await chips.evaluate(el=>{el.scrollLeft=el.scrollWidth;});
+  await expect.poll(()=>chips.evaluate(el=>el.scrollLeft)).toBeGreaterThan(0);
+  await all.click();
+  await expect(dialog.getByRole('checkbox',{checked:false})).toHaveCount(0);
+  await none.click();
+  await expect(dialog.getByText('0件選択',{exact:true})).toBeVisible();
+  await expect(dialog.getByRole('button',{name:'印刷',exact:true})).toBeDisabled();
+  await expect(dialog.getByRole('status')).toHaveText('カテゴリーを選択してください。');
+  const last=dialog.getByRole('checkbox',{name:/架空カテゴリー・8/});
+  await last.press('Space');
+  await expect(last).toBeChecked();
+  await expect(dialog.getByText('1件選択',{exact:true})).toBeVisible();
+  await expect(dialog.getByRole('status')).toHaveText('選択した期間に保存済みのカードはありません。');
+  await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
+  await expect(dialog).toBeHidden();
+  expect(errors).toEqual([]);
+});
