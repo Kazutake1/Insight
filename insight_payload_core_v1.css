@@ -1703,7 +1703,7 @@ body.ai-analysis-open #main{margin-right:0!important}
 .iwt-icon .iwx-weather-svg,.hdb-num .iwx-weather-svg,.kyaku-wx .iwx-weather-svg{width:1.1em;height:1.1em}
 
 /* Sales count card preview and print sheet */
-.sc-toolbar .sc-print-launch{box-sizing:border-box;min-width:0;padding:0;width:calc(1lh + 16px);height:calc(1lh + 16px);display:inline-grid;place-items:center}
+.sc-toolbar .sc-print-launch{box-sizing:border-box;min-width:0;padding:0;width:var(--sc-print-launch-size,calc(1lh + 16px));height:var(--sc-print-launch-size,calc(1lh + 16px));display:inline-grid;place-items:center}
 .sc-print-launch svg,.sc-print-submit svg{width:19px;height:19px;flex:none}
 .sc-print-dialog{position:fixed;inset:0;margin:auto;width:min(780px,calc(100vw - 32px));max-height:88vh;overflow:auto;padding:0 0 18px;border:1px solid var(--border);border-radius:14px;background:var(--surface);color:var(--text);font-size:13px}
 .sc-print-dialog:has(.sc-print-landscape){width:min(1100px,calc(100vw - 32px))}

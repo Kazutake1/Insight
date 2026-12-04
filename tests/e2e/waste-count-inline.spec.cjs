@@ -455,10 +455,10 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
   await expect(launch).toHaveText('');
   await expect(launch).toHaveAttribute('title','カードを印刷');
   await expect(launch.locator('svg')).toHaveAttribute('aria-hidden','true');
-  expect(await launch.evaluate(button=>{
+  await expect.poll(()=>launch.evaluate(button=>{
     const box=button.getBoundingClientRect(),peer=button.previousElementSibling.getBoundingClientRect();
-    return Math.abs(box.width-box.height)<1&&Math.abs(box.height-peer.height)<1;
-  })).toBe(true);
+    return Math.max(Math.abs(box.width-box.height),Math.abs(box.height-peer.height));
+  })).toBeLessThan(1);
   await launch.click();
   const dialog=page.getByRole('dialog',{name:'納品・販売・廃棄カード'});
   const from=dialog.getByLabel('開始日'),to=dialog.getByLabel('終了日'),paper=dialog.getByLabel('用紙',{exact:true});

@@ -744,6 +744,15 @@
       launch.title='カードを印刷';
       launch.innerHTML=printerIcon;
       page.querySelector('.sc-toolbar').append(launch);
+      var manage=page.querySelector('#scManage');
+      if(manage&&typeof root.ResizeObserver==='function'){
+        var syncLaunchSize=function(){
+          var size=manage.getBoundingClientRect().height;
+          if(size>0)launch.style.setProperty('--sc-print-launch-size',size+'px');
+        };
+        syncLaunchSize();
+        new root.ResizeObserver(syncLaunchSize).observe(manage);
+      }
 
       var dialog=el('dialog',undefined,'sc-print-dialog');
       var heading=el('h2','納品・販売・廃棄カード');
