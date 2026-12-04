@@ -66,13 +66,52 @@ for(const dark of [false,true]){
     await expect(eventDialog).toBeVisible();
     await eventDialog.getByRole('button',{name:'閉じる'}).click();
 
+    const quickBar=page.locator('#pageQuick > .payload-quick-actions');
+    const save=quickBar.getByRole('button',{name:'保存する',exact:true});
+    const state=quickBar.locator('#quickSaveState');
+    const clear=quickBar.getByRole('button',{name:'クリア',exact:true});
+    await expect(state).toHaveText('保存済み');
+    for(const size of [{width:1194,height:834},{width:834,height:1194}]){
+      await page.setViewportSize(size);
+      const box=await quickBar.evaluate(bar=>{
+        const grid=document.getElementById('quickGrid');
+        grid.scrollTop=grid.scrollHeight;
+        const last=document.getElementById('insightEvents');
+        const [state,clear,save]=Array.from(bar.children,element=>element.getBoundingClientRect());
+        const bounds=bar.getBoundingClientRect(),card=last.getBoundingClientRect();
+        const css=element=>getComputedStyle(element);
+        return {
+          aligned:Math.abs(bounds.left-card.left)<=1&&Math.abs(bounds.right-card.right)<=1,
+          matched:css(bar).backgroundColor===css(last).backgroundColor&&
+            css(bar).borderTopColor===css(last).borderTopColor,
+          gap:bounds.top-card.bottom,
+          height:bounds.height,saveWidth:save.width,saveHeight:save.height,clearHeight:clear.height,
+          left:state.left-bounds.left,between:save.left-clear.right,right:bounds.right-save.right,
+          separated:state.right<clear.left,visible:bounds.bottom<=innerHeight,
+          centers:[state,clear,save].map(b=>b.top+b.height/2-bounds.top)
+        };
+      });
+      expect(box.aligned&&box.matched&&box.separated&&box.visible).toBe(true);
+      expect(box.gap).toBeGreaterThanOrEqual(10);
+      expect(box.gap).toBeLessThanOrEqual(18);
+      expect(box.height).toBeLessThanOrEqual(68);
+      expect(box.saveWidth).toBe(124);
+      expect([box.saveHeight,box.clearHeight]).toEqual([44,44]);
+      expect([box.left,box.between,box.right]).toEqual([13,12,13]);
+      expect(Math.max(...box.centers)-Math.min(...box.centers)).toBeLessThanOrEqual(1);
+    }
+    await page.setViewportSize({width:1194,height:834});
     await memo.fill('架空の店舗メモ');
-    await page.locator('#quickSaveBtn').click();
+    await expect(state).toHaveText('未保存');
+    await save.click();
     await expect(page.locator('#quickSaveBtn')).toHaveText('✓ 保存しました');
     await page.reload({waitUntil:'domcontentloaded'});
     await expect(memo).toHaveValue('架空の店舗メモ');
+    page.once('dialog',dialog=>dialog.dismiss());
+    await clear.click();
+    await expect(memo).toHaveValue('架空の店舗メモ');
     page.once('dialog',dialog=>dialog.accept());
-    await page.locator('#quickClearBtn').click();
+    await clear.click();
     await expect(memo).toHaveValue('');
     await page.reload({waitUntil:'domcontentloaded'});
     await expect(memo).toHaveValue('');
