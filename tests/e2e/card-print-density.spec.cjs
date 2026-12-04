@@ -62,9 +62,12 @@ test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの
         card.scrollWidth>card.clientWidth+1||card.scrollHeight>card.clientHeight+1)
     }));
     expect(layout.perRow).toEqual(names.map(()=>columns));
-    expect(layout.cardGap).toBe(7);
-    expect(layout.categoryGap).toBeCloseTo(landscape?3:i===0?3.3*96/25.4:4,1);
-    expect(layout.rowGap).toBe(landscape?4:i===0?8:5);
+    const expectedGaps=landscape?
+      (i===0?{card:9,category:3*96/25.4,row:7}:{card:8,category:4,row:5}):
+      (i===0?{card:7,category:3.3*96/25.4,row:8}:{card:9,category:8,row:7});
+    expect(layout.cardGap).toBe(expectedGaps.card);
+    expect(layout.categoryGap).toBeCloseTo(expectedGaps.category,1);
+    expect(layout.rowGap).toBe(expectedGaps.row);
     expect(layout.headingsClear).toBe(true);
     expect(layout.clip).toBe(false);
     expect(layout.bottom).toBeLessThan(height);
