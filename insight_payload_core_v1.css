@@ -1850,12 +1850,31 @@ body.ai-analysis-open #main{margin-right:0!important}
 .sc-print-sheet .sc-print-total-caption{display:block;color:#666;font-size:9px;white-space:nowrap}
 .sc-print-sheet .sc-day.sc-readonly-waste .sc-total-waste{color:#111}
 .sc-print-sheet .sc-day.sc-readonly-waste .sc-total-waste.has-val{color:#2563eb!important}
+/* Compact printed cards by tightening vertical whitespace, not the text. */
+.sc-print-sheet .sc-print-row{margin-top:5px}
+.sc-print-sheet .sc-day{padding-block:3px}
+.sc-print-sheet .sc-day-title{margin-bottom:1px}
+.sc-print-sheet :is(.sc-col-head,.sc-trip){margin-block:0}
+.sc-print-sheet :is(.sc-print-label,.sc-print-value){padding-block:3px}
+.sc-print-sheet .sc-totals{margin-block:2px 0;padding-top:2px}
+.sc-print-sheet .sc-totals b{line-height:1.1}
+.sc-print-sheet .sc-print-total-caption{line-height:1}
+.sc-print-sheet.sc-print-landscape .sc-print-row{margin-top:4px}
+.sc-print-sheet.sc-print-landscape .sc-day{padding-block:2px}
+.sc-print-sheet.sc-print-landscape :is(.sc-print-label,.sc-print-value){padding-block:1px}
+.sc-print-page .sc-print-document-header{margin-bottom:6px}
 #scPrintSheet{display:none}
 .sc-print-measure{--sc-print-preview-width:162mm;display:block;position:fixed;top:0;left:-100000px;width:var(--sc-print-preview-width);visibility:hidden;pointer-events:none}
-.sc-print-measure.sc-print-landscape{--sc-print-preview-width:221mm}
+.sc-print-measure.sc-print-landscape{--sc-print-preview-width:237mm}
 .sc-print-page{display:flow-root}
 .sc-print-page .sc-print-document-header{color:#111;font-size:11px}
 .sc-print-page .sc-print-category+.sc-print-category{margin-top:16px}
+/* Preserve a separate category heading for every group without losing a row. */
+.sc-print-sheet.sc-print-landscape .sc-print-page .sc-print-category+.sc-print-category{margin-top:2px}
+.sc-print-sheet.sc-print-landscape .sc-print-page h2{font-size:14px;line-height:1}
+.sc-print-sheet.sc-print-landscape .sc-print-page .sc-print-document-header{margin-bottom:4px}
+.sc-print-sheet.sc-print-landscape .sc-history-weather{margin-block:0}
+.sc-print-sheet.sc-print-landscape .sc-print-page .sc-print-row{margin-top:3px}
 @page insightSalesCards{size:auto;margin:10mm}
 @media print{
   html:has(body.sc-printing-cards),body.sc-printing-cards{height:auto;overflow:visible;background:#fff}

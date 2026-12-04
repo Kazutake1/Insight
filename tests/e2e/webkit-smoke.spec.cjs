@@ -519,10 +519,14 @@ test('明細の見出しと印刷ヘッダーを分け、長い店舗名と指�
       const row=page.querySelector('.sc-print-row');
       return {name:name.textContent,period:period.textContent,
         columns:getComputedStyle(row).gridTemplateColumns.split(' ').length,
+        rows:page.querySelectorAll('.sc-print-row').length,
         noOverlap:name.getBoundingClientRect().right<period.getBoundingClientRect().left&&header.bottom<row.getBoundingClientRect().top,
         breakBefore:getComputedStyle(page).breakBefore};
     }));
     expect(layout.length).toBeGreaterThan(1);
+    const maxRows=columns===7?4:5;
+    expect(Math.max(...layout.map(item=>item.rows))).toBe(maxRows);
+    expect(layout.every(item=>item.rows>0&&item.rows<=maxRows)).toBe(true);
     layout.forEach((item,index)=>expect(item).toMatchObject({
       name:storeName,period:'2026/01/01 ～ 2026/03/31',columns,noOverlap:true,breakBefore:index?'page':'auto'
     }));

@@ -539,8 +539,10 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
     await expect(wasteZero).toHaveText('0');
     await expect(first.locator('.sc-waste-row .sc-print-value').nth(2)).toHaveText('—');
     const printHeight=await delivery.evaluate(node=>node.getBoundingClientRect().height);
-    expect(printHeight).toBeGreaterThan(22);
-    expect(printHeight).toBeLessThan(32);
+    const landscape=await first.evaluate(node=>Boolean(node.closest('.sc-print-landscape')));
+    expect(printHeight).toBeGreaterThan(landscape?14.5:18.5);
+    expect(printHeight).toBeLessThan(landscape?20:24);
+    expect(parseFloat(await delivery.evaluate(node=>getComputedStyle(node).fontSize))).toBeGreaterThanOrEqual(9);
     await expect(first.locator('.sc-total-delivery')).toHaveCSS('color','rgb(21, 128, 61)');
     await expect(first.locator('.sc-total-sales')).toHaveCSS('color','rgb(194, 65, 12)');
     await expect(container.locator('.sc-day').nth(1).locator('.sc-total-waste')).toHaveCSS('color','rgb(37, 99, 235)');
@@ -748,6 +750,12 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
     await page.setViewportSize({width,height:1046});
     await page.emulateMedia({media:'print'});
     await expect(printed).toBeVisible();
+    const maxRows=columns===7?4:5;
+    const rowsPerPage=await printed.locator('.sc-print-page').evaluateAll(
+      pages=>pages.map(printPage=>printPage.querySelectorAll('.sc-print-row').length));
+    expect(Math.max(...rowsPerPage)).toBe(maxRows);
+    expect(rowsPerPage.every(count=>count>=1&&count<=maxRows)).toBe(true);
+    await expect(printed.locator('.sc-day-num')).toHaveText(recordedOrder);
     await checkCardColors(printed,[['2021/3/20',red,red],['2026/2/11',red,red]]);
     await checkHolidayAlignment(printed,columns);
     const longHeadingFits=await printed.locator('h2').last().evaluate(heading=>{
