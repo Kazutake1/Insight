@@ -46,3 +46,46 @@ test('入力5ページは日付の補助文を省き、日付選択と前後移�
     await expect(nav.locator('.iqd-date-sub')).toHaveCount(0);
   }
 });
+
+for(const dark of [false,true]){
+  test(`月次入力のクリア・保存は折り返さず、確認表示でも位置を維持（${dark?'ダーク':'ライト'}）`,async({page,browserName})=>{
+    await page.clock.setFixedTime(new Date(2026,11,4,12));
+    await page.addInitScript(value=>localStorage.setItem('insight_dark',value?'1':'0'),dark);
+    if(browserName==='webkit')await page.route('**/Index.html*',async route=>{
+      const response=await route.fetch();
+      await route.fulfill({response,body:(await response.text()).replace(/;?\s*upgrade-insecure-requests/g,'')});
+    });
+    await page.goto('/Index.html');
+    await page.waitForFunction(()=>window.InsightInputDayNav);
+    for(const [route,kind] of [[2,'Sales'],[3,'Kyaku'],[4,'Haiki']]){
+      await page.locator('#nav'+route).click();
+      const header=page.locator('#page'+kind+' > .page-header');
+      const clear=header.getByRole('button',{name:'クリア',exact:true}),save=header.getByRole('button',{name:'保存する',exact:true});
+      const status=header.locator('.input-save-state'),message=header.locator('.saved-msg');
+      for(const viewport of [{width:1194,height:834},{width:834,height:1194},{width:507,height:834}]){
+        await page.setViewportSize(viewport);
+        const layout=await header.evaluate(node=>{
+          const box=e=>e.getBoundingClientRect().toJSON();
+          const title=box(node.querySelector('.page-title'));
+          const clear=box(node.querySelector('.clear-btn')),save=box(node.querySelector('.save-btn'));
+          const status=box(node.querySelector('.input-save-state')),header=box(node);
+          const disjoint=title.bottom<=clear.top||title.right<=clear.left;
+          return {clear,save,status,disjoint,inside:clear.left>=header.left&&save.right<=header.right+1};
+        });
+        expect(layout.disjoint&&layout.inside).toBe(true);
+        expect([layout.clear.height,layout.save.height]).toEqual([36,36]);
+        expect(layout.clear.y).toBe(layout.save.y);
+        expect(layout.clear.right+8).toBeCloseTo(layout.status.left,0);
+        expect(layout.status.right+8).toBeCloseTo(layout.save.left,0);
+        await expect(clear).toHaveCSS('white-space','nowrap');
+        await expect(save).toHaveCSS('white-space','nowrap');
+        await expect(status).toHaveText('保存済み');
+        await message.evaluate(node=>node.classList.add('is-visible'));
+        await expect(message).toBeVisible();
+        expect(await clear.boundingBox()).toMatchObject({x:layout.clear.x,y:layout.clear.y,height:36});
+        expect(await save.boundingBox()).toMatchObject({x:layout.save.x,y:layout.save.y,height:36});
+        await message.evaluate(node=>node.classList.remove('is-visible'));
+      }
+    }
+  });
+}
