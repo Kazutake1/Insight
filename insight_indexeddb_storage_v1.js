@@ -8,7 +8,7 @@
   const recordKey='current';
   const storeName='snapshots';
   // Pin the version exercised by the Draft migration. It must be updated with the release that enables it.
-  const migrationBuild='20261204-card-print-interface-build-187';
+  const migrationBuild='20261204-store-menu-dismiss-build-188';
   const migrationFeatures='02f2fdd5';
 
   function parse(raw){
