@@ -195,6 +195,23 @@
     submit.type='submit';
     const status=element('p');
     status.setAttribute('role','status');
+    const confirm=element('button','保存したファイルを確認した');
+    confirm.type='button';
+    confirm.className='insight-backup-confirm';
+    let pending=null;
+    confirm.addEventListener('click',()=>{
+      if(!pending)return;
+      try{
+        pending();
+        status.textContent='ファイルの保存確認を記録しました。';
+      }catch(error){
+        status.textContent='ファイルの保存確認を記録できませんでした。';
+      }finally{
+        pending=null;
+        confirm.remove();
+        password.focus();
+      }
+    });
     fields.append(submit);
     form.append(fields,status);
     container.append(form);
@@ -209,18 +226,27 @@
         password.focus();
         return;
       }
+      pending=null;
+      confirm.remove();
       fields.disabled=true;
       status.textContent='バックアップ作成中';
       try{
-        await root.InsightIndexedDBStorageV1.downloadCommittedBackup(passphrase,form);
-        status.textContent='バックアップを作成しました。';
+        const result=await root.InsightIndexedDBStorageV1.downloadCommittedBackup(passphrase,form);
+        pending=result.confirmSaved;
+        if(pending){
+          status.textContent=result.filename+' の保存先を確認してください。';
+          form.append(confirm);
+          confirm.focus();
+        }else{
+          status.textContent='ダウンロードを開始しましたが、保存確認を記録できません。';
+        }
       }catch(error){
         status.textContent=error?.name==='InsightBackupValidationError'?error.message:
           'バックアップを作成できませんでした。';
       }finally{
         passphrase='';
         fields.disabled=false;
-        password.focus();
+        if(!pending)password.focus();
       }
     });
   }

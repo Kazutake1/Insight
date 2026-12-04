@@ -6,7 +6,7 @@ test.beforeEach(async({page})=>{
     if(!location.pathname.endsWith('-fixture'))return;
     window.__INSIGHT_SHELL_VERSION__=build;
     window.__INSIGHT_FEATURE_SIGNATURE__=features;
-  },{build:'20261204-print-preview-build-192',features:'1543d9f7'});
+  },{build:'20261204-backup-status-build-193',features:'e2346163'});
   await page.route(/https:\/\/(www\.jma\.go\.jp|[^/]*api\.open-meteo\.com)\//,route=>route.abort());
 });
 // The fixture server uses HTTP; keep the rest of the shell's CSP in effect.
@@ -3329,13 +3329,23 @@ test('real backup export and restore form verify files, cancel and reopen the co
   const started=page.waitForEvent('download');
   await exportForm.getByRole('button',{name:'バックアップを作成'}).click();
   const download=await started;
-  await expect(page.getByRole('status')).toHaveText('バックアップを作成しました。');
+  await expect(page.getByRole('status')).toHaveText(/Insight_\d{6}_\d{4}\.json の保存先を確認してください。/);
   expect(download.suggestedFilename()).toMatch(/^Insight_\d{6}_\d{4}\.json$/);
   const safety=await fs.readFile(await download.path(),'utf8');
   const decoded=await page.evaluate(({safety,password})=>
     InsightBackupCryptoV1.decrypt(JSON.parse(safety),password),{safety,password});
   expect(decoded.data).toEqual(JSON.parse(seed.raw));
   expect(await committedInput(page)).toEqual({revision:0,snapshot:JSON.parse(seed.raw)});
+  // A newer download (e.g. from another tab) cannot be confirmed by this button.
+  const confirmedBefore=await page.evaluate(()=>{
+    const download=JSON.parse(localStorage.getItem('insight_backup_download_v1'));
+    download.id=download.id==='a'.repeat(32)?'b'.repeat(32):'a'.repeat(32);
+    localStorage.setItem('insight_backup_download_v1',JSON.stringify(download));
+    return localStorage.getItem('insight_backup_confirmed_v1');
+  });
+  await page.getByRole('button',{name:'保存したファイルを確認した',exact:true}).click();
+  await expect(page.getByRole('status')).toHaveText('ファイルの保存確認を記録できませんでした。');
+  expect(await page.evaluate(()=>localStorage.getItem('insight_backup_confirmed_v1'))).toBe(confirmedBefore);
 
   await page.evaluate(()=>mountRecoveryMode('restore'));
   const screen=page.locator('#recoveryFixture');
@@ -3455,7 +3465,7 @@ test('adopted settings opens only isolated backup controls and reloads after res
     page.waitForEvent('download'),
     (async ()=>{
       await dialog.getByRole('button',{name:'バックアップを作成'}).click();
-      await expect(dialog.getByRole('status')).toHaveText('バックアップを作成しました。');
+      await expect(dialog.getByRole('status')).toHaveText(/Insight_\d{6}_\d{4}\.json の保存先を確認してください。/);
     })()
   ]);
   const safety=await fs.readFile(await download.path(),'utf8');
@@ -3534,8 +3544,8 @@ test('a fully restarted browser keeps the adopted revision and holds the legacy 
       const page=context.pages()[0]??await context.newPage();
       await page.goto(url);
       await page.evaluate(()=>{
-        window.__INSIGHT_SHELL_VERSION__='20261204-print-preview-build-192';
-        window.__INSIGHT_FEATURE_SIGNATURE__='1543d9f7';
+        window.__INSIGHT_SHELL_VERSION__='20261204-backup-status-build-193';
+        window.__INSIGHT_FEATURE_SIGNATURE__='e2346163';
       });
       await page.addScriptTag({url:new URL('/insight_indexeddb_storage_v1.js',url).href});
       return {context,page};
@@ -3571,7 +3581,7 @@ async function openLegacyPwaFixture(page){
     contentType:'text/html',body:'<!doctype html><title>Fictional online migration page</title>'
   }));
   await page.route('**/tests/e2e/fixtures/Index.html?insight_migration_probe=*',route=>route.fulfill({
-    contentType:'text/html',body:'<!doctype html><meta name="insight-shell-version" content="20261204-print-preview-build-192">'
+    contentType:'text/html',body:'<!doctype html><meta name="insight-shell-version" content="20261204-backup-status-build-193">'
   }));
   await page.goto(legacyPwaFixture);
   await page.addScriptTag({url:'/insight_indexeddb_storage_v1.js'});
@@ -3796,7 +3806,7 @@ test('cached legacy shell runs with its origin unavailable and adopted startup s
 });
 
 test('migration enforces the pinned environment before and after backup confirmation',async({page})=>{
-  const fixture='/forced-migration-gate-fixture',build='20261204-print-preview-build-192';
+  const fixture='/forced-migration-gate-fixture',build='20261204-backup-status-build-193';
   await page.route('**'+fixture,route=>route.fulfill({
     contentType:'text/html',body:'<!doctype html><title>Fictional forced migration fixture</title>'
   }));
@@ -4649,10 +4659,28 @@ httpsTest('Draft Index rehearses migration, editing and recovery at the release 
   expect(await committedInput(page)).toEqual(beforeRestore);
   await settings.getByLabel('バックアップ用パスワード').fill(password);
   await settings.getByLabel('パスワードの確認').fill(password);
+  const confirmationState=()=>page.evaluate(()=>({
+    last:localStorage.getItem('insight_backup_confirmed_v1'),
+    download:localStorage.getItem('insight_backup_download_v1'),
+    label:document.getElementById('backupDaysLabel').textContent
+  }));
+  const earlier=await confirmationState();
   const [exported]=await Promise.all([page.waitForEvent('download'),
     settings.getByRole('button',{name:'バックアップを作成'}).click()]);
   const safety=await downloaded(exported);
-  await expect(settings.getByRole('status')).toHaveText('バックアップを作成しました。');
+  await expect(settings.getByRole('status')).toHaveText(/Insight_\d{6}_\d{4}\.json の保存先を確認してください。/);
+  const waiting=await confirmationState();
+  expect(waiting.last).toBe(earlier.last);
+  expect(waiting.download).not.toBe(earlier.download);
+  expect(waiting.label).toContain('ダウンロード開始・保存未確認');
+  await settings.getByRole('button',{name:'保存したファイルを確認した',exact:true}).click();
+  await expect(settings.getByRole('status')).toHaveText('ファイルの保存確認を記録しました。');
+  const confirmed=await confirmationState();
+  expect(JSON.parse(confirmed.last)).toMatchObject({
+    id:JSON.parse(waiting.download).id,kind:'normal',confirmation:'user'
+  });
+  expect(confirmed.label).toBe('今日 保存確認（本人申告）');
+  expect(await committedInput(page)).toEqual(beforeRestore);
   await settings.getByRole('button',{name:'閉じる'}).click();
   await page.locator('#restoreBtn').tap();
   await expect(settings).not.toHaveClass(/insight-backup-export/);
