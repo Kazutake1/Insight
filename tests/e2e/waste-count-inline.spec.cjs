@@ -723,12 +723,16 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
     await checkPrintPalette(printed);
     await checkPDFPages(mm,1);
     await page.evaluate(()=>{window.fixturePrintCalled=false;window.dispatchEvent(new Event('afterprint'));});
-    await expect(printRoot).toHaveCount(0);
+    await expect(printRoot).toHaveCount(1);
+    await expect(printed).toHaveCount(1);
+    await expect(page.locator('#app')).toBeHidden();
     await page.emulateMedia({media:'screen'});
+    await expect(printRoot).toBeHidden();
     await page.setViewportSize(originalViewport);
   }
 
   await from.fill('2021-03-20');
+  await expect(printRoot).toHaveCount(0);
   await to.fill('2026-04-20');
   await page.setViewportSize({width:1194,height:834});
   await expect(cards.locator('.sc-day-num').first()).toHaveText(/^2021\/3\/20/);
@@ -760,8 +764,11 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
     expect(longHeadingFits).toBe(true);
     await checkPDFPages(mm);
     await page.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
-    await expect(printRoot).toHaveCount(0);
+    await expect(printRoot).toHaveCount(1);
+    await expect(printed).toHaveCount(1);
+    await expect(page.locator('#app')).toBeHidden();
     await page.emulateMedia({media:'screen'});
+    await expect(printRoot).toBeHidden();
     await page.setViewportSize({width:1194,height:834});
   }
   await page.setViewportSize({width:600,height:834});

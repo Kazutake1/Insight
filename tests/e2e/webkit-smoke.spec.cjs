@@ -499,10 +499,18 @@ test('明細の見出しと印刷ヘッダーを分け、長い店舗名と指�
   await expect(sheet.locator('.sc-day-num')).toHaveCount(62);
   await page.evaluate(()=>{window.print=()=>{};});
   await dialog.getByRole('button',{name:'印刷',exact:true}).click();
-  for(const [width,columns] of [[612,5],[718,5],[896,7],[1047,7]]){
+  const formats=[[612,5],[896,7],[718,5],[1047,7]];
+  for(const [i,[width,columns]] of formats.entries()){
+    // Native print may build a fresh preview after an earlier render's afterprint.
+    // No second click on the app's Print button during orientation changes.
+    if(i>0){
+      await page.emulateMedia({media:'screen'});
+      await page.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
+    }
     await page.setViewportSize({width,height:972});
     await page.emulateMedia({media:'print'});
     await expect(printed).toHaveCount(1);
+    await expect(page.locator('#app')).toBeHidden();
     await expect(printed.locator('.sc-day')).toHaveCount(62);
     const layout=await printed.locator('.sc-print-page').evaluateAll(pages=>pages.map(page=>{
       const name=page.querySelector('.sc-print-store');
@@ -519,7 +527,17 @@ test('明細の見出しと印刷ヘッダーを分け、長い店舗名と指�
       name:storeName,period:'2026/01/01 ～ 2026/03/31',columns,noOverlap:true,breakBefore:index?'page':'auto'
     }));
   }
-  await page.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
+  await page.emulateMedia({media:'screen'});
+  await page.setViewportSize({width:1194,height:834});
+  await expect(printRoot).toBeHidden();
+  await expect(dialog).toBeVisible();
+  await dialog.getByLabel('終了日').fill('2026-01-31');
   await expect(printRoot).toHaveCount(0);
+  await expect(sheet.locator('.sc-print-period')).toHaveText('2026/01/01 ～ 2026/01/31');
+  await dialog.getByRole('button',{name:'印刷',exact:true}).click();
+  await expect(printRoot).toHaveCount(1);
+  await dialog.getByRole('button',{name:'閉じる'}).click();
+  await expect(printRoot).toHaveCount(0);
+  await expect(page.locator('body')).not.toHaveClass(/sc-printing-cards/);
   expect(errors).toEqual([]);
 });
