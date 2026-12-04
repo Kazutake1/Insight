@@ -627,6 +627,8 @@ body.ai-analysis-open .ai-analysis-toggle{display:none;}
   background:var(--surface);border:1px solid var(--border);border-radius:8px;
 }
 .payload-quick-actions > #quickSaveState{text-align:left;justify-self:start;}
+.dark .payload-quick-actions > #quickSaveState.saved{color:#86efac;}
+.dark .payload-quick-actions > #quickSaveState.dirty{color:#fdba74;}
 .payload-quick-actions > button{box-sizing:border-box;min-height:44px;padding:8px 12px;white-space:nowrap;}
 .payload-quick-actions > #quickSaveBtn{margin-top:0;width:124px;}
 .payload-quick-actions > [role="status"]:not(#quickSaveState){grid-column:1/-1;overflow-wrap:anywhere;}

@@ -71,6 +71,7 @@ for(const dark of [false,true]){
     const state=quickBar.locator('#quickSaveState');
     const clear=quickBar.getByRole('button',{name:'クリア',exact:true});
     await expect(state).toHaveText('保存済み');
+    if(dark)await expect(state).toHaveCSS('color','rgb(134, 239, 172)');
     for(const size of [{width:1194,height:834},{width:834,height:1194}]){
       await page.setViewportSize(size);
       const box=await quickBar.evaluate(bar=>{
@@ -103,6 +104,7 @@ for(const dark of [false,true]){
     await page.setViewportSize({width:1194,height:834});
     await memo.fill('架空の店舗メモ');
     await expect(state).toHaveText('未保存');
+    if(dark)await expect(state).toHaveCSS('color','rgb(253, 186, 116)');
     await save.click();
     await expect(page.locator('#quickSaveBtn')).toHaveText('✓ 保存しました');
     await page.reload({waitUntil:'domcontentloaded'});
