@@ -801,6 +801,10 @@
       var storeId,previewRevision=0,previewTimer=null,readyRevision=-1;
       var metrics=['納品','販売','廃棄'];
       function clearPreview(){
+        // The native print UI can render the same document again after
+        // afterprint (for example when the user switches orientation).
+        // Keep this copy until the app's own print preview is invalidated.
+        clearPrintSheet();
         previewRevision++;
         readyRevision=-1;
         if(previewTimer!==null)root.clearTimeout(previewTimer);
@@ -1038,7 +1042,6 @@
         doc.getElementById('scPrintSheet')?.remove();
         doc.body.classList.remove('sc-printing-cards');
       }
-      root.addEventListener('afterprint',clearPrintSheet);
       print.onclick=function(){
         if(!dialog.open||print.disabled||readyRevision!==previewRevision)return;
         if(storeId!==allStores.current){queuePreview();return;}
