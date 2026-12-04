@@ -408,8 +408,27 @@ test('カード印刷のカテゴリーは横一列で、キーボード操作�
   await expect(dialog.getByRole('button',{name:'印刷',exact:true})).toBeDisabled();
   await expect(dialog.getByRole('status')).toHaveText('カテゴリーを選択してください。');
   const last=dialog.getByRole('checkbox',{name:/架空カテゴリー・8/});
+  const measureChip=()=>last.evaluate(input=>{
+    const chip=input.parentElement,name=chip.querySelector('.sc-print-chip-name');
+    const a=chip.getBoundingClientRect(),b=name.getBoundingClientRect();
+    return {
+      width:a.width,height:a.height,
+      centerError:Math.max(Math.abs(a.left+a.width/2-b.left-b.width/2),Math.abs(a.top+a.height/2-b.top-b.height/2)),
+      onlyName:chip.children.length===2&&input.nextElementSibling===name
+    };
+  });
+  const before=await measureChip();
+  expect(before.centerError).toBeLessThan(1);
+  expect(before.onlyName).toBe(true);
   await last.press('Space');
   await expect(last).toBeChecked();
+  const after=await measureChip();
+  expect(after.centerError).toBeLessThan(1);
+  expect(after.onlyName).toBe(true);
+  expect(after.width).toBeCloseTo(before.width);
+  expect(after.height).toBeCloseTo(before.height);
+  await expect(last.locator('..')).toHaveCSS('background-color','rgb(29, 78, 216)');
+  await expect(last.locator('..')).toHaveCSS('color','rgb(255, 255, 255)');
   await expect(dialog.getByText('1件選択',{exact:true})).toBeVisible();
   await expect(dialog.getByRole('status')).toHaveText('選択した期間に保存済みのカードはありません。');
   await dialog.getByRole('button',{name:'閉じる',exact:true}).click();

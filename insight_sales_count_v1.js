@@ -864,9 +864,7 @@
           input.type='checkbox';
           input.value=item.id;
           input.checked=item.id===state.categoryId;
-          var check=el('span','✓','sc-print-chip-check');
-          check.setAttribute('aria-hidden','true');
-          label.append(input,check,el('span',item.name,'sc-print-chip-name'));
+          label.append(input,el('span',item.name,'sc-print-chip-name'));
           return label;
         }));
         updateSelection();
