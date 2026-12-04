@@ -489,8 +489,9 @@ test('明細の見出しと印刷ヘッダーを分け、長い店舗名と指�
   const dialog=page.getByRole('dialog',{name:'納品・販売・廃棄カード'});
   await dialog.getByLabel('開始日').fill('2026-01-01');
   await dialog.getByLabel('終了日').fill('2026-03-31');
-  await dialog.getByLabel('用紙',{exact:true}).selectOption('b5');
-  const sheet=dialog.locator('.sc-print-sheet'),printed=page.locator('#scPrintSheet');
+  await expect(dialog.getByRole('combobox')).toHaveCount(0);
+  const sheet=dialog.locator('.sc-print-sheet'),printRoot=page.locator('#scPrintSheet');
+  const printed=printRoot.locator(':scope > .sc-print-sheet:visible');
   await expect(sheet.locator('.sc-print-store')).toHaveText(storeName);
   await expect(sheet.locator('.sc-print-period')).toHaveText('2026/01/01 ～ 2026/03/31');
   await expect(sheet.locator('h2')).toHaveText('おにぎり');
@@ -498,24 +499,27 @@ test('明細の見出しと印刷ヘッダーを分け、長い店舗名と指�
   await expect(sheet.locator('.sc-day-num')).toHaveCount(62);
   await page.evaluate(()=>{window.print=()=>{};});
   await dialog.getByRole('button',{name:'印刷',exact:true}).click();
-  await page.setViewportSize({width:612,height:972});
-  await page.emulateMedia({media:'print'});
-  await expect(printed).toBeVisible();
-  await expect(printed.locator('.sc-day')).toHaveCount(62);
-  const layout=await printed.locator('.sc-print-page').evaluateAll(pages=>pages.map(page=>{
-    const name=page.querySelector('.sc-print-store');
-    const period=page.querySelector('.sc-print-period');
-    const header=page.querySelector('.sc-print-document-header').getBoundingClientRect();
-    const firstRow=page.querySelector('.sc-print-row').getBoundingClientRect();
-    return {name:name.textContent,period:period.textContent,
-      noOverlap:name.getBoundingClientRect().right<period.getBoundingClientRect().left&&header.bottom<firstRow.top,
-      breakBefore:getComputedStyle(page).breakBefore};
-  }));
-  expect(layout.length).toBeGreaterThan(1);
-  layout.forEach((item,index)=>expect(item).toMatchObject({
-    name:storeName,period:'2026/01/01 ～ 2026/03/31',noOverlap:true,breakBefore:index?'page':'auto'
-  }));
+  for(const [width,columns] of [[612,5],[718,5],[896,7],[1047,7]]){
+    await page.setViewportSize({width,height:972});
+    await page.emulateMedia({media:'print'});
+    await expect(printed).toHaveCount(1);
+    await expect(printed.locator('.sc-day')).toHaveCount(62);
+    const layout=await printed.locator('.sc-print-page').evaluateAll(pages=>pages.map(page=>{
+      const name=page.querySelector('.sc-print-store');
+      const period=page.querySelector('.sc-print-period');
+      const header=page.querySelector('.sc-print-document-header').getBoundingClientRect();
+      const row=page.querySelector('.sc-print-row');
+      return {name:name.textContent,period:period.textContent,
+        columns:getComputedStyle(row).gridTemplateColumns.split(' ').length,
+        noOverlap:name.getBoundingClientRect().right<period.getBoundingClientRect().left&&header.bottom<row.getBoundingClientRect().top,
+        breakBefore:getComputedStyle(page).breakBefore};
+    }));
+    expect(layout.length).toBeGreaterThan(1);
+    layout.forEach((item,index)=>expect(item).toMatchObject({
+      name:storeName,period:'2026/01/01 ～ 2026/03/31',columns,noOverlap:true,breakBefore:index?'page':'auto'
+    }));
+  }
   await page.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
-  await expect(printed).toHaveCount(0);
+  await expect(printRoot).toHaveCount(0);
   expect(errors).toEqual([]);
 });

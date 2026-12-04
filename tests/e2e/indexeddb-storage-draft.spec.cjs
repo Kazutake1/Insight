@@ -6,7 +6,7 @@ test.beforeEach(async({page})=>{
     if(!location.pathname.endsWith('-fixture'))return;
     window.__INSIGHT_SHELL_VERSION__=build;
     window.__INSIGHT_FEATURE_SIGNATURE__=features;
-  },{build:'20261204-print-pages-build-190',features:'b503d36f'});
+  },{build:'20261204-native-print-build-191',features:'89fbd41c'});
   await page.route(/https:\/\/(www\.jma\.go\.jp|[^/]*api\.open-meteo\.com)\//,route=>route.abort());
 });
 // The fixture server uses HTTP; keep the rest of the shell's CSP in effect.
@@ -3534,8 +3534,8 @@ test('a fully restarted browser keeps the adopted revision and holds the legacy 
       const page=context.pages()[0]??await context.newPage();
       await page.goto(url);
       await page.evaluate(()=>{
-        window.__INSIGHT_SHELL_VERSION__='20261204-print-pages-build-190';
-        window.__INSIGHT_FEATURE_SIGNATURE__='b503d36f';
+        window.__INSIGHT_SHELL_VERSION__='20261204-native-print-build-191';
+        window.__INSIGHT_FEATURE_SIGNATURE__='89fbd41c';
       });
       await page.addScriptTag({url:new URL('/insight_indexeddb_storage_v1.js',url).href});
       return {context,page};
@@ -3571,7 +3571,7 @@ async function openLegacyPwaFixture(page){
     contentType:'text/html',body:'<!doctype html><title>Fictional online migration page</title>'
   }));
   await page.route('**/tests/e2e/fixtures/Index.html?insight_migration_probe=*',route=>route.fulfill({
-    contentType:'text/html',body:'<!doctype html><meta name="insight-shell-version" content="20261204-print-pages-build-190">'
+    contentType:'text/html',body:'<!doctype html><meta name="insight-shell-version" content="20261204-native-print-build-191">'
   }));
   await page.goto(legacyPwaFixture);
   await page.addScriptTag({url:'/insight_indexeddb_storage_v1.js'});
@@ -3796,7 +3796,7 @@ test('cached legacy shell runs with its origin unavailable and adopted startup s
 });
 
 test('migration enforces the pinned environment before and after backup confirmation',async({page})=>{
-  const fixture='/forced-migration-gate-fixture',build='20261204-print-pages-build-190';
+  const fixture='/forced-migration-gate-fixture',build='20261204-native-print-build-191';
   await page.route('**'+fixture,route=>route.fulfill({
     contentType:'text/html',body:'<!doctype html><title>Fictional forced migration fixture</title>'
   }));
@@ -4536,9 +4536,8 @@ httpsTest('Draft Index rehearses migration, editing and recovery at the release 
   await printDialog.getByLabel('終了日').fill('2026-11-23');
   await expect(printDialog.getByRole('checkbox',{name:'おにぎり'})).toBeChecked();
   await printDialog.getByRole('checkbox',{name:'サンドイッチ'}).check();
-  await printDialog.getByLabel('用紙',{exact:true}).selectOption('b5');
+  await expect(printDialog.getByRole('combobox')).toHaveCount(0);
   const printSheet=printDialog.locator('.sc-print-sheet');
-  await expect(printSheet).toHaveClass(/sc-print-b5/);
   await expect(printSheet.locator('.sc-print-start > h2')).toHaveText(['おにぎり','サンドイッチ']);
   await expect(printSheet.locator('.sc-print-store')).toHaveText('架空店舗A');
   await expect(printSheet.locator('.sc-print-period')).toHaveText('2026/11/23 ～ 2026/11/23');
@@ -4578,11 +4577,7 @@ httpsTest('Draft Index rehearses migration, editing and recovery at the release 
     })).toMatchObject({noWrap:true,fitsWidth:true,fitsLine:true,dateBetweenTripAndTotal:true});
   }
   await checkPrintLayout();
-  await printDialog.getByLabel('用紙の向き').selectOption('landscape');
-  await expect(printSheet).toHaveClass(/sc-print-landscape/);
   await expect(printDialog.getByRole('button',{name:'印刷',exact:true})).toBeEnabled();
-  expect(await printSheet.locator('.sc-print-row').evaluateAll(rows=>
-    rows.map(row=>getComputedStyle(row).gridTemplateColumns.split(' ').length))).toEqual([7,7]);
   await page.evaluate(value=>document.documentElement.classList.toggle('dark',value),originalDark);
   await page.setViewportSize(originalViewport);
   await printDialog.getByRole('button',{name:'閉じる'}).click();

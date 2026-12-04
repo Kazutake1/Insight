@@ -760,32 +760,9 @@
       dialog.setAttribute('aria-labelledby',heading.id);
       var form=el('form'),controls=el('fieldset',undefined,'sc-print-controls');
       var fields=el('div',undefined,'sc-print-fields');
-      var start=el('input'),end=el('input'),paper=el('select'),orientation=el('select');
+      var start=el('input'),end=el('input');
       start.type=end.type='date';
       start.required=end.required=true;
-      [['a4','A4'],['b5','B5（JIS）']].forEach(function(size){
-        var option=el('option',size[1]);
-        option.value=size[0];
-        paper.append(option);
-      });
-      [['portrait','縦向き'],['landscape','横向き']].forEach(function(choice){
-        var option=el('option',choice[1]);
-        option.value=choice[0];
-        orientation.append(option);
-      });
-      var settingsKey='insight.ui.salesCountPrint.v1';
-      function restorePrintSettings(){
-        paper.value='a4';
-        orientation.value='portrait';
-        try{
-          var settings=JSON.parse(root.localStorage.getItem(settingsKey));
-          if((settings?.paper==='a4'||settings?.paper==='b5')&&
-             (settings.orientation==='portrait'||settings.orientation==='landscape')){
-            paper.value=settings.paper;
-            orientation.value=settings.orientation;
-          }
-        }catch(_){}
-      }
       function field(label,control){
         var wrapper=el('label',label);
         wrapper.append(control);
@@ -793,10 +770,6 @@
       }
       field('開始日',start);
       field('終了日',end);
-      paper.setAttribute('aria-label','用紙');
-      orientation.setAttribute('aria-label','用紙の向き');
-      field('用紙',paper);
-      field('用紙の向き',orientation);
       var categoryGroup=el('fieldset',undefined,'sc-print-categories');
       var categoryTools=el('div',undefined,'sc-print-category-tools');
       var selectAll=el('button','全選択'),selectNone=el('button','全解除'),selectedCount=el('span');
@@ -858,7 +831,6 @@
         storeId=allStores.current;
         start.value=monthPrefix()+'-01';
         end.value=monthPrefix()+'-'+pad(daysInMonth());
-        restorePrintSettings();
         categoryOptions.replaceChildren(...categories().map(function(item){
           var label=el('label'),input=el('input');
           input.type='checkbox';
@@ -892,32 +864,7 @@
           row.append(card);
         });
       }
-      function setSheetLayout(sheet){
-        sheet.classList.toggle('sc-print-b5',paper.value==='b5');
-        sheet.classList.toggle('sc-print-landscape',orientation.value==='landscape');
-      }
-      function onPrintControl(event){
-        if(event.target===paper||event.target===orientation){
-          if(event.type==='change'){
-            try{
-              root.InsightStorage.writeMetadata(settingsKey,JSON.stringify({paper:paper.value,orientation:orientation.value}));
-            }catch(_){}
-          }
-          var sheet=previewArea.firstElementChild;
-          if(!sheet)return;
-          var wasLandscape=sheet.classList.contains('sc-print-landscape');
-          setSheetLayout(sheet);
-          var landscape=orientation.value==='landscape';
-          if(wasLandscape!==landscape){
-            sheet.querySelectorAll(':scope > .sc-print-category').forEach(function(section){
-              var cards=Array.from(section.querySelectorAll('.sc-day'));
-              var firstRowGroup=section.firstElementChild;
-              section.querySelectorAll('.sc-print-row').forEach(function(row){row.remove();});
-              appendRows(section,firstRowGroup,cards,landscape?7:5);
-            });
-          }
-          return;
-        }
+      function onPrintControl(){
         updateSelection();
         queuePreview();
       }
@@ -991,8 +938,7 @@
             return date>=from&&date<=to&&validDateKey(date);
           });
           var sheet=el('div',undefined,'sc-print-sheet');
-          setSheetLayout(sheet);
-          var columns=orientation.value==='landscape'?7:5,monthCache=new Map();
+          var monthCache=new Map();
           snapshot.salesCountManagement.categories.forEach(function(item){
             if(!selected.has(item.id))return;
             var recordedDates=dates.filter(function(date){return counts[date]?.[item.id]||wastes[date]?.[item.id];});
@@ -1004,7 +950,7 @@
             var cards=recordedDates.map(function(date){
               return printableCard(snapshot,item,date,counts[date]?.[item.id],wastes[date]?.[item.id],monthCache);
             });
-            appendRows(section,firstRowGroup,cards,columns);
+            appendRows(section,firstRowGroup,cards,5);
             sheet.append(section);
           });
           if(!sheet.childElementCount){
@@ -1025,16 +971,25 @@
         }
       }
 
-      function paginatePrintSheet(sheet){
+      function paginatePrintSheet(sheet,landscape){
+        if(landscape){
+          sheet.classList.add('sc-print-landscape');
+          sheet.querySelectorAll(':scope > .sc-print-category').forEach(function(section){
+            var cards=Array.from(section.querySelectorAll('.sc-day'));
+            var firstRowGroup=section.firstElementChild;
+            section.querySelectorAll('.sc-print-row').forEach(function(row){row.remove();});
+            appendRows(section,firstRowGroup,cards,7);
+          });
+        }
         var header=sheet.querySelector(':scope > .sc-print-document-header');
         var categories=Array.from(sheet.querySelectorAll(':scope > .sc-print-category'));
         if(!header||!categories.length)return false;
         var measure=el('div',undefined,sheet.className+' sc-print-measure');
         var pages=doc.createDocumentFragment(),page,section,pageHasRows;
-        // Mirroring the named @page sizes in CSS: printable height subtracts two
-        // 10mm margins. Keep an 18mm safety margin for native print engines.
-        var b5=sheet.classList.contains('sc-print-b5'),landscape=sheet.classList.contains('sc-print-landscape');
-        var limit=((landscape?(b5?182:210):(b5?257:297))-38)*96/25.4;
+        // Use JIS B5 as the common minimum for supported stocks; CSS selects
+        // the matching variant from actual print-area width, not window size.
+        // The limit reserves two 10mm page margins plus 18mm for print engines.
+        var limit=((landscape?182:257)-38)*96/25.4;
         measure.setAttribute('aria-hidden','true');
         measure.inert=true;
         doc.body.append(measure);
@@ -1087,15 +1042,18 @@
       print.onclick=function(){
         if(!dialog.open||print.disabled||readyRevision!==previewRevision)return;
         if(storeId!==allStores.current){queuePreview();return;}
-        var sheet=previewArea.firstElementChild?.cloneNode(true);
-        if(!sheet)return;
+        var previewSheet=previewArea.firstElementChild;
+        if(!previewSheet)return;
         clearPrintSheet();
         try{
-          if(!paginatePrintSheet(sheet)){
-            status.textContent='1ページにカードを収められません。用紙や向きを変更してください。';
+          var sheet=el('div');
+          var portrait=previewSheet.cloneNode(true),landscape=previewSheet.cloneNode(true);
+          if(!paginatePrintSheet(portrait,false)||!paginatePrintSheet(landscape,true)){
+            status.textContent='1ページにカードを収められません。期間やカテゴリーを確認してください。';
             return;
           }
           sheet.id='scPrintSheet';
+          sheet.append(portrait,landscape);
           doc.body.append(sheet);
           doc.body.classList.add('sc-printing-cards');
           root.print();
