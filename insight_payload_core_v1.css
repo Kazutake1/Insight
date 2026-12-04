@@ -105,29 +105,45 @@ input[type=number]{-moz-appearance:textfield;}
 .page-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:11px;flex-shrink:0;}
 .page-title{font-size:20px;font-weight:800;color:var(--text);letter-spacing:-0.03em;}
 .header-right{display:flex;gap:8px;align-items:center;}
+/* Share save-button sizing across the four input headers, not today's input. */
+:is(#pageSales,#pageKyaku,#pageHaiki,#pageSalesCount) > .page-header{
+  --entry-save-inline:92px;
+}
+@media(max-width:720px){
+  :is(#pageSales,#pageKyaku,#pageHaiki,#pageSalesCount) > .page-header{--entry-save-inline:82px;}
+}
+:is(#pageSales,#pageKyaku,#pageHaiki,#pageSalesCount) > .page-header > .header-right > .save-btn,
+:is(#pageSales,#pageKyaku,#pageHaiki) > .page-header > .header-right > .clear-btn{
+  appearance:none;-webkit-appearance:none;box-sizing:border-box;min-block-size:36px;
+  white-space:nowrap;padding:6px 8px;font-size:13px;line-height:1.2;
+}
+:is(#pageSales,#pageKyaku,#pageHaiki,#pageSalesCount) > .page-header > .header-right > .save-btn{
+  inline-size:var(--entry-save-inline);flex-shrink:0;
+}
+#pageSalesCount > .page-header{
+  flex-wrap:wrap;gap:8px 12px;
+}
+#pageSalesCount > .page-header > .header-right{margin-inline-start:auto;}
+
 /* Keep month input actions intact when the viewport or split view is narrow. */
 :is(#pageSales,#pageKyaku,#pageHaiki) > .page-header{
   flex-wrap:wrap;gap:8px 12px;align-items:flex-start;
 }
 :is(#pageSales,#pageKyaku,#pageHaiki) > .page-header > .header-right{
-  display:grid;grid-template-columns:auto 70px max-content 92px;align-items:center;
+  display:grid;grid-template-columns:auto 70px max-content var(--entry-save-inline);align-items:center;
   gap:6px 8px;margin-inline-start:auto;
 }
 :is(#pageSales,#pageKyaku,#pageHaiki) .header-right > .saved-msg{
   grid-area:1/1;white-space:nowrap;
 }
-:is(#pageSales,#pageKyaku,#pageHaiki) .header-right > button{
-  appearance:none;-webkit-appearance:none;box-sizing:border-box;inline-size:100%;min-block-size:36px;
-  white-space:nowrap;padding:6px 8px;font-size:13px;line-height:1.2;
-}
-:is(#pageSales,#pageKyaku,#pageHaiki) .header-right > .clear-btn{grid-area:1/2;}
+:is(#pageSales,#pageKyaku,#pageHaiki) .header-right > .clear-btn{grid-area:1/2;inline-size:100%;}
 :is(#pageSales,#pageKyaku,#pageHaiki) .header-right > .input-save-state{
   grid-area:1/3;min-inline-size:4.5em;
 }
 :is(#pageSales,#pageKyaku,#pageHaiki) .header-right > .save-btn{grid-area:1/4;}
 @media(max-width:720px){
   :is(#pageSales,#pageKyaku,#pageHaiki) > .page-header > .header-right{
-    grid-template-columns:62px max-content 82px;
+    grid-template-columns:62px max-content var(--entry-save-inline);
   }
   :is(#pageSales,#pageKyaku,#pageHaiki) .header-right > .clear-btn{grid-area:1/1;}
   :is(#pageSales,#pageKyaku,#pageHaiki) .header-right > .input-save-state{grid-area:1/2;}

@@ -89,3 +89,31 @@ for(const dark of [false,true]){
     }
   });
 }
+
+for(const dark of [false,true]){
+  test(`4つの入力ページの保存するボタンは同じ寸法（${dark?'ダーク':'ライト'}）`,async({page,browserName})=>{
+    await page.addInitScript(value=>localStorage.setItem('insight_dark',value?'1':'0'),dark);
+    if(browserName==='webkit')await page.route('**/Index.html*',async route=>{
+      const response=await route.fetch();
+      await route.fulfill({response,body:(await response.text()).replace(/;?\s*upgrade-insecure-requests/g,'')});
+    });
+    await page.goto('/Index.html');
+    const screens=[['#nav2','#pageSales'],['#nav3','#pageKyaku'],['#nav4','#pageHaiki'],['#navSalesCount','#pageSalesCount']];
+    for(const viewport of [{width:1194,height:834},{width:834,height:1194},{width:507,height:834}]){
+      await page.setViewportSize(viewport);
+      for(const [nav,screen] of screens){
+        await page.locator(nav).click();
+        const header=page.locator(screen+' > .page-header');
+        const save=header.getByRole('button',{name:'保存する',exact:true});
+        await expect(save).toHaveCSS('font-size','13px');
+        await expect(save).toHaveCSS('white-space','nowrap');
+        const actual=await save.boundingBox(), bounds=await header.boundingBox();
+        const status=await header.getByText('保存済み',{exact:true}).boundingBox();
+        expect([actual.width,actual.height],`${screen} at ${viewport.width}px`).toEqual([viewport.width<=720?82:92,36]);
+        expect(actual.x+actual.width).toBeLessThanOrEqual(bounds.x+bounds.width+1);
+        expect(status.x+status.width).toBeLessThan(actual.x);
+        if(screen==='#pageSalesCount')await expect(save).toBeDisabled();
+      }
+    }
+  });
+}
