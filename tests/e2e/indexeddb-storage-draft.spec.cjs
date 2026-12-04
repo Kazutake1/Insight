@@ -1614,6 +1614,21 @@ test('management preview saves a store rename, add and delete as separate revisi
   const open=()=>page.locator('#storeMenuBtn').click();
   const status=page.locator('#storeSel + [role=status]');
 
+  const original=await committedInput(page);
+  await open();
+  await expect(menu).toBeVisible();
+  await menu.evaluate(el=>el.click());
+  await expect(menu).toBeVisible();
+  await page.locator('#main').click({position:{x:220,y:200}});
+  await expect(menu).toBeHidden();
+  await open();
+  await open();
+  await expect(menu).toBeHidden();
+  await open();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  expect(await committedInput(page)).toEqual(original);
+
   await open();
   page.once('dialog',dialog=>dialog.accept('架空の名称変更'));
   await menu.getByRole('button',{name:/店舗名を変更/}).click();
