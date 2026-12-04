@@ -909,7 +909,7 @@
           setSheetLayout(sheet);
           var landscape=orientation.value==='landscape';
           if(wasLandscape!==landscape){
-            Array.from(sheet.children).forEach(function(section){
+            sheet.querySelectorAll(':scope > .sc-print-category').forEach(function(section){
               var cards=Array.from(section.querySelectorAll('.sc-day'));
               var firstRowGroup=section.firstElementChild;
               section.querySelectorAll('.sc-print-row').forEach(function(row){row.remove();});
@@ -999,7 +999,7 @@
             if(!recordedDates.length)return;
             var section=el('section',undefined,'sc-print-category');
             var firstRowGroup=el('div',undefined,'sc-print-start');
-            firstRowGroup.append(el('h2',source.name+' ／ '+item.name));
+            firstRowGroup.append(el('h2',item.name));
             section.append(firstRowGroup);
             var cards=recordedDates.map(function(date){
               return printableCard(snapshot,item,date,counts[date]?.[item.id],wastes[date]?.[item.id],monthCache);
@@ -1013,6 +1013,11 @@
           }
           if(!current())return;
           status.textContent=sheet.childElementCount<selected.size?'保存済みのカードのみ表示':'';
+          var printHeader=el('header',undefined,'sc-print-document-header');
+          printHeader.append(el('strong',source.name,'sc-print-store'),
+            el('span',from.replace(/-/g,'/')+' ～ '+to.replace(/-/g,'/'),'sc-print-period'));
+          if(Array.from(printHeader.firstElementChild.textContent).length>28)sheet.classList.add('sc-print-long-header');
+          sheet.prepend(printHeader);
           previewArea.append(sheet);
           readyRevision=revision;
           print.disabled=false;

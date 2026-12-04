@@ -490,7 +490,9 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
 
   await to.fill('2026-02-05');
   const sheet=dialog.locator('.sc-print-sheet'),cards=sheet.locator('.sc-day');
-  await expect(sheet.locator('h2')).toHaveText(['架空店舗A ／ おにぎり']);
+  await expect(sheet.locator('h2')).toHaveText(['おにぎり']);
+  await expect(sheet.locator('.sc-print-store')).toHaveText('架空店舗A');
+  await expect(sheet.locator('.sc-print-period')).toHaveText('2026/01/31 ～ 2026/02/05');
   await expect(cards.locator('.sc-day-num')).toHaveText([
     /^2026\/1\/31/,/^2026\/2\/1/,/^2026\/2\/2/,/^2026\/2\/3/,/^2026\/2\/4/,/^2026\/2\/5/
   ]);
@@ -510,7 +512,7 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
   await expect(print).toBeDisabled();
   await expect(sheet).toHaveCount(0);
   const sections=sheet.locator('.sc-print-category');
-  await expect(sections.locator('h2')).toHaveText(['架空店舗A ／ おにぎり','架空店舗A ／ サンドイッチ']);
+  await expect(sections.locator('h2')).toHaveText(['おにぎり','サンドイッチ']);
   await expect(sections.nth(0).locator('.sc-day')).toHaveCount(6);
   await expect(sections.nth(1).locator('.sc-day-num')).toHaveText(/^2026\/1\/31/);
   await expect(sections.nth(1).locator('.sc-delivery-row .sc-print-value').first()).toHaveText('77');
@@ -595,6 +597,8 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
         mark(row.querySelector('.sc-day-num'),'row-'+index+'-start');
         mark(row.querySelector('.sc-day:last-child .sc-total-waste span'),'row-'+index+'-end');
       });
+      mark(sheet.querySelector('.sc-print-store'),'header-store');
+      mark(sheet.querySelector('.sc-print-period'),'header-period');
       const starts=[...sheet.querySelectorAll('.sc-print-start')];
       starts.forEach((start,index)=>mark(start.querySelector('h2'),'category-'+index));
       return {rowCount:rows.length,firstRows:starts.map(start=>rows.indexOf(start.querySelector('.sc-print-row')))};
@@ -623,12 +627,30 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
     if(pageCount===1)expect(pages).toHaveLength(1);
     else expect(pages.length).toBeGreaterThan(1);
     const markerPages=new Map();
+    const marksByPage=pages.map(()=>[]);
     pages.forEach((pageObject,index)=>{
       const refs=pageObject.match(/\/Annots\s*\[([^\]]*)\]/)?.[1]??'';
       for(const [,id] of refs.matchAll(/(\d+) 0 R/g)){
-        const marker=objects.get(id)?.match(/example\.invalid\/insight-print\/([a-z0-9-]+)/)?.[1];
-        if(marker)markerPages.set(marker,index);
+        const annotation=objects.get(id);
+        const marker=annotation?.match(/example\.invalid\/insight-print\/([a-z0-9-]+)/)?.[1];
+        if(marker){
+          markerPages.set(marker,index);
+          const rect=annotation.match(/\/Rect\s*\[([^\]]+)\]/)?.[1].trim().split(/\s+/).map(Number);
+          expect(rect,marker).toHaveLength(4);
+          marksByPage[index].push({marker,rect});
+        }
       }
+    });
+    marksByPage.forEach((marks,index)=>{
+      const store=marks.find(mark=>mark.marker==='header-store');
+      const period=marks.find(mark=>mark.marker==='header-period');
+      const rows=marks.filter(mark=>/^row-\d+-start$/.test(mark.marker));
+      expect(store,'店舗名 page '+(index+1)).toBeDefined();
+      expect(period,'期間 page '+(index+1)).toBeDefined();
+      expect(rows.length,'カードのない余白ページ').toBeGreaterThan(0);
+      expect(store.rect[2]).toBeLessThan(period.rect[0]);
+      const rowTop=Math.max(...rows.map(({rect})=>rect[3]));
+      expect(Math.min(store.rect[1],period.rect[1])).toBeGreaterThan(rowTop);
     });
     const pageOf=marker=>{
       const result=markerPages.get(marker);
@@ -758,7 +780,7 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
   await from.fill('2026-01-31');
   await to.fill('2026-02-01');
   await noodles.check();
-  await expect(sections.locator('h2')).toHaveText(['架空店舗A ／ おにぎり','架空店舗A ／ サンドイッチ']);
+  await expect(sections.locator('h2')).toHaveText(['おにぎり','サンドイッチ']);
   await expect(dialog.getByRole('status')).toHaveText('保存済みのカードのみ表示');
   await from.fill('2026-05-01');
   await to.fill('2026-05-01');
