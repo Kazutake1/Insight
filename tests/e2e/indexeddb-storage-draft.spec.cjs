@@ -6,7 +6,7 @@ test.beforeEach(async({page})=>{
     if(!location.pathname.endsWith('-fixture'))return;
     window.__INSIGHT_SHELL_VERSION__=build;
     window.__INSIGHT_FEATURE_SIGNATURE__=features;
-  },{build:'20261204-store-menu-dismiss-build-186',features:'50f48baa'});
+  },{build:'20261204-store-menu-dismiss-build-188',features:'02f2fdd5'});
   await page.route(/https:\/\/(www\.jma\.go\.jp|[^/]*api\.open-meteo\.com)\//,route=>route.abort());
 });
 // The fixture server uses HTTP; keep the rest of the shell's CSP in effect.
@@ -3534,8 +3534,8 @@ test('a fully restarted browser keeps the adopted revision and holds the legacy 
       const page=context.pages()[0]??await context.newPage();
       await page.goto(url);
       await page.evaluate(()=>{
-        window.__INSIGHT_SHELL_VERSION__='20261204-store-menu-dismiss-build-186';
-        window.__INSIGHT_FEATURE_SIGNATURE__='50f48baa';
+        window.__INSIGHT_SHELL_VERSION__='20261204-store-menu-dismiss-build-188';
+        window.__INSIGHT_FEATURE_SIGNATURE__='02f2fdd5';
       });
       await page.addScriptTag({url:new URL('/insight_indexeddb_storage_v1.js',url).href});
       return {context,page};
@@ -3571,7 +3571,7 @@ async function openLegacyPwaFixture(page){
     contentType:'text/html',body:'<!doctype html><title>Fictional online migration page</title>'
   }));
   await page.route('**/tests/e2e/fixtures/Index.html?insight_migration_probe=*',route=>route.fulfill({
-    contentType:'text/html',body:'<!doctype html><meta name="insight-shell-version" content="20261204-store-menu-dismiss-build-186">'
+    contentType:'text/html',body:'<!doctype html><meta name="insight-shell-version" content="20261204-store-menu-dismiss-build-188">'
   }));
   await page.goto(legacyPwaFixture);
   await page.addScriptTag({url:'/insight_indexeddb_storage_v1.js'});
@@ -3796,7 +3796,7 @@ test('cached legacy shell runs with its origin unavailable and adopted startup s
 });
 
 test('migration enforces the pinned environment before and after backup confirmation',async({page})=>{
-  const fixture='/forced-migration-gate-fixture',build='20261204-store-menu-dismiss-build-186';
+  const fixture='/forced-migration-gate-fixture',build='20261204-store-menu-dismiss-build-188';
   await page.route('**'+fixture,route=>route.fulfill({
     contentType:'text/html',body:'<!doctype html><title>Fictional forced migration fixture</title>'
   }));
@@ -4476,13 +4476,15 @@ httpsTest('Draft Index rehearses migration, editing and recovery at the release 
         const categories=dialog.querySelector('.sc-print-categories');
         const labels=Array.from(fields.querySelectorAll('label'),node=>node.getBoundingClientRect());
         const controls=[...dialog.querySelectorAll('.sc-print-fields input,select,button,.sc-print-category-options label')];
+        const header=dialog.querySelector('.sc-print-header');
         return {
           offset:Math.max(Math.abs(bounds.left+bounds.width/2-innerWidth/2),
             Math.abs(bounds.top+bounds.height/2-innerHeight/2)),
           fits:bounds.width<innerWidth&&bounds.height<innerHeight&&dialog.scrollWidth===dialog.clientWidth,
           spacing:labels.slice(1).every((label,i)=>label.left-labels[i].right>=8)&&
             categories.getBoundingClientRect().top-fields.getBoundingClientRect().bottom>=8&&
-            actions.getBoundingClientRect().top-categories.getBoundingClientRect().bottom>=8,
+            actions.getBoundingClientRect().bottom<=header.getBoundingClientRect().bottom&&
+            fields.getBoundingClientRect().top-header.getBoundingClientRect().bottom>=8,
           touch:controls.every(node=>node.getBoundingClientRect().height>=44),
           readable:style.color!==style.backgroundColor
         };
@@ -4494,10 +4496,38 @@ httpsTest('Draft Index rehearses migration, editing and recovery at the release 
   await checkPrintLayout();
   await printDialog.getByLabel('開始日').fill('2026-11-23');
   await printDialog.getByLabel('終了日').fill('2026-11-23');
+  // Hold an in-flight print read. A more recent empty range wins even if the old read resolves last.
+  await page.evaluate(()=>{
+    const api=window.InsightIndexedDBSalesInputPreviewV1;
+    window.originalPrintReader=api;
+    window.blockNextPrintRead=true;
+    window.InsightIndexedDBSalesInputPreviewV1={...api,readCommittedView:async()=>{
+      if(!window.blockNextPrintRead)return api.readCommittedView();
+      window.blockNextPrintRead=false;
+      const old=await api.readCommittedView();
+      await new Promise(resolve=>{window.releasePrintRead=resolve;});
+      return old;
+    }};
+  });
+  await printDialog.getByLabel('終了日').fill('2026-11-24');
+  await page.waitForFunction(()=>typeof window.releasePrintRead==='function');
+  const printButton=printDialog.getByRole('button',{name:'印刷',exact:true});
+  await expect(printButton).toBeDisabled();
+  await printDialog.getByLabel('開始日').fill('2026-11-25');
+  await printDialog.getByLabel('終了日').fill('2026-11-25');
+  await expect(printDialog.getByRole('status')).toHaveText('選択した期間に保存済みのカードはありません。');
+  await page.evaluate(async()=>{
+    window.releasePrintRead();
+    await new Promise(resolve=>setTimeout(resolve,0));
+    window.InsightIndexedDBSalesInputPreviewV1=window.originalPrintReader;
+  });
+  await expect(printButton).toBeDisabled();
+  await expect(printDialog.locator('.sc-print-sheet')).toHaveCount(0);
+  await printDialog.getByLabel('開始日').fill('2026-11-23');
+  await printDialog.getByLabel('終了日').fill('2026-11-23');
   await expect(printDialog.getByRole('checkbox',{name:'おにぎり'})).toBeChecked();
   await printDialog.getByRole('checkbox',{name:'サンドイッチ'}).check();
   await printDialog.getByLabel('用紙',{exact:true}).selectOption('b5');
-  await printDialog.getByRole('button',{name:'プレビュー'}).click();
   const printSheet=printDialog.locator('.sc-print-sheet');
   await expect(printSheet).toHaveClass(/sc-print-b5/);
   await expect(printSheet.locator('.sc-print-start > h2')).toHaveText(['架空店舗A ／ おにぎり','架空店舗A ／ サンドイッチ']);
