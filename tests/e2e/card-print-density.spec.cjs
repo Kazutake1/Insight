@@ -38,7 +38,7 @@ test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの
   await expect(dialog.locator('.sc-print-preview .sc-day')).toHaveCount(cardCount);
   await dialog.getByRole('button',{name:'印刷',exact:true}).click();
   const visible=page.locator('#scPrintSheet > .sc-print-sheet:visible');
-  const formats=landscape?[{width:1047,height:718},{width:896,height:612}]:[{width:718,height:1047},{width:612,height:896}];
+  const formats=landscape?[{width:1039,height:711},{width:888,height:605}]:[{width:711,height:1039},{width:605,height:888}];
   for(const [i,{width,height}] of formats.entries()){
     await page.setViewportSize({width,height});
     await page.emulateMedia({media:'print'});
@@ -57,14 +57,14 @@ test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの
         group.querySelector('.sc-print-row').getBoundingClientRect().top),
       categoryGap:parseFloat(getComputedStyle(node.querySelectorAll('.sc-print-category')[1]).marginTop),
       rowGap:parseFloat(getComputedStyle(node.querySelector('.sc-print-row')).marginTop),
+      cardGap:parseFloat(getComputedStyle(node.querySelector('.sc-print-row')).columnGap),
       clip:[...node.querySelectorAll('.sc-day,.sc-print-value')].some(card=>
         card.scrollWidth>card.clientWidth+1||card.scrollHeight>card.clientHeight+1)
     }));
     expect(layout.perRow).toEqual(names.map(()=>columns));
-    if(!landscape){
-      expect(layout.categoryGap).toBeCloseTo(i===0?3*96/25.4:3,1);
-      expect(layout.rowGap).toBe(i===0?7:4);
-    }
+    expect(layout.cardGap).toBe(7);
+    expect(layout.categoryGap).toBeCloseTo(landscape?3:i===0?3.3*96/25.4:4,1);
+    expect(layout.rowGap).toBe(landscape?4:i===0?8:5);
     expect(layout.headingsClear).toBe(true);
     expect(layout.clip).toBe(false);
     expect(layout.bottom).toBeLessThan(height);

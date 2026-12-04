@@ -993,9 +993,9 @@
         var maxRows=landscape?4:5;
         // Use JIS B5 as the common minimum for supported stocks; CSS selects
         // the matching variant from actual print-area width, not window size.
-        // Keep both 10mm margins and a buffer on the shortest supported paper.
+        // Keep both 11mm margins and a buffer on the shortest supported paper.
         // Portrait has room to keep the original larger reserve.
-        var limit=(landscape?157:219)*96/25.4;
+        var limit=(landscape?156.5:217)*96/25.4;
         measure.setAttribute('aria-hidden','true');
         measure.inert=true;
         doc.body.append(measure);

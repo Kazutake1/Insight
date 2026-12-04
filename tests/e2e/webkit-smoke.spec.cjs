@@ -499,7 +499,7 @@ test('明細の見出しと印刷ヘッダーを分け、長い店舗名と指�
   await expect(sheet.locator('.sc-day-num')).toHaveCount(62);
   await page.evaluate(()=>{window.print=()=>{};});
   await dialog.getByRole('button',{name:'印刷',exact:true}).click();
-  const formats=[[612,5],[896,7],[718,5],[1047,7]];
+  const formats=[[605,5],[888,7],[711,5],[1039,7]];
   for(const [i,[width,columns]] of formats.entries()){
     // Native print may build a fresh preview after an earlier render's afterprint.
     // No second click on the app's Print button during orientation changes.

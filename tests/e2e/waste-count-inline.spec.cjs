@@ -668,10 +668,10 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
     expected.firstRows.forEach((row,index)=>expect(pageOf('category-'+index)).toBe(pageOf('row-'+row+'-start')));
   }
   const layouts=[
-    {width:718,mm:[210,297],columns:5},
-    {width:612,mm:[182,257],columns:5},
-    {width:1047,mm:[297,210],columns:7},
-    {width:896,mm:[257,182],columns:7}
+    {width:711,mm:[210,297],columns:5},
+    {width:605,mm:[182,257],columns:5},
+    {width:1039,mm:[297,210],columns:7},
+    {width:888,mm:[257,182],columns:7}
   ];
   for(const {width,mm,columns} of layouts){
     await expect(print).toBeEnabled();
@@ -685,7 +685,7 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
     await page.evaluate(()=>document.documentElement.classList.remove('dark'));
     await print.click();
     expect(await page.evaluate(()=>window.fixturePrintCalled)).toBe(true);
-    // A4 and JIS B5 with 10mm side margins, in CSS pixels.
+    // A4 and JIS B5 with 11mm side margins, in CSS pixels.
     await page.setViewportSize({width,height:1046});
     await page.emulateMedia({media:'print'});
     await expect(printed.locator('.sc-day')).toHaveCount(7);
@@ -717,7 +717,7 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
       };
     });
     expect(printLayout).toMatchObject({
-      name:'insightSalesCards',size:'auto',margin:'10mm',columns,categoryStarts:['auto','auto'],keepRows:true,keepHeadings:true,
+      name:'insightSalesCards',size:'auto',margin:'11mm',columns,categoryStarts:['auto','auto'],keepRows:true,keepHeadings:true,
       tripLabels:['1便','2便','3便'],aligned:true,wrapped:false,fits:true
     });
     await expect(page.locator('#app')).toBeHidden();

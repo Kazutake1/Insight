@@ -1864,39 +1864,45 @@ body.ai-analysis-open #main{margin-right:0!important}
 .sc-print-sheet.sc-print-landscape :is(.sc-print-label,.sc-print-value){padding-block:1px}
 .sc-print-page .sc-print-document-header{margin-bottom:6px}
 #scPrintSheet{display:none}
-.sc-print-measure{--sc-print-preview-width:162mm;display:block;position:fixed;top:0;left:-100000px;width:var(--sc-print-preview-width);visibility:hidden;pointer-events:none}
-.sc-print-measure.sc-print-landscape{--sc-print-preview-width:237mm}
+.sc-print-measure{--sc-print-preview-width:160mm;display:block;position:fixed;top:0;left:-100000px;width:var(--sc-print-preview-width);visibility:hidden;pointer-events:none}
+.sc-print-measure.sc-print-landscape{--sc-print-preview-width:235mm}
 .sc-print-page{display:flow-root}
 .sc-print-page .sc-print-document-header{color:#111;font-size:11px}
 .sc-print-page .sc-print-category+.sc-print-category{margin-top:16px}
 /* Preserve a separate category heading for every group without losing a row. */
-.sc-print-sheet.sc-print-landscape .sc-print-page .sc-print-category+.sc-print-category{margin-top:2px}
+.sc-print-sheet.sc-print-landscape .sc-print-page .sc-print-category+.sc-print-category{margin-top:3px}
 .sc-print-sheet.sc-print-landscape .sc-print-page h2{font-size:14px;line-height:1}
-.sc-print-sheet.sc-print-landscape .sc-print-page .sc-print-document-header{margin-bottom:4px}
+.sc-print-sheet.sc-print-landscape .sc-print-page .sc-print-document-header{margin-bottom:5px}
 .sc-print-sheet.sc-print-landscape .sc-history-weather{margin-block:0}
-.sc-print-sheet.sc-print-landscape .sc-print-page .sc-print-row{margin-top:3px}
+.sc-print-sheet.sc-print-landscape .sc-print-page .sc-print-row{margin-top:4px}
 /* Keep five even when every portrait row has its own short category title. */
-.sc-print-sheet:not(.sc-print-landscape) .sc-print-page .sc-print-category+.sc-print-category{margin-top:3px}
+.sc-print-sheet:not(.sc-print-landscape) .sc-print-page .sc-print-category+.sc-print-category{margin-top:4px}
 .sc-print-sheet:not(.sc-print-landscape) .sc-print-page h2{font-size:14px;line-height:1.05}
-.sc-print-sheet:not(.sc-print-landscape) .sc-print-page .sc-print-document-header{margin-bottom:4px}
+.sc-print-sheet:not(.sc-print-landscape) .sc-print-page .sc-print-document-header{margin-bottom:5px}
 .sc-print-sheet:not(.sc-print-landscape) .sc-print-page .sc-history-weather{margin-block:0 1px}
-.sc-print-sheet:not(.sc-print-landscape) .sc-print-page .sc-print-row{margin-top:4px}
-@page insightSalesCards{size:auto;margin:10mm}
+.sc-print-sheet:not(.sc-print-landscape) .sc-print-page .sc-print-row{margin-top:5px}
+.sc-print-page .sc-print-row{column-gap:7px}
+@page insightSalesCards{size:auto;margin:11mm}
 @media print{
   html:has(body.sc-printing-cards),body.sc-printing-cards{height:auto;overflow:visible;background:#fff}
   body.sc-printing-cards>*:not(#scPrintSheet){display:none!important}
   body.sc-printing-cards>#scPrintSheet{display:block;page:insightSalesCards;padding:0;container:sc-card-paper / inline-size}
   #scPrintSheet .sc-print-page+.sc-print-page{break-before:page;page-break-before:always}
   #scPrintSheet>.sc-print-landscape{display:none}
-  /* A4 portrait (190mm usable) has more vertical room than JIS B5 portrait (162mm). */
-  @container sc-card-paper (min-width:176mm) and (width < 221mm){
-    #scPrintSheet>.sc-print-sheet:not(.sc-print-landscape) .sc-print-page .sc-print-category+.sc-print-category{margin-top:3mm}
-    #scPrintSheet>.sc-print-sheet:not(.sc-print-landscape) .sc-print-page .sc-print-row{margin-top:7px}
+  /* A4 portrait (188mm usable) has more vertical room than JIS B5 portrait (160mm). */
+  @container sc-card-paper (min-width:176mm) and (width < 214mm){
+    #scPrintSheet>.sc-print-sheet:not(.sc-print-landscape) .sc-print-page .sc-print-category+.sc-print-category{margin-top:3.3mm}
+    #scPrintSheet>.sc-print-sheet:not(.sc-print-landscape) .sc-print-page .sc-print-row{margin-top:8px}
   }
-  /* 221mm lies between A4 portrait (190mm) and JIS B5 landscape (237mm). */
-  @container sc-card-paper (min-width:221mm){
+  /* 214mm lies between A4 portrait (188mm) and JIS B5 landscape (235mm). */
+  @container sc-card-paper (min-width:214mm){
     #scPrintSheet>.sc-print-sheet:not(.sc-print-landscape){display:none}
     #scPrintSheet>.sc-print-landscape{display:block}
+  }
+  /* Keep the margins and four intact rows on the smaller landscape sheet. */
+  @container sc-card-paper (min-width:214mm) and (width < 250mm){
+    #scPrintSheet>.sc-print-landscape .sc-day{padding-block:1px}
+    #scPrintSheet>.sc-print-landscape .sc-totals{padding-top:1px}
   }
   #scPrintSheet .sc-print-start,#scPrintSheet .sc-print-row{break-inside:avoid;page-break-inside:avoid}
 }
