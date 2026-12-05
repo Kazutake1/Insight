@@ -154,7 +154,7 @@ input[type=number]{-moz-appearance:textfield;}
 }
 
 /* Store selector */
-.store-sel-wrap{display:flex;align-items:center;gap:5px;margin-bottom:16px;padding:0 2px;}
+.store-sel-wrap{position:relative;display:flex;align-items:center;gap:5px;margin-bottom:16px;padding:0 2px;}
 .store-sel{flex:1;padding:7px 10px;border-radius:10px;border:0.5px solid var(--border);
   background:var(--surface2);color:var(--text);font-size:12px;font-weight:600;
   font-family:inherit;outline:none;cursor:pointer;-webkit-appearance:none;}
@@ -162,9 +162,11 @@ input[type=number]{-moz-appearance:textfield;}
 .store-menu-btn{width:30px;height:30px;border-radius:10px;border:0.5px solid var(--border);
   background:var(--surface2);color:var(--text3);font-size:15px;font-weight:600;cursor:pointer;
   display:flex;align-items:center;justify-content:center;flex-shrink:0;}
-/* Keep the existing trigger above the open panel, including on IndexedDB input screens. */
-#sidebar:has(#storeMenu.is-open) #storeMenuBtn{position:relative;z-index:51}
-.store-menu{position:absolute;left:13px;z-index:50;background:var(--surface);
+/* Anchor the panel to the row so it cannot cover the trigger or selector. */
+.store-menu-close-icon{display:none}
+.store-sel-wrap:has(> #storeMenu.is-open:not(.insight-weather-menu-hidden)) .store-menu-open-icon{display:none}
+.store-sel-wrap:has(> #storeMenu.is-open:not(.insight-weather-menu-hidden)) .store-menu-close-icon{display:inline}
+.store-menu{position:absolute;top:calc(100% + 6px);left:0;z-index:50;background:var(--surface);
   border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,0.12);
   padding:6px;min-width:170px;border:0.5px solid var(--border);}
 .store-menu-item{display:flex;align-items:center;gap:8px;padding:10px 12px;

@@ -25,7 +25,7 @@
 
 <title>Insight</title>
 <link rel="stylesheet" href="./insight_report_preview_v1.css?v=20261021-csp-events-payload-1">
-<link rel="stylesheet" href="./insight_payload_core_v1.css?v=20261204-card-print-layout-1">
+<link rel="stylesheet" href="./insight_payload_core_v1.css?v=20261205-store-menu-anchor-1">
 <link rel="stylesheet" href="./insight_input_day_nav_v1.css?v=20261202-input-save-labels-1">
 <link rel="stylesheet" href="./insight_backup_password_v1.css?v=20261125-input-backup-1">
 </head>
@@ -36,9 +36,9 @@
     <!-- 店舗セレクター -->
     <div class="store-sel-wrap">
       <select id="storeSel" class="store-sel"></select>
-      <button class="store-menu-btn" id="storeMenuBtn">⋯</button>
+      <button type="button" class="store-menu-btn" id="storeMenuBtn" aria-label="店舗メニュー" aria-controls="storeMenu"><span class="store-menu-open-icon" aria-hidden="true">⋯</span><span class="store-menu-close-icon" aria-hidden="true">×</span></button>
+      <div id="storeMenu" class="store-menu"></div>
     </div>
-    <div id="storeMenu" class="store-menu"></div>
     <div class="nav-list">
       <button class="nav-btn quick active" id="nav0">
         <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>今日の入力
