@@ -35,7 +35,7 @@ var orderedFeatureLoads=[
   './insight_backup_guard_v1.js?v=20261204-backup-status-1',
   './insight_data_health_v1.js?v=20261128-daily-wording-1',
   './insight_prediction_data_health_v1.js?v=20261129-settings-details-1',
-  './insight_waste_insights_v1.js?v=20261202-waste-cutoff-1',
+  './insight_waste_insights_v1.js?v=20261206-waste-ranking-labels-1',
   './insight_dashboard_year_fix_v1.js?v=20261011-waste-inline-year-warning-1',
   './insight_kyaku_insights_v1.js?v=20261202-ai-month-nav-1',
   './insight_sales_insights_v1.js?v=20261202-ai-month-nav-1',
@@ -151,7 +151,7 @@ async function start(){
   if(!workers||workers.controller||await workers.getRegistration(location.href))
     throw new Error('旧版のキャッシュ状態を確認できないため、起動と保存を停止しています。');
   await Promise.all([
-    import('./insight_indexeddb_storage_v1.js?v=20261205-ai-checks-title-1'),
+    import('./insight_indexeddb_storage_v1.js?v=20261206-waste-ranking-labels-1'),
     import('./insight_indexeddb_migration_preview_v1.js?v=20261129-first-start-161'),
     import('./draft/insight_indexeddb_candidate_v1.js?v=20261204-backup-dialog-close-1')
   ]);

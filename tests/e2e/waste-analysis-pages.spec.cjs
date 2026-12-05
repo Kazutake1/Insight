@@ -76,9 +76,19 @@ test('廃棄分析の3面は保存済み実績を読み込み、カード寸法�
   await expect(legend.locator('.donut-val')).toHaveText(['50.0%','50.0%']);
   const initial=await card.boundingBox();
   const dotsTop=await card.locator('.iwc-page-dots').evaluate(dots=>Math.round(dots.getBoundingClientRect().top-dots.parentElement.getBoundingClientRect().top));
+  const shareTab=card.getByRole('tab',{name:'構成比 上位3カテゴリー',exact:true});
+  const increaseTab=card.getByRole('tab',{name:'廃棄額増加 上位3カテゴリー',exact:true});
+  for(const viewport of [{width:834,height:1194},{width:1194,height:834}]){
+    await page.setViewportSize(viewport);
+    await expect(shareTab).toHaveAttribute('aria-selected','true');
+    await expect(increaseTab).toBeVisible();
+    for(const tab of [shareTab,increaseTab]){
+      expect(await tab.evaluate(node=>node.scrollWidth<=node.clientWidth+1&&node.scrollHeight<=node.clientHeight+1)).toBe(true);
+    }
+  }
   await expect(card.locator('#iwcSharePanel .iwc-rank-title')).toHaveCount(0);
-  await card.getByRole('tab',{name:'廃棄額増加 上位3'}).click();
-  await expect(card.getByRole('tab',{name:'廃棄額増加 上位3'})).toHaveAttribute('aria-selected','true');
+  await card.getByRole('tab',{name:'廃棄額増加 上位3カテゴリー'}).click();
+  await expect(card.getByRole('tab',{name:'廃棄額増加 上位3カテゴリー'})).toHaveAttribute('aria-selected','true');
   await forecast.click();
   await expect(card.locator('#iwcForecast')).toContainText('¥1,400');
   const budgetTitle=card.getByRole('heading',{name:'廃棄予算',exact:true});
@@ -111,7 +121,7 @@ test('廃棄分析の3面は保存済み実績を読み込み、カード寸法�
   await expect(card.locator('#iwcForecast')).toContainText('月末予測（未入力は0円扱い）');
   await expect(card.locator('#iwcForecast .iwc-panel-note')).toHaveCount(0);
   await expect(card.locator('#iwcActual')).toHaveAttribute('inert','');
-  await expect(card.getByRole('tab',{name:'廃棄額増加 上位3'})).toHaveCount(0);
+  await expect(card.getByRole('tab',{name:'廃棄額増加 上位3カテゴリー'})).toHaveCount(0);
 
   await forecast.press('ArrowRight');
   await expect(weekdays).toHaveAttribute('aria-current','true');
@@ -154,7 +164,7 @@ test('廃棄分析の3面は保存済み実績を読み込み、カード寸法�
   await expect(forecast).toHaveAttribute('aria-current','true');
   await swipe(95,0);
   await expect(actual).toHaveAttribute('aria-current','true');
-  await expect(card.getByRole('tab',{name:'廃棄額増加 上位3'})).toHaveAttribute('aria-selected','true');
+  await expect(card.getByRole('tab',{name:'廃棄額増加 上位3カテゴリー'})).toHaveAttribute('aria-selected','true');
 
   await forecast.click();
   await visitWasteInput(page,()=>page.getByLabel('廃棄入力の日付を選択').fill('2026-03-01'));
