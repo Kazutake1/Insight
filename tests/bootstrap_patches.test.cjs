@@ -22,7 +22,7 @@ test('正規payload sourceはbootstrap文字列置換なしで安全化済み',(
   assert.match(base,/activeYears&&!activeYears\.has/);
   assert.match(base,/localStorage\.setItem\(SK,JSON\.stringify\(allStores\)\)/);
   assert.doesNotMatch(base,/InsightPersistError/);
-  assert.doesNotMatch(base,/Chart\.js\/4\.4\.1\/chart\.umd\.min\.js/);
+  assert.doesNotMatch(base,/chart\.umd\.min\.js/);
   assert.doesNotMatch(base,/onerror="window\.Chart=/);
 });
 
@@ -85,7 +85,7 @@ test('天気キー拡張はbootstrap文字列パッチではなくruntime module
 test('Chart.jsの安全属性はbootstrap文字列パッチではなくshellが所有する',()=>{
   const index=fs.readFileSync(path.join(root,'Index.html'),'utf8');
   const loader=fs.readFileSync(path.join(root,'insight_shell_loader_v1.js'),'utf8');
-  assert.match(index,/Chart\.js\/4\.4\.1\/chart\.umd\.min\.js" integrity="sha512-CQBWl4fJHWbryGE\+Pc7UAxWMUMNMWzWxF4SQo9CgkJIN1kx6djDQZjh3Y8SZ1d\+6I\+1zze6Z7kHXO7q3UyZAWw=="/);
+  assert.match(index,/vendor\/chartjs-4\.4\.1\/chart\.umd\.min\.js\?v=4\.4\.1" integrity="sha512-CQBWl4fJHWbryGE\+Pc7UAxWMUMNMWzWxF4SQo9CgkJIN1kx6djDQZjh3Y8SZ1d\+6I\+1zze6Z7kHXO7q3UyZAWw=="/);
   assert.match(index,/crossorigin="anonymous" referrerpolicy="no-referrer"/);
   assert.doesNotMatch(loader,/stripPayloadChartScript/);
   assert.match(loader,/typeof Chart==='undefined'/);

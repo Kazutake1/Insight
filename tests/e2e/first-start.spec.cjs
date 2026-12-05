@@ -16,11 +16,19 @@ async function openFirstStart(page,context){
   await expect(page.getByRole('heading',{name:'暗号化バックアップから復元'})).toBeVisible();
 }
 
-test('first start skips without a backup, then saves, reopens, backs up and restores',async({page,context})=>{
+test('first start saves, reopens, backs up and restores without the Chart.js CDN',async({page,context})=>{
   test.setTimeout(65000);
   await page.clock.setFixedTime(new Date('2026-11-23T03:00:00Z'));
   await page.addInitScript(()=>{if(!localStorage.getItem('fixture_other_app'))localStorage.setItem('fixture_other_app','keep');});
+  let chartCdnRequests=0;
+  await page.route('https://cdnjs.cloudflare.com/**',route=>{
+    chartCdnRequests++;
+    return route.abort('failed');
+  });
+  const chartReady=page.waitForResponse(release+'vendor/chartjs-4.4.1/chart.umd.min.js?v=4.4.1');
   await openFirstStart(page,context);
+  expect((await chartReady).ok()).toBe(true);
+  expect(await page.evaluate(()=>window.Chart.version)).toBe('4.4.1');
   const skip=page.getByRole('button',{name:'スキップ',exact:true});
   const closed=page.getByRole('checkbox',{name:'旧版のInsightをすべて閉じました'});
   await skip.click();
@@ -76,6 +84,7 @@ test('first start skips without a backup, then saves, reopens, backs up and rest
   await expect(page.locator('#qi_売上')).toHaveValue('432');
   expect(await page.evaluate(key=>[localStorage.getItem(key),localStorage.getItem('fixture_other_app')],sourceKey))
     .toEqual([null,'keep']);
+  expect(chartCdnRequests).toBe(0);
 });
 
 for(const [fault,resume] of [

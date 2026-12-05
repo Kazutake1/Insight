@@ -150,7 +150,7 @@ test('Index.htmlは必要先だけを許可するCSPを定義する',()=>{
   const policy=match[1];
   [
     "default-src 'self'",
-    "script-src 'self' https://cdnjs.cloudflare.com",
+    "script-src 'self'",
     "style-src 'self'",
     "connect-src 'self' https://geocoding-api.open-meteo.com https://api.open-meteo.com https://historical-forecast-api.open-meteo.com https://archive-api.open-meteo.com https://www.jma.go.jp",
     "img-src 'self' data: blob:",
@@ -162,6 +162,7 @@ test('Index.htmlは必要先だけを許可するCSPを定義する',()=>{
     "manifest-src 'self' blob:",
     "upgrade-insecure-requests"
   ].forEach(directive=>assert.ok(policy.includes(directive),'CSPに '+directive+' が含まれること'));
+  assert.equal(policy.split(';').map(x=>x.trim()).find(x=>x.startsWith('script-src ')),"script-src 'self'");
   assert.doesNotMatch(policy,/'unsafe-eval'/);
   assert.doesNotMatch(policy,/script-src[^;]*'unsafe-inline'/);
   assert.doesNotMatch(policy,/https:\/\/unpkg\.com/,'unused CDN must not be allowlisted');

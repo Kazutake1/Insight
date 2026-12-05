@@ -151,7 +151,7 @@ async function start(){
   if(!workers||workers.controller||await workers.getRegistration(location.href))
     throw new Error('旧版のキャッシュ状態を確認できないため、起動と保存を停止しています。');
   await Promise.all([
-    import('./insight_indexeddb_storage_v1.js?v=20261204-card-print-layout-1'),
+    import('./insight_indexeddb_storage_v1.js?v=20261205-local-chart-1'),
     import('./insight_indexeddb_migration_preview_v1.js?v=20261129-first-start-161'),
     import('./draft/insight_indexeddb_candidate_v1.js?v=20261204-backup-dialog-close-1')
   ]);

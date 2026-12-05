@@ -256,16 +256,17 @@ test('未使用の天気相関グループはbootstrapで書き換えない',()=
   assert.deepEqual(consumers,[]);
 });
 
-test('Chart.js依存はshellだけがSRI付きで所有しcanonical payloadは重複読込しない',()=>{
-  const index=readShell();
+test('Chart.jsは固定バージョンの同梱ファイルをSRI付きで1回だけ読み込む',()=>{
+  const entry=read('Index.html');
+  const shell=readShell();
   const payload=read('insight_payload_source_v1.html');
-  assert.match(index,/https:\/\/cdnjs\.cloudflare\.com\/ajax\/libs\/Chart\.js\/4\.4\.1\/chart\.umd\.min\.js/);
-  assert.match(index,/integrity="sha512-CQBWl4fJHWbryGE\+Pc7UAxWMUMNMWzWxF4SQo9CgkJIN1kx6djDQZjh3Y8SZ1d\+6I\+1zze6Z7kHXO7q3UyZAWw=="/);
-  assert.match(index,/crossorigin="anonymous" referrerpolicy="no-referrer"/);
-  assert.match(index,/typeof Chart==='undefined'/);
-  assert.doesNotMatch(index,/stripPayloadChartScript/);
-  assert.doesNotMatch(payload,/Chart\.js\/4\.4\.1\/chart\.umd\.min\.js/);
-  assert.doesNotMatch(payload,/onerror="window\.Chart=/);
+  const asset='vendor/chartjs-4.4.1/chart.umd.min.js';
+  const digest=require('node:crypto').createHash('sha512').update(fs.readFileSync(path.join(root,asset))).digest('base64');
+  assert.equal(digest,'CQBWl4fJHWbryGE+Pc7UAxWMUMNMWzWxF4SQo9CgkJIN1kx6djDQZjh3Y8SZ1d+6I+1zze6Z7kHXO7q3UyZAWw==','same verified Chart.js 4.4.1 bytes');
+  assert.equal(entry.split('src="./'+asset+'?v=4.4.1" integrity="sha512-'+digest+'"').length,2);
+  assert.doesNotMatch(shell,/cdnjs\.cloudflare\.com|stripPayloadChartScript/);
+  assert.match(shell,/typeof Chart==='undefined'/);
+  assert.doesNotMatch(payload,/chart\.umd\.min\.js|onerror="window\.Chart=/);
 });
 
 test('コアの分析AIボタンの配色は外部CSSが所有する',()=>{
@@ -1117,7 +1118,7 @@ test('安全・互換処理はbootstrap文字列パッチではなく各所有�
   assert.match(read('insight_weather_icon_compat_v1.js'),/InsightWeatherIconCompat/);
   assert.match(read('insight_persist_guard_v1.js'),/InsightPersistGuard/);
   assert.match(read('insight_persist_guard_v1.js'),/InsightStorage\.persistCurrent/);
-  assert.match(index,/Chart\.js\/4\.4\.1\/chart\.umd\.min\.js" integrity=/);
+  assert.match(index,/vendor\/chartjs-4\.4\.1\/chart\.umd\.min\.js\?v=4\.4\.1" integrity=/);
   assert.match(index,/referrerpolicy="no-referrer"/);
   assert.doesNotMatch(index,/stripPayloadChartScript/);
   assert.match(read('insight_dashboard_year_fix_v1.js'),/removeLegacyYearDeleteUi/);

@@ -76,7 +76,7 @@ test('STEP5互換処理の元anchorはpayload内に残して破壊していな�
     '</body>'
   ];
   anchors.forEach(anchor=>assert.ok(html.includes(anchor),'payload patch anchor missing: '+anchor.slice(0,80)));
-  assert.doesNotMatch(html,/Chart\.js\/4\.4\.1\/chart\.umd\.min\.js/);
+  assert.doesNotMatch(html,/chart\.umd\.min\.js/);
   assert.doesNotMatch(html,/onerror="window\.Chart=/);
 });
 
