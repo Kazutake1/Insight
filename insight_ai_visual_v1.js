@@ -8,6 +8,13 @@
   ];
 
   function clean(value){return String(value==null?'':value).trim();}
+  function isNextChecks(host){
+    return host.id==='aiAnalysisChecks'&&
+      host.parentElement?.querySelector('.ai-analysis-card-title')?.textContent==='次に確認すること';
+  }
+  function conciseCheck(text){
+    return String(text??'').replace(/してください[。．.]?\s*$/u,'');
+  }
   function metricFrom(text){
     text=clean(text);
     var match=text.match(/[+\-−]?\d+(?:\.\d+)?(?:%|pt)/);
@@ -118,9 +125,10 @@
     var host=document.getElementById(id);
     if(!host)return false;
     host.replaceChildren();
-    var unique=Array.from(new Set((lines||[]).map(clean).filter(Boolean)));
+    var concise=isNextChecks(host);
+    var unique=Array.from(new Set((lines||[]).map(clean).map(function(text){return concise?conciseCheck(text):text;}).filter(Boolean)));
     if(!unique.length){
-      host.appendChild(emptyNode(document,fallback));
+      host.appendChild(emptyNode(document,concise?conciseCheck(fallback):fallback));
       return true;
     }
     if(id==='aiAnalysisChecks'){
@@ -133,6 +141,17 @@
     host.appendChild(list);
     return true;
   }
+
+  // Dashboard compatibility, store events and operations can append plain paragraphs after rendering.
+  root.InsightHooks?.on('ai:render:after','ai-next-checks-copy',function(){
+    var host=root.document?.getElementById('aiAnalysisChecks');
+    if(!host||!isNextChecks(host))return;
+    Array.from(host.children).forEach(function(node){
+      if(!node.matches('p.ai-analysis-comment,p.ai-analysis-empty'))return;
+      var text=node.textContent,next=conciseCheck(text);
+      if(next!==text)node.textContent=next;
+    });
+  },100);
 
   var model={VERSION:1,parseLine:parseLine,metricFrom:metricFrom,metricNumber:metricNumber,toneFor:toneFor,renderLines:renderLines};
   if(typeof module!=='undefined'&&module.exports)module.exports=model;

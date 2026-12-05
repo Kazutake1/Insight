@@ -39,3 +39,62 @@ test('分析AIは空の質問で回答枠を表示せず、有効な質問には
   await expect(answer).toBeHidden();
   await expect(answer).toHaveText('');
 });
+
+test('分析AIの「次に確認すること」だけ文末の「してください」を短く表示する',async({page,browserName})=>{
+  if(browserName==='webkit'){
+    await page.route('**/Index.html*',async route=>{
+      const response=await route.fetch();
+      const body=(await response.text()).replace(/;?\s*upgrade-insecure-requests/g,'');
+      await route.fulfill({response,body});
+    });
+  }
+  await page.goto('/Index.html');
+  await page.locator('#aiAnalysisToggle').click();
+  const card=page.locator('.ai-analysis-card').filter({has:page.locator('#aiAnalysisChecks')});
+  const title=card.locator('.ai-analysis-card-title');
+  const checks=page.locator('#aiAnalysisChecks');
+  await expect(title).toHaveText('次に確認すること');
+
+  await page.evaluate(()=>{
+    InsightAIVisual.renderLines('aiAnalysisChecks',[
+      '廃棄カテゴリーと納品・販売差を確認してください。',
+      '同曜日の客数と客単価を比較してください。',
+      '曜日別の客数を確認し、天候・イベントが重なった日を照合してください。',
+      '比較してください。その結果は記録済みです。',
+      '追加で確認すべき項目はありません。'
+    ],'',document);
+    InsightAIVisual.renderLines('aiAnalysisSummary',['【結論】今月は客数を確認してください。'],'',document);
+  });
+  await expect(checks.locator('.ai-check-text')).toHaveText([
+    '廃棄カテゴリーと納品・販売差を確認',
+    '同曜日の客数と客単価を比較',
+    '曜日別の客数を確認し、天候・イベントが重なった日を照合',
+    '比較してください。その結果は記録済みです。',
+    '追加で確認すべき項目はありません。'
+  ]);
+  await expect(page.locator('#aiAnalysisSummary')).toContainText('今月は客数を確認してください。');
+
+  await page.evaluate(()=>{
+    InsightAIVisual.renderLines('aiAnalysisChecks',[],'対象期間の入力データを確認してください。',document);
+  });
+  await expect(checks).toHaveText('対象期間の入力データを確認');
+
+  await page.evaluate(()=>{
+    const remove=InsightHooks.on('ai:render:after','fixture-next-check',()=>{
+      const node=document.createElement('p');
+      node.className='ai-analysis-comment';
+      node.id='fixture-check-line';
+      node.textContent='該当日の入力と照合してください。';
+      document.getElementById('aiAnalysisChecks').appendChild(node);
+    },31);
+    InsightHooks.emit('ai:render:after',{state:{aiOpsHandledNoComparison:true}});
+    remove();
+  });
+  await expect(checks.locator('#fixture-check-line')).toHaveText('該当日の入力と照合');
+
+  await title.evaluate(node=>{node.textContent='確認事項';});
+  await page.evaluate(()=>{
+    InsightAIVisual.renderLines('aiAnalysisChecks',['履歴を比較してください。'],'',document);
+  });
+  await expect(checks.locator('.ai-check-text')).toHaveText('履歴を比較してください。');
+});

@@ -6,7 +6,7 @@ test.beforeEach(async({page})=>{
     if(!location.pathname.endsWith('-fixture'))return;
     window.__INSIGHT_SHELL_VERSION__=build;
     window.__INSIGHT_FEATURE_SIGNATURE__=features;
-  },{build:'20261205-store-menu-anchor-build-200',features:'9088bf1a'});
+  },{build:'20261205-ai-next-checks-build-201',features:'1d3ac73c'});
   await page.route(/https:\/\/(www\.jma\.go\.jp|[^/]*api\.open-meteo\.com)\//,route=>route.abort());
 });
 // The fixture server uses HTTP; keep the rest of the shell's CSP in effect.
@@ -3556,8 +3556,8 @@ test('a fully restarted browser keeps the adopted revision and holds the legacy 
       const page=context.pages()[0]??await context.newPage();
       await page.goto(url);
       await page.evaluate(()=>{
-        window.__INSIGHT_SHELL_VERSION__='20261205-store-menu-anchor-build-200';
-        window.__INSIGHT_FEATURE_SIGNATURE__='9088bf1a';
+        window.__INSIGHT_SHELL_VERSION__='20261205-ai-next-checks-build-201';
+        window.__INSIGHT_FEATURE_SIGNATURE__='1d3ac73c';
       });
       await page.addScriptTag({url:new URL('/insight_indexeddb_storage_v1.js',url).href});
       return {context,page};
@@ -3593,7 +3593,7 @@ async function openLegacyPwaFixture(page){
     contentType:'text/html',body:'<!doctype html><title>Fictional online migration page</title>'
   }));
   await page.route('**/tests/e2e/fixtures/Index.html?insight_migration_probe=*',route=>route.fulfill({
-    contentType:'text/html',body:'<!doctype html><meta name="insight-shell-version" content="20261205-store-menu-anchor-build-200">'
+    contentType:'text/html',body:'<!doctype html><meta name="insight-shell-version" content="20261205-ai-next-checks-build-201">'
   }));
   await page.goto(legacyPwaFixture);
   await page.addScriptTag({url:'/insight_indexeddb_storage_v1.js'});
@@ -3819,7 +3819,7 @@ test('cached legacy shell runs with its origin unavailable and adopted startup s
 });
 
 test('migration enforces the pinned environment before and after backup confirmation',async({page})=>{
-  const fixture='/forced-migration-gate-fixture',build='20261205-store-menu-anchor-build-200';
+  const fixture='/forced-migration-gate-fixture',build='20261205-ai-next-checks-build-201';
   await page.route('**'+fixture,route=>route.fulfill({
     contentType:'text/html',body:'<!doctype html><title>Fictional forced migration fixture</title>'
   }));
