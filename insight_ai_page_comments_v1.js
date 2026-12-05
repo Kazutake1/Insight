@@ -653,17 +653,23 @@
     var body=document.getElementById(id),title=body&&body.parentElement&&body.parentElement.querySelector('.ai-analysis-card-title');
     if(title)title.textContent=text;
   }
+  function setChecksStyle(style){
+    var body=document.getElementById('aiAnalysisChecks');
+    if(body)body.dataset.aiChecksStyle=style;
+  }
   function decisionTitles(){
     setSectionTitle('aiAnalysisSummary','結論');
     setSectionTitle('aiAnalysisCaution','重要ポイント');
     setSectionTitle('aiAnalysisGood','関連性');
-    setSectionTitle('aiAnalysisChecks','次に確認すること');
+    setSectionTitle('aiAnalysisChecks','確認事項');
+    setChecksStyle('concise');
   }
   function legacyTitles(summary){
     setSectionTitle('aiAnalysisSummary',summary||'分析結果');
     setSectionTitle('aiAnalysisGood','改善・機会');
     setSectionTitle('aiAnalysisCaution','注意点');
     setSectionTitle('aiAnalysisChecks','確認事項');
+    setChecksStyle('legacy');
   }
   function renderStructured(panel,fallback){
     var d=panel&&panel.structured;

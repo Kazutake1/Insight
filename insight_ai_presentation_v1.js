@@ -39,7 +39,7 @@
       createCard('結論','aiAnalysisSummary'),
       createCard('関連性','aiAnalysisGood'),
       createCard('重要ポイント','aiAnalysisCaution'),
-      createCard('次に確認すること','aiAnalysisChecks')
+      createCard('確認事項','aiAnalysisChecks')
     );
 
     var questionCard=document.createElement('section');

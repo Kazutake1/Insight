@@ -3575,7 +3575,7 @@ test('カテゴリーごとの対象便設定で対象外便を入力漏れ扱�
   expect(errors).toEqual([]);
 });
 
-test('分析AIは結論・重要ポイント・関連性・次に確認することの4ブロックで表示する',async({page})=>{
+test('分析AIは結論・重要ポイント・関連性・確認事項の4ブロックで表示する',async({page})=>{
   const errors=await openInsight(page);
   await page.locator('#aiAnalysisToggle').click();
   await expect(page.locator('body')).toHaveClass(/ai-analysis-open/);
@@ -3590,7 +3590,7 @@ test('分析AIは結論・重要ポイント・関連性・次に確認するこ
     conclusion:'結論',
     priority:'重要ポイント',
     relation:'関連性',
-    checks:'次に確認すること'
+    checks:'確認事項'
   });
 
   const interpreted=await page.evaluate(()=>{
