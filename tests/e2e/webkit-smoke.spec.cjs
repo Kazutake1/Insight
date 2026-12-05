@@ -389,6 +389,21 @@ test('店舗メニューは項目を選ばず閉じられ、保存内容が変�
   const trigger=page.locator('#storeMenuBtn'),menu=page.locator('#storeMenu');
   const snapshot=()=>page.evaluate(()=>({stored:localStorage.getItem('insight_v11'),id:allStores.current}));
   const before=await snapshot();
+  const openIcon=trigger.locator('.store-menu-open-icon'),closeIcon=trigger.locator('.store-menu-close-icon');
+  await expect(openIcon).toBeVisible();
+  await expect(closeIcon).toBeHidden();
+  for(const viewport of [{width:1194,height:834},{width:834,height:1194}]){
+    await page.setViewportSize(viewport);
+    await trigger.click();
+    await expect(menu).toBeVisible();
+    await expect(openIcon).toBeHidden();
+    await expect(closeIcon).toBeVisible();
+    const [button,panel]=await Promise.all([trigger.boundingBox(),menu.boundingBox()]);
+    expect(panel.y).toBeGreaterThanOrEqual(button.y+button.height+5);
+    await trigger.click();
+    await expect(openIcon).toBeVisible();
+    await expect(closeIcon).toBeHidden();
+  }
   await trigger.click();
   await expect(menu.getByRole('button',{name:/天気地点/})).toBeVisible();
   await expect(menu.getByRole('button',{name:/店舗名を変更/})).toBeVisible();
