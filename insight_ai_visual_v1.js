@@ -9,8 +9,8 @@
 
   function clean(value){return String(value==null?'':value).trim();}
   function isNextChecks(host){
-    return host.id==='aiAnalysisChecks'&&
-      host.parentElement?.querySelector('.ai-analysis-card-title')?.textContent==='次に確認すること';
+    // The structured and legacy cards share a title but keep distinct wording policies.
+    return host.id==='aiAnalysisChecks'&&host.dataset.aiChecksStyle!=='legacy';
   }
   function conciseCheck(text){
     return String(text??'').replace(/してください[。．.]?\s*$/u,'');

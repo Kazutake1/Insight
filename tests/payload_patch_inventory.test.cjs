@@ -285,7 +285,7 @@ test('AI表示CSSはIndexの文字列置換ではなくpresentation moduleが所
     '  .ai-analysis-panel{width:92vw;}',
     '.ai-analysis-empty{font-size:12px;line-height:1.7;color:var(--text4);}'
   ]) assert.ok(!index.includes("html=html.replace('"+marker),marker+' がIndexのreplaceに残っています');
-  assert.match(index,/insight_ai_presentation_v1\.js\?v=20261204-management-workspace-1/);
+  assert.match(index,/insight_ai_presentation_v1\.js\?v=20261205-ai-checks-title-1/);
   assert.doesNotMatch(presentation,/insightAiPresentationStyle|createElement\(['\"]style/);
   assert.doesNotMatch(presentation,/数値と要点を優先して表示/);
   assert.match(css,/body\.ai-analysis-open #main\{margin-right:0!important\}/);
@@ -442,7 +442,7 @@ test('STEP5で今月タブを月次レビューへ接続する',()=>{
   const pageAI=read('insight_ai_page_comments_v1.js');
   const monthly=read('insight_monthly_review_v1.js');
   assert.match(index,/insight_monthly_review_v1\.js\?v=20261001-step5/);
-  assert.match(index,/insight_ai_page_comments_v1\.js\?v=20261001-decision-analysis/);
+  assert.match(index,/insight_ai_page_comments_v1\.js\?v=20261205-ai-checks-title-1/);
   assert.match(pageAI,/function monthlyPanel\(/);
   assert.match(pageAI,/function monthlyQuestionAnswer\(/);
   assert.match(pageAI,/periodMode==='month'/);
@@ -458,7 +458,7 @@ test('STEP6で履歴タブ・週次月次切替・過去レビュー再表示を
   const pageAI=read('insight_ai_page_comments_v1.js');
   const history=read('insight_analysis_history_v1.js');
   assert.match(index,/insight_analysis_history_v1\.js\?v=20261001-step6/);
-  assert.match(index,/insight_ai_page_comments_v1\.js\?v=20261001-decision-analysis/);
+  assert.match(index,/insight_ai_page_comments_v1\.js\?v=20261205-ai-checks-title-1/);
   assert.match(presentation,/aiHistoryToolbar/);
   assert.match(presentation,/aiHistoryPeriodList/);
   assert.match(presentation,/historySelected/);
@@ -1054,7 +1054,7 @@ test('分析AIコメントは文章列ではなく構造化カードで表示し
   const presentation=read('insight_ai_presentation_v1.js');
   const visual=read('insight_ai_visual_v1.js');
   const pageAI=read('insight_ai_page_comments_v1.js');
-  assert.match(index,/insight_ai_visual_v1\.js\?v=20261205-ai-next-checks-1/);
+  assert.match(index,/insight_ai_visual_v1\.js\?v=20261205-ai-checks-title-1/);
   assert.ok(index.indexOf('insight_ai_presentation_v1.js')<index.indexOf('insight_ai_visual_v1.js'));
   assert.ok(index.indexOf('insight_ai_visual_v1.js')<index.indexOf('insight_ai_page_comments_v1.js'));
   assert.match(pageAI,/InsightAIVisual\.renderLines/);
@@ -1082,9 +1082,9 @@ test('分析AIはダッシュボード再掲ではなく4ブロックの意思�
   const pageAI=read('insight_ai_page_comments_v1.js');
   const presentation=read('insight_ai_presentation_v1.js');
   assert.match(index,/insight_ai_interpretation_v1\.js\?v=20261001-decision-analysis/);
-  assert.match(index,/insight_ai_page_comments_v1\.js\?v=20261001-decision-analysis/);
-  assert.match(index,/insight_ai_presentation_v1\.js\?v=20261204-management-workspace-1/);
-  assert.match(index,/insight_ai_visual_v1\.js\?v=20261205-ai-next-checks-1/);
+  assert.match(index,/insight_ai_page_comments_v1\.js\?v=20261205-ai-checks-title-1/);
+  assert.match(index,/insight_ai_presentation_v1\.js\?v=20261205-ai-checks-title-1/);
+  assert.match(index,/insight_ai_visual_v1\.js\?v=20261205-ai-checks-title-1/);
   assert.ok(index.indexOf('insight_analysis_history_v1.js')<index.indexOf('insight_ai_interpretation_v1.js'));
   assert.ok(index.indexOf('insight_ai_interpretation_v1.js')<index.indexOf('insight_ai_page_comments_v1.js'));
   assert.match(interpretation,/売上 × 客数 × 客単価/);
@@ -1095,7 +1095,7 @@ test('分析AIはダッシュボード再掲ではなく4ブロックの意思�
   assert.match(pageAI,/setSectionTitle\('aiAnalysisSummary','結論'\)/);
   assert.match(pageAI,/setSectionTitle\('aiAnalysisCaution','重要ポイント'\)/);
   assert.match(pageAI,/setSectionTitle\('aiAnalysisGood','関連性'\)/);
-  assert.match(pageAI,/setSectionTitle\('aiAnalysisChecks','次に確認すること'\)/);
+  assert.match(pageAI,/setSectionTitle\('aiAnalysisChecks','確認事項'\)/);
   assert.match(presentation,/createCard\('結論','aiAnalysisSummary'\)/);
   assert.doesNotMatch(interpretation,/localStorage|InsightStorage|fetch\s*\(/);
   assert.doesNotThrow(()=>new vm.Script(interpretation),'AI interpretation module must be valid JavaScript');
@@ -1137,7 +1137,7 @@ test('STEP5完了: bootstrap文字列patch依存は0件',()=>{
 
 test('分析AI workspace assetはcache bustされている',()=>{
   const index=readShell();
-  assert.match(index,/insight_ai_presentation_v1\.js\?v=20261204-management-workspace-1/);
+  assert.match(index,/insight_ai_presentation_v1\.js\?v=20261205-ai-checks-title-1/);
   assert.match(index,/insight_ops_v1\.js\?v=20261129-redline-copy-1/);
 });
 
@@ -1205,7 +1205,7 @@ test('販売数カテゴリーの対象便設定を全関連層で共有する',
   assert.match(index,/insight_sales_count_v1\.js\?v=20261204-card-print-layout-1/);
   assert.match(index,/insight_sale_results_v1\.js\?v=20261128-analysis-wording-1/);
   assert.match(index,/insight_analysis_context_v1\.js\?v=20261004-special-demand/);
-  assert.match(index,/insight_ai_page_comments_v1\.js\?v=20261001-decision-analysis/);
+  assert.match(index,/insight_ai_page_comments_v1\.js\?v=20261205-ai-checks-title-1/);
   assert.match(sales,/activeTrips:\[true,true,true\]/);
   assert.match(sales,/対象便を1つ以上選択してください/);
   assert.match(sales,/sc-not-applicable/);

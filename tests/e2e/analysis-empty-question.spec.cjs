@@ -40,7 +40,7 @@ test('分析AIは空の質問で回答枠を表示せず、有効な質問には
   await expect(answer).toHaveText('');
 });
 
-test('分析AIの「次に確認すること」だけ文末の「してください」を短く表示する',async({page,browserName})=>{
+test('分析AIの見出しは「確認事項」で、通常の文末は短いまま表示する',async({page,browserName})=>{
   if(browserName==='webkit'){
     await page.route('**/Index.html*',async route=>{
       const response=await route.fetch();
@@ -53,7 +53,7 @@ test('分析AIの「次に確認すること」だけ文末の「してくださ
   const card=page.locator('.ai-analysis-card').filter({has:page.locator('#aiAnalysisChecks')});
   const title=card.locator('.ai-analysis-card-title');
   const checks=page.locator('#aiAnalysisChecks');
-  await expect(title).toHaveText('次に確認すること');
+  await expect(title).toHaveText('確認事項');
 
   await page.evaluate(()=>{
     InsightAIVisual.renderLines('aiAnalysisChecks',[
@@ -92,9 +92,14 @@ test('分析AIの「次に確認すること」だけ文末の「してくださ
   });
   await expect(checks.locator('#fixture-check-line')).toHaveText('該当日の入力と照合');
 
-  await title.evaluate(node=>{node.textContent='確認事項';});
+  await page.locator('[data-analysis-period="history"]').click();
+  await expect(title).toHaveText('確認事項');
+  await expect(checks).toHaveAttribute('data-ai-checks-style','legacy');
   await page.evaluate(()=>{
     InsightAIVisual.renderLines('aiAnalysisChecks',['履歴を比較してください。'],'',document);
   });
   await expect(checks.locator('.ai-check-text')).toHaveText('履歴を比較してください。');
+  await page.locator('[data-analysis-period="month"]').click();
+  await expect(title).toHaveText('確認事項');
+  await expect(checks).toHaveAttribute('data-ai-checks-style','concise');
 });
