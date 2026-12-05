@@ -3727,7 +3727,8 @@ test('cached legacy shell runs with its origin unavailable and adopted startup s
   const worker=await fs.readFile(path.join(__dirname,'fixtures/legacy-pwa-worker.js'));
   const storageScript=await fs.readFile(path.join(__dirname,'../../insight_indexeddb_storage_v1.js'),'utf8');
   const shell=await fs.readFile(path.join(__dirname,'../../insight_indexeddb_migration_preview_v1.js'),'utf8');
-  const entryFiles=['Index.html','insight_shell_boot_v1.js','insight_shell_loader_v1.js'];
+  const entryFiles=['Index.html','insight_shell_boot_v1.js','insight_shell_loader_v1.js',
+    'vendor/chartjs-4.4.1/chart.umd.min.js'];
   const entryAssets=new Map(await Promise.all(entryFiles.map(async name=>[
     '/'+name,await fs.readFile(path.join(__dirname,'../..',name))
   ])));

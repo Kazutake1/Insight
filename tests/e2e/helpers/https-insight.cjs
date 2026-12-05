@@ -18,7 +18,9 @@ module.exports=async function serveHttpsInsight(use){
     const [key,cert]=await Promise.all([fs.readFile(path.join(temp,'key.pem')),fs.readFile(path.join(temp,'cert.pem'))]);
     server=https.createServer({key,cert},async (request,response)=>{
       const pathname=new URL(request.url,'https://localhost').pathname;
-      const asset=/^\/Insight\/((?:draft\/)?[\w.-]+\.(?:html|js|css|json|svg|png))$/.exec(pathname)?.[1];
+      const chart='vendor/chartjs-4.4.1/chart.umd.min.js';
+      const asset=pathname==='/Insight/'+chart?chart:
+        /^\/Insight\/((?:draft\/)?[\w.-]+\.(?:html|js|css|json|svg|png))$/.exec(pathname)?.[1];
       if(asset){
         try{
           const body=await fs.readFile(path.join(root,asset));
