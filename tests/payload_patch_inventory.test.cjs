@@ -1054,7 +1054,7 @@ test('分析AIコメントは文章列ではなく構造化カードで表示し
   const presentation=read('insight_ai_presentation_v1.js');
   const visual=read('insight_ai_visual_v1.js');
   const pageAI=read('insight_ai_page_comments_v1.js');
-  assert.match(index,/insight_ai_visual_v1\.js\?v=20261006-balanced-layout-1/);
+  assert.match(index,/insight_ai_visual_v1\.js\?v=20261205-ai-next-checks-1/);
   assert.ok(index.indexOf('insight_ai_presentation_v1.js')<index.indexOf('insight_ai_visual_v1.js'));
   assert.ok(index.indexOf('insight_ai_visual_v1.js')<index.indexOf('insight_ai_page_comments_v1.js'));
   assert.match(pageAI,/InsightAIVisual\.renderLines/);
@@ -1084,7 +1084,7 @@ test('分析AIはダッシュボード再掲ではなく4ブロックの意思�
   assert.match(index,/insight_ai_interpretation_v1\.js\?v=20261001-decision-analysis/);
   assert.match(index,/insight_ai_page_comments_v1\.js\?v=20261001-decision-analysis/);
   assert.match(index,/insight_ai_presentation_v1\.js\?v=20261204-management-workspace-1/);
-  assert.match(index,/insight_ai_visual_v1\.js\?v=20261006-balanced-layout-1/);
+  assert.match(index,/insight_ai_visual_v1\.js\?v=20261205-ai-next-checks-1/);
   assert.ok(index.indexOf('insight_analysis_history_v1.js')<index.indexOf('insight_ai_interpretation_v1.js'));
   assert.ok(index.indexOf('insight_ai_interpretation_v1.js')<index.indexOf('insight_ai_page_comments_v1.js'));
   assert.match(interpretation,/売上 × 客数 × 客単価/);
