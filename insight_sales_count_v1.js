@@ -998,9 +998,10 @@
         });
       }
 
-      function paginatePrintSheet(sheet,landscape){
+      function paginatePrintSheet(sheet,landscape,a4Landscape){
         if(landscape){
           sheet.classList.add('sc-print-landscape');
+          if(a4Landscape)sheet.classList.add('sc-print-landscape-a4');
           sheet.querySelectorAll(':scope > .sc-print-category').forEach(function(section){
             var cards=Array.from(section.querySelectorAll('.sc-day'));
             var firstRowGroup=section.firstElementChild;
@@ -1014,10 +1015,10 @@
         var measure=el('div',undefined,sheet.className+' sc-print-measure');
         var pages=doc.createDocumentFragment(),page,section,pageRows;
         var maxRows=landscape?4:5;
-        // Allow for a print dialog/printer that reserves more than the
-        // default 11mm margins. A JIS B5 sheet with 17mm on each edge
-        // has 223mm × 148mm left in landscape.
-        var limit=(landscape?148:217)*96/25.4;
+        // Measure A4 independently so B5 cannot force an early break on A4.
+        // With 17mm margins A4 has 263×176mm; JIS B5 has 223×148mm.
+        // Keep a small height reserve for print-driver and font differences.
+        var limit=(landscape?(a4Landscape?173:145):217)*96/25.4;
         measure.setAttribute('aria-hidden','true');
         measure.inert=true;
         doc.body.append(measure);
@@ -1040,6 +1041,20 @@
           section=null;
           pageRows=0;
         }
+        function pageFits(){
+          var fit95='sc-print-fit-95',fit90='sc-print-fit-90';
+          if(page.getBoundingClientRect().height<=limit)return true;
+          if(!landscape)return false;
+          // Fit across the whole page, not card by card. Leave normal-size
+          // pages unchanged and never clip a row to meet the capacity.
+          page.classList.remove(fit95,fit90);
+          page.classList.add(fit95);
+          if(page.getBoundingClientRect().height<=limit)return true;
+          page.classList.replace(fit95,fit90);
+          if(page.getBoundingClientRect().height<=limit)return true;
+          page.classList.remove(fit90);
+          return false;
+        }
         function appendRow(group,category){
           if(!section){
             section=category.cloneNode(false);
@@ -1054,13 +1069,13 @@
             for(var group of Array.from(category.children)){
               if(pageRows===maxRows)beginPage();
               appendRow(group,category);
-              if(page.getBoundingClientRect().height>limit){
+              if(!pageFits()){
                 group.remove();
                 if(!section.firstElementChild)section.remove();
-                if(!pageRows)return false;
+                if(!pageRows||!pageFits())return false;
                 beginPage();
                 appendRow(group,category);
-                if(page.getBoundingClientRect().height>limit)return false;
+                if(!pageFits())return false;
               }
               pageRows++;
             }
@@ -1086,13 +1101,15 @@
         clearPrintSheet();
         try{
           var sheet=el('div');
-          var portrait=previewSheet.cloneNode(true),landscape=previewSheet.cloneNode(true);
-          if(!paginatePrintSheet(portrait,false)||!paginatePrintSheet(landscape,true)){
+          var portrait=previewSheet.cloneNode(true);
+          var b5Landscape=previewSheet.cloneNode(true),a4Landscape=previewSheet.cloneNode(true);
+          if(!paginatePrintSheet(portrait,false)||
+             !paginatePrintSheet(b5Landscape,true,false)||!paginatePrintSheet(a4Landscape,true,true)){
             status.textContent='1ページにカードを収められません。期間やカテゴリーを確認してください。';
             return;
           }
           sheet.id='scPrintSheet';
-          sheet.append(portrait,landscape);
+          sheet.append(portrait,b5Landscape,a4Landscape);
           doc.body.append(sheet);
           doc.body.classList.add('sc-printing-cards');
           root.print();

@@ -1,8 +1,8 @@
 const {test,expect}=require('@playwright/test');
 require('./helpers/verified-chart.cjs')(test);
 
-for(const landscape of [false,true]){
-test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの各段が1ページに収まる`,async({page,browserName},testInfo)=>{
+for(const {landscape,stress} of [{landscape:false,stress:false},{landscape:true,stress:false},{landscape:true,stress:true}]){
+test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの各段が1ページに収まる${stress?'（長い店名と5桁の合計）':''}`,async({page,browserName},testInfo)=>{
   if(browserName==='webkit')await page.route('**/Index.html*',async route=>{
     const response=await route.fetch();
     await route.fulfill({response,body:(await response.text()).replace(/;?\s*upgrade-insecure-requests/g,'')});
@@ -13,7 +13,7 @@ test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの
   const columns=landscape?7:5;
   const cardCount=names.length*columns;
   const storeName=landscape?'見本店（架空）'+'長い店名と支店名を表示'.repeat(7):'見本店（架空）'+'店舗名の文字数が長いケース'.repeat(4);
-  await page.evaluate(({names,columns,storeName})=>{
+  await page.evaluate(({names,columns,storeName,stress})=>{
     const ids=names.map((_,i)=>['cat_onigiri','cat_sandwich','cat_noodles','cat_fixture_bread','cat_fixture_dessert'][i]);
     allStores.salesCountManagement.categories=ids.map((id,i)=>({
       id,name:names[i],hidden:false,aliases:[],activeTrips:[true,true,true]
@@ -25,14 +25,14 @@ test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの
     for(let day=1;day<=columns;day++){
       const date='2026-11-'+(20+day);
       Object.assign(weather[19+day],{weather:['快晴','雪','小雨'][(day-1)%3],tempMaxC:-12,tempMinC:-21});
-      const amountBase=450;
+      const amountBase=stress?4500:450;
       store.salesCounts[date]=Object.fromEntries(ids.map((id,i)=>[
         id,{trips:[0,1,2].map(j=>({delivery:amountBase+day+i-j,sales:amountBase-3+day+i-j}))}
       ]));
       store.wasteCounts[date]=Object.fromEntries(ids.map(id=>[id,{trips:[0,3,2]}]));
     }
     return InsightStorage.writeSnapshot(allStores);
-  },{names,columns,storeName});
+  },{names,columns,storeName,stress});
   await page.reload();
   await page.locator('#navSalesCount').click();
   await page.evaluate(()=>window.print=()=>{});
@@ -85,6 +85,11 @@ test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの
     await page.emulateMedia({media:'print'});
     const printPage=visible.locator('.sc-print-page');
     await expect(printPage).toHaveCount(1);
+    if(landscape&&i===0){
+      await expect(visible).toHaveClass(/sc-print-landscape-a4/);
+      // An A4 job must not inherit B5's fit or break decisions.
+      await expect(printPage).not.toHaveClass(/sc-print-fit-/);
+    }
     await expect(printPage.locator('.sc-print-store')).toHaveText(storeName);
     await expect(printPage.locator('.sc-print-period')).toHaveText('2026/11/21 ～ 2026/11/'+(20+columns));
     await expect(printPage.locator('h2')).toHaveText(names);
@@ -108,9 +113,9 @@ test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの
     const expectedGaps=landscape?
       (i===0?{card:9,category:7,row:4}:{card:8,category:3,row:3}):
       (i===0?{card:7,category:3.3*96/25.4,row:8}:constrained?{card:7,category:4,row:5}:{card:9,category:8,row:7});
-    expect(layout.cardGap).toBe(expectedGaps.card);
+    expect(layout.cardGap).toBeCloseTo(expectedGaps.card,1);
     expect(layout.categoryGap).toBeCloseTo(expectedGaps.category,1);
-    expect(layout.rowGap).toBe(expectedGaps.row);
+    expect(layout.rowGap).toBeCloseTo(expectedGaps.row,1);
     expect(layout.headingsClear).toBe(true);
     expect(layout.clip).toBe(false);
     expect(layout.bottom,JSON.stringify(layout)).toBeLessThan(height);
@@ -123,13 +128,13 @@ test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの
       const pdf=await page.pdf({width:mmWidth+'mm',height:mmHeight+'mm',preferCSSPageSize:true});
       expect(pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)).toHaveLength(1);
       if(process.env.INSIGHT_PRINT_SAMPLE_DIR)require('node:fs').writeFileSync(
-        process.env.INSIGHT_PRINT_SAMPLE_DIR+'/'+(i===0?'A4':i===1?'B5-JIS':'B5-ISO')+(landscape?'-landscape':'-portrait')+'.pdf',pdf);
-      if(i===1){
+        process.env.INSIGHT_PRINT_SAMPLE_DIR+'/'+(i===0?'A4':i===1?'B5-JIS':'B5-ISO')+(landscape?'-landscape':'-portrait')+(stress?'-stress':'')+'.pdf',pdf);
+      if(i===1||(stress&&i===0)){
         const assertPDFRows=async margin=>{
           const output=await page.pdf({width:mmWidth+'mm',height:mmHeight+'mm',preferCSSPageSize:true});
-          expect(output.toString('latin1').match(/\/Type\s*\/Page\b/g),`JIS B5 at ${margin}mm margin`).toHaveLength(1);
+          expect(output.toString('latin1').match(/\/Type\s*\/Page\b/g),`${i===0?'A4':'JIS B5'} at ${margin}mm margin`).toHaveLength(1);
           if(process.env.INSIGHT_PRINT_SAMPLE_DIR)require('node:fs').writeFileSync(
-            process.env.INSIGHT_PRINT_SAMPLE_DIR+'/B5-JIS-'+(landscape?'landscape':'portrait')+'-wide-margin.pdf',output);
+            process.env.INSIGHT_PRINT_SAMPLE_DIR+'/'+(i===0?'A4':'B5-JIS')+'-'+(landscape?'landscape':'portrait')+'-wide-margin'+(stress?'-stress':'')+'.pdf',output);
         };
         // Replace only the page-margin style in this synthetic test. Leave all app print code active.
         const extraRule=await page.evaluate(()=>{
@@ -145,12 +150,12 @@ test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの
     {
       await expect(printPage.locator('.sc-print-date-weather')).toHaveCount(cardCount);
       await expect(printPage.locator('.sc-print-total-value')).toHaveCount(cardCount*3);
-      await expect(printPage.locator('.sc-total-delivery .sc-print-total-value').first()).toHaveText('1350');
-      await expect(printPage.locator('.sc-total-sales .sc-print-total-value').first()).toHaveText('1341');
+      await expect(printPage.locator('.sc-total-delivery .sc-print-total-value').first()).toHaveText(stress?'13500':'1350');
+      await expect(printPage.locator('.sc-total-sales .sc-print-total-value').first()).toHaveText(stress?'13491':'1341');
       await expect(printPage.locator('.sc-total-waste .sc-print-total-value').first()).toHaveText('5');
       await expect(printPage.locator('.sc-print-date-weather .sc-day-num').first()).toHaveText('11/21 (土)');
       await expect(printPage.locator('.sc-print-date-weather .sc-history-low').first()).toHaveText('-21°');
-      const sameGrid=await printPage.locator('.sc-day').evaluateAll((cards,{constrained,expectedTotalHeight})=>{
+      const sameGrid=await printPage.locator('.sc-day').evaluateAll((cards,{constrained,expectedTotalHeight,stress})=>{
         const rect=e=>e.getBoundingClientRect(),mid=e=>{const r=rect(e);return (r.left+r.right)/2;};
         return cards.map((card,index)=>{
           const head=card.querySelectorAll('.sc-col-head span');
@@ -167,7 +172,10 @@ test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの
           };
           const valuesFit=totals.every(cell=>{
             const value=cell.querySelector('.sc-print-total-value');
-            return textFits(value,rect(value))&&(constrained||rect(value).height===expectedTotalHeight);
+            const page=card.closest('.sc-print-page');
+            const scale=page.classList.contains('sc-print-fit-95')?.95:page.classList.contains('sc-print-fit-90')?.90:1;
+            const height=rect(value).height;
+            return textFits(value,rect(value))&&(stress||constrained||Math.abs(height-expectedTotalHeight*scale)<0.75);
           });
           const captionsFit=totals.every(cell=>textFits(cell.querySelector('.sc-print-total-caption'),rect(cell)));
           const labels=[...card.querySelectorAll('.sc-print-label')].every(n=>getComputedStyle(n).fontSize===getComputedStyle(head[0]).fontSize);
@@ -181,7 +189,7 @@ test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの
           const checks={exact,level,sameSize,valuesFit,captionsFit,labels,metadataClear,palette:sales==='rgb(237, 237, 237)'&&totalSales===sales};
           return {index,failures:Object.keys(checks).filter(key=>!checks[key])};
         }).filter(card=>card.failures.length);
-      },{constrained:Boolean(constrained),expectedTotalHeight:landscape&&i>0?12:14});
+      },{constrained:Boolean(constrained),expectedTotalHeight:landscape&&i>0?12:14,stress});
       expect(sameGrid,`Card alignment at ${width} × ${height}`).toEqual([]);
     }
   }

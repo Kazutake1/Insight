@@ -1868,6 +1868,9 @@ body.ai-analysis-open #main{margin-right:0!important}
 #scPrintSheet{display:none}
 .sc-print-measure{--sc-print-preview-width:160mm;display:block;position:fixed;top:0;left:-100000px;width:var(--sc-print-preview-width);visibility:hidden;pointer-events:none}
 .sc-print-measure.sc-print-landscape{--sc-print-preview-width:223mm}
+.sc-print-measure.sc-print-landscape.sc-print-landscape-a4{--sc-print-preview-width:263mm}
+.sc-print-landscape .sc-print-page.sc-print-fit-95{zoom:.95}
+.sc-print-landscape .sc-print-page.sc-print-fit-90{zoom:.90}
 .sc-print-page{display:flow-root}
 .sc-print-page .sc-print-document-header{color:#111;font-size:11px}
 .sc-print-page .sc-print-category+.sc-print-category{margin-top:16px}
@@ -1904,7 +1907,7 @@ body.ai-analysis-open #main{margin-right:0!important}
   /* 214mm lies between A4 portrait (188mm) and JIS B5 landscape (235mm). */
   @container sc-card-paper (min-width:214mm){
     #scPrintSheet>.sc-print-sheet:not(.sc-print-landscape){display:none}
-    #scPrintSheet>.sc-print-landscape{display:block}
+    #scPrintSheet>.sc-print-landscape:not(.sc-print-landscape-a4){display:block}
   }
   /* Keep the margins and four intact rows on the smaller landscape sheet. */
   @container sc-card-paper (min-width:214mm) and (width < 250mm){
@@ -1915,6 +1918,8 @@ body.ai-analysis-open #main{margin-right:0!important}
   }
   /* A4 landscape has room for a larger separation between categories. */
   @container sc-card-paper (min-width:250mm){
+    #scPrintSheet>.sc-print-landscape:not(.sc-print-landscape-a4){display:none}
+    #scPrintSheet>.sc-print-landscape.sc-print-landscape-a4{display:block}
     #scPrintSheet>.sc-print-landscape .sc-print-page .sc-print-category+.sc-print-category{margin-top:3mm}
     #scPrintSheet>.sc-print-landscape .sc-print-page .sc-print-row{margin-top:7px;column-gap:9px}
   }
@@ -2049,6 +2054,24 @@ body.ai-analysis-open #main{margin-right:0!important}
   :is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned.sc-print-landscape .sc-totals{padding-top:1px}
   :is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-print-date-weather .iwx-weather-svg{width:10px;height:10px}
 }
+/* Zoom widens B5 cards in CSS pixels. Keep date and weather inside the
+   card after the print dialog switches to a wider printable B5 area. */
+@container (112px <= width < 128px){
+  :is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned.sc-print-landscape:not(.sc-print-landscape-a4) .sc-print-page:is(.sc-print-fit-95,.sc-print-fit-90) .sc-print-date-weather{
+    /* Reserve the same two short lines in every narrow card so the
+       numeric rows stay aligned whether or not weather wraps. */
+    flex-wrap:wrap;align-content:start;align-items:flex-start;
+    column-gap:2px;row-gap:0;min-height:22px;
+  }
+  :is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned.sc-print-landscape:not(.sc-print-landscape-a4) .sc-print-page:is(.sc-print-fit-95,.sc-print-fit-90) .sc-print-date-weather .sc-history-weather{
+    margin-inline-start:auto;max-inline-size:100%;justify-content:flex-end;flex-wrap:wrap;
+    font-family:Arial,"Liberation Sans",sans-serif;
+  }
+  :is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned.sc-print-landscape:not(.sc-print-landscape-a4) .sc-print-page:is(.sc-print-fit-95,.sc-print-fit-90) .sc-print-date-weather :is(.sc-day-title,.sc-day-num,.sc-history-weather){font-size:9px;line-height:10px}
+  :is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned.sc-print-landscape:not(.sc-print-landscape-a4) .sc-print-page:is(.sc-print-fit-95,.sc-print-fit-90) .sc-print-date-weather .sc-history-weather{gap:1px;min-height:10px}
+  :is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned.sc-print-landscape:not(.sc-print-landscape-a4) .sc-print-page:is(.sc-print-fit-95,.sc-print-fit-90) .sc-print-date-weather .sc-history-icon{font-size:10px;line-height:10px}
+  :is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned.sc-print-landscape:not(.sc-print-landscape-a4) .sc-print-page:is(.sc-print-fit-95,.sc-print-fit-90) .sc-print-date-weather .iwx-weather-svg{width:10px;height:10px}
+}
 .sc-print-measure.sc-print-measure-a4{--sc-print-preview-width:188mm}
 .sc-print-measure.sc-print-measure-a4:not(.sc-print-landscape) .sc-print-page .sc-print-category+.sc-print-category{margin-top:3.3mm}
 .sc-print-measure.sc-print-measure-a4:not(.sc-print-landscape) .sc-print-page .sc-print-row{margin-top:8px}
@@ -2074,7 +2097,7 @@ body.ai-analysis-open #main{margin-right:0!important}
 
 /* Compact B5 landscape only. Match the off-screen fitting calculation to
    the printed version, preserving type size and the four-row page target. */
-#scPrintSheet .sc-print-sheet.sc-print-landscape.sc-print-aligned{
+.sc-print-measure.sc-print-landscape-a4.sc-print-aligned,#scPrintSheet .sc-print-sheet.sc-print-landscape.sc-print-aligned{
   --sc-b5-landscape-field-height:15px;
   --sc-b5-landscape-block-pad:2px;
   --sc-b5-landscape-category-gap:7px;
@@ -2082,7 +2105,7 @@ body.ai-analysis-open #main{margin-right:0!important}
   --sc-b5-landscape-total-height:14px;
   --sc-b5-landscape-total-top:3px;
 }
-.sc-print-measure.sc-print-landscape.sc-print-aligned{
+.sc-print-measure.sc-print-landscape.sc-print-aligned:not(.sc-print-landscape-a4){
   --sc-b5-landscape-field-height:13px;
   --sc-b5-landscape-block-pad:1px;
   --sc-b5-landscape-category-gap:3px;
