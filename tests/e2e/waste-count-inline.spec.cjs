@@ -524,7 +524,8 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
     const first=container.locator('.sc-day').first();
     const wasteZero=first.locator('.sc-waste-row .sc-print-value').first();
     const delivery=first.locator('.sc-delivery-row .sc-print-value').first();
-    expect(await paint(first.locator('.sc-print-value'))).toEqual(normalPaint);
+    const landscape=await first.evaluate(node=>Boolean(node.closest('.sc-print-landscape')));
+    if(!landscape)expect(await paint(first.locator('.sc-print-value'))).toEqual(normalPaint);
     const sandwichCard=container.locator('.sc-print-category').nth(1).locator('.sc-day').first();
     const inactive=sandwichCard.locator('.sc-delivery-row .sc-print-value').nth(1);
     const unverified=sandwichCard.locator('.sc-waste-row .sc-print-value').nth(2);
@@ -532,33 +533,46 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
     await expect(unverified).toHaveText('ー');
     const statusPaint=await paint(sandwichCard.locator(
       '.sc-delivery-row .sc-print-value.sc-not-applicable, .sc-waste-row .sc-print-value.sc-waste-unverified'));
-    expect(statusPaint).toEqual(['solid','dashed'].map(borderStyle=>({
+    if(!landscape)expect(statusPaint).toEqual(['solid','dashed'].map(borderStyle=>({
       fill:'rgb(245, 245, 247)',border:'rgb(232, 232, 232)',borderStyle,radius:'8px',
       ink:'rgb(136, 136, 136)',weight:'700',alignment:'center'
     })));
     await expect(wasteZero).toHaveText('0');
     await expect(first.locator('.sc-waste-row .sc-print-value').nth(2)).toHaveText('—');
     const printHeight=await delivery.evaluate(node=>node.getBoundingClientRect().height);
-    const landscape=await first.evaluate(node=>Boolean(node.closest('.sc-print-landscape')));
+    if(landscape){
+      await expect(first.locator('.sc-sales-row')).toHaveCSS('background-color','rgb(237, 237, 237)');
+      await expect(first.locator('.sc-total-sales')).toHaveCSS('background-color','rgb(237, 237, 237)');
+      await expect(delivery).toHaveCSS('border-top-width','0px');
+      await expect(first.locator('.sc-total-sales')).toHaveCSS('color','rgb(17, 59, 97)');
+      const totalFont=await first.locator('.sc-total-delivery').evaluate(node=>getComputedStyle(node).fontSize);
+      await expect(first.locator('.sc-total-sales')).toHaveCSS('font-size',totalFont);
+      await expect(first.locator('.sc-total-waste')).toHaveCSS('font-size',totalFont);
+    }
     expect(printHeight).toBeGreaterThan(landscape?14.5:18.5);
     expect(printHeight).toBeLessThan(landscape?20:24);
     expect(parseFloat(await delivery.evaluate(node=>getComputedStyle(node).fontSize))).toBeGreaterThanOrEqual(9);
+    if(landscape)return;
     await expect(first.locator('.sc-total-delivery')).toHaveCSS('color','rgb(21, 128, 61)');
     await expect(first.locator('.sc-total-sales')).toHaveCSS('color','rgb(194, 65, 12)');
     await expect(container.locator('.sc-day').nth(1).locator('.sc-total-waste')).toHaveCSS('color','rgb(37, 99, 235)');
     await expect(first.locator('.sc-print-total-caption').first()).toHaveCSS('color','rgb(102, 102, 102)');
   }
   async function checkCardColors(container,expected){
+    const landscape=await container.evaluate(node=>node.classList.contains('sc-print-landscape'));
+    const short=landscape&&!(await container.evaluate(node=>node.classList.contains('sc-print-cross-year')));
     const days=await container.locator('.sc-day').evaluateAll(cards=>Object.fromEntries(cards.map(card=>{
       const title=card.querySelector('.sc-day-num');
       const style=getComputedStyle(card);
-      return [title.textContent.split('（')[0],[
+      return [title.textContent.split(/（| \(/)[0],[
         getComputedStyle(title).color,...['Top','Right','Bottom','Left'].map(side=>style['border'+side+'Color']),
         style.backgroundColor,getComputedStyle(card.querySelector('.sc-print-value')).color
       ]];
     })));
     for(const [date,ink,border] of expected){
-      expect(days[date],date).toEqual([ink,border,border,border,border,'rgb(255, 255, 255)','rgb(26, 26, 26)']);
+      const edge=landscape?'rgb(174, 189, 202)':border;
+      const key=short?date.replace(/^\d{4}\//,''):date;
+      expect(days[key],date).toEqual([ink,edge,edge,edge,edge,'rgb(255, 255, 255)',landscape?'rgb(35, 55, 76)':'rgb(26, 26, 26)']);
     }
   }
   async function checkHolidayAlignment(container,columns){
@@ -590,6 +604,7 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
       function mark(node,key){
         const link=document.createElement('a');
         link.href='https://example.invalid/insight-print/'+key;
+        link.style.color='inherit'; // PDF markers must not replace the text colour under test.
         link.append(...node.childNodes);
         node.append(link);
       }
@@ -627,7 +642,9 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
         inks.add([r,g,b].map(channel=>Math.round(Number(channel)*255)).join(','));
       }
     }
-    expect([...inks]).toEqual(expect.arrayContaining(['29,78,216','185,28,28','220,252,231','255,237,213','255,228,230','37,99,235']));
+    const palette=paperSize[0]>paperSize[1]?['29,78,216','185,28,28','237,237,237']:
+      ['29,78,216','185,28,28','220,252,231','255,237,213','255,228,230','37,99,235'];
+    expect([...inks]).toEqual(expect.arrayContaining(palette));
     if(pageCount===1)expect(pages).toHaveLength(1);
     else expect(pages.length).toBeGreaterThan(1);
     expect(pages).toHaveLength(expected.pageCount);
