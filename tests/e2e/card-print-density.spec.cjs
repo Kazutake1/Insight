@@ -106,7 +106,7 @@ test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの
     }));
     expect(layout.perRow).toEqual(names.map(()=>columns));
     const expectedGaps=landscape?
-      (i===0?{card:9,category:7,row:4}:{card:8,category:7,row:4}):
+      (i===0?{card:9,category:7,row:4}:{card:8,category:i===1?7:3,row:constrained?2:4}):
       (i===0?{card:7,category:3.3*96/25.4,row:8}:constrained?{card:7,category:4,row:5}:{card:9,category:8,row:7});
     expect(layout.cardGap).toBe(expectedGaps.card);
     expect(layout.categoryGap).toBeCloseTo(expectedGaps.category,1);

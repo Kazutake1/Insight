@@ -2026,7 +2026,10 @@ body.ai-analysis-open #main{margin-right:0!important}
    paper name or the printer/browser's effective margins. Keep wide cards unchanged. */
 @container (width < 112px){
   :is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-print-date-weather{
-    flex-wrap:wrap;column-gap:2px;row-gap:1px;
+    /* Reserve the same two short lines in every narrow card so the
+       numeric rows stay aligned whether or not weather wraps. */
+    flex-wrap:wrap;align-content:start;align-items:flex-start;
+    column-gap:2px;row-gap:0;min-height:22px;
   }
   :is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-print-date-weather .sc-history-weather{
     margin-inline-start:auto;max-inline-size:100%;justify-content:flex-end;flex-wrap:wrap;
@@ -2034,13 +2037,16 @@ body.ai-analysis-open #main{margin-right:0!important}
   }
   :is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-day .sc-print-total-caption{
     align-self:stretch;min-inline-size:0;text-align:center;white-space:normal;overflow-wrap:anywhere;
-    font-size:clamp(7px,8.3cqi,8.5px);
+    font-size:clamp(7px,8.1cqi,8.5px);letter-spacing:-.1px;
   }
   :is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-print-total-value{
-    font-family:Arial,"Liberation Sans",sans-serif;white-space:normal;overflow-wrap:anywhere;
+    font-family:Arial,"Liberation Sans",sans-serif;font-size:clamp(9px,10.4cqi,11px);
+    white-space:normal;overflow-wrap:anywhere;
   }
-  :is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-print-date-weather .sc-day-num{font-size:9px}
-  :is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-print-date-weather .sc-history-weather{font-size:9px;gap:1px}
+  :is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-print-date-weather :is(.sc-day-title,.sc-day-num,.sc-history-weather){font-size:9px;line-height:10px}
+  :is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-print-date-weather .sc-history-weather{gap:1px;min-height:10px}
+  :is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-print-date-weather .sc-history-icon{font-size:10px;line-height:10px}
+  :is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned.sc-print-landscape .sc-totals{padding-top:1px}
   :is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-print-date-weather .iwx-weather-svg{width:10px;height:10px}
 }
 .sc-print-measure.sc-print-measure-a4{--sc-print-preview-width:188mm}
@@ -2054,6 +2060,12 @@ body.ai-analysis-open #main{margin-right:0!important}
        space between rows so all five still fit, rather than clipping text. */
     #scPrintSheet>.sc-print-sheet:not(.sc-print-landscape).sc-print-aligned .sc-print-page .sc-print-category+.sc-print-category{margin-top:4px}
     #scPrintSheet>.sc-print-sheet:not(.sc-print-landscape).sc-print-aligned .sc-print-page .sc-print-row{margin-top:5px;column-gap:7px}
+  }
+  @container sc-card-paper (214mm <= width < 232mm){
+    #scPrintSheet>.sc-print-sheet.sc-print-landscape.sc-print-aligned .sc-print-page .sc-print-category+.sc-print-category{margin-top:3px}
+  }
+  @container sc-card-paper (214mm <= width < 223mm){
+    #scPrintSheet>.sc-print-sheet.sc-print-landscape.sc-print-aligned .sc-print-page .sc-print-row{margin-top:2px}
   }
   @container sc-card-paper (176mm <= width < 214mm){
     /* Add some height to full A4 portrait pages, without stretching partial pages. */

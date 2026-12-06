@@ -570,7 +570,8 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
         };
       }));
       expect(layout.every(item=>item.dateFits&&!item.overflow&&
-        item.tops.every((top,index)=>Math.abs(top-layout[0].tops[index])<1))).toBe(true);
+        item.tops.every((top,index)=>Math.abs(top-layout[0].tops[index])<1)),
+        `Date and numeric-row alignment for ${date}, ${columns} columns: ${JSON.stringify(layout)}`).toBe(true);
     }
   }
   const blue='rgb(29, 78, 216)',red='rgb(185, 28, 28)';
