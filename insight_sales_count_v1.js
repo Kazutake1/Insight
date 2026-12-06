@@ -967,6 +967,7 @@
           printHeader.append(el('strong',source.name,'sc-print-store'),
             el('span',from.replace(/-/g,'/')+' ～ '+to.replace(/-/g,'/'),'sc-print-period'));
           sheet.prepend(printHeader);
+          alignPrintCards(sheet,from.slice(0,4)===to.slice(0,4));
           previewArea.append(sheet);
           readyRevision=revision;
           print.disabled=false;
@@ -975,27 +976,31 @@
         }
       }
 
-      function paginatePrintSheet(sheet,landscape,singleYear){
-        if(landscape){
-          sheet.classList.add('sc-print-landscape','sc-print-aligned');
-          if(!singleYear)sheet.classList.add('sc-print-cross-year');
-          sheet.querySelectorAll('.sc-day').forEach(function(card){
-            var title=card.querySelector('.sc-day-title'),weather=card.querySelector('.sc-history-weather');
-            var line=el('div',undefined,'sc-print-date-weather');
-            if(singleYear){
-              var date=title.querySelector('.sc-day-num');
-              date.textContent=date.textContent.replace(/^\d{4}\//,'').replace('（',' (').replace('）',')');
-            }
-            card.prepend(line);
-            line.append(title,weather);
-            card.querySelectorAll('.sc-totals b').forEach(function(total){
-              var caption=total.querySelector('.sc-print-total-caption');
-              var value=el('span',undefined,'sc-print-total-value');
-              while(caption.nextSibling)value.append(caption.nextSibling);
-              value.classList.toggle('sc-print-total-long',value.textContent.trim().length>4);
-              total.append(value);
-            });
+      function alignPrintCards(sheet,singleYear){
+        sheet.classList.add('sc-print-aligned');
+        if(!singleYear)sheet.classList.add('sc-print-cross-year');
+        sheet.querySelectorAll('.sc-day').forEach(function(card){
+          var title=card.querySelector('.sc-day-title'),weather=card.querySelector('.sc-history-weather');
+          var line=el('div',undefined,'sc-print-date-weather');
+          if(singleYear){
+            var date=title.querySelector('.sc-day-num');
+            date.textContent=date.textContent.replace(/^\d{4}\//,'').replace('（',' (').replace('）',')');
+          }
+          card.prepend(line);
+          line.append(title,weather);
+          card.querySelectorAll('.sc-totals b').forEach(function(total){
+            var caption=total.querySelector('.sc-print-total-caption');
+            var value=el('span',undefined,'sc-print-total-value');
+            while(caption.nextSibling)value.append(caption.nextSibling);
+            value.classList.toggle('sc-print-total-long',value.textContent.trim().length>4);
+            total.append(value);
           });
+        });
+      }
+
+      function paginatePrintSheet(sheet,landscape){
+        if(landscape){
+          sheet.classList.add('sc-print-landscape');
           sheet.querySelectorAll(':scope > .sc-print-category').forEach(function(section){
             var cards=Array.from(section.querySelectorAll('.sc-day'));
             var firstRowGroup=section.firstElementChild;
@@ -1072,8 +1077,7 @@
         try{
           var sheet=el('div');
           var portrait=previewSheet.cloneNode(true),landscape=previewSheet.cloneNode(true);
-          var singleYear=start.value.slice(0,4)===end.value.slice(0,4);
-          if(!paginatePrintSheet(portrait,false)||!paginatePrintSheet(landscape,true,singleYear)){
+          if(!paginatePrintSheet(portrait,false)||!paginatePrintSheet(landscape,true)){
             status.textContent='1ページにカードを収められません。期間やカテゴリーを確認してください。';
             return;
           }
