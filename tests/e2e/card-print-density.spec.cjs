@@ -2,7 +2,7 @@ const {test,expect}=require('@playwright/test');
 require('./helpers/verified-chart.cjs')(test);
 
 for(const landscape of [false,true]){
-test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの各段が1ページに収まる`,async({page,browserName})=>{
+test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの各段が1ページに収まる`,async({page,browserName},testInfo)=>{
   if(browserName==='webkit')await page.route('**/Index.html*',async route=>{
     const response=await route.fetch();
     await route.fulfill({response,body:(await response.text()).replace(/;?\s*upgrade-insecure-requests/g,'')});
@@ -43,7 +43,34 @@ test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの
   await expect(dialog.getByRole('checkbox',{checked:true})).toHaveCount(names.length);
   for(const name of names)await expect(dialog.getByRole('checkbox',{name,exact:true})).toBeChecked();
   await expect(dialog.locator('.sc-print-preview .sc-day')).toHaveCount(cardCount);
+  if(landscape)await page.evaluate(()=>{
+    const original=Element.prototype.getBoundingClientRect;
+    window.fixturePrintGeometry=[];
+    Element.prototype.getBoundingClientRect=function(){
+      const rect=original.call(this);
+      if(this.matches('.sc-print-measure.sc-print-landscape .sc-print-page')){
+        const sizes=selector=>[...this.querySelectorAll(selector)].slice(0,28).map(node=>{
+          const box=original.call(node),css=getComputedStyle(node);
+          return [box.width,box.height,css.marginBlockStart,css.marginBlockEnd,css.paddingBlockStart,css.paddingBlockEnd,css.fontSize,css.lineHeight];
+        });
+        window.fixturePrintGeometry.push({
+          page:[rect.width,rect.height],headings:sizes('h2'),rows:sizes('.sc-print-row'),
+          cards:sizes('.sc-day'),fields:sizes('.sc-trip'),meta:sizes('.sc-print-date-weather'),totals:sizes('.sc-totals')
+        });
+      }
+      return rect;
+    };
+    window.fixtureRestorePrintGeometry=()=>{Element.prototype.getBoundingClientRect=original;};
+  });
   await dialog.getByRole('button',{name:'印刷',exact:true}).click();
+  if(landscape){
+    const sizes=await page.evaluate(()=>{
+      window.fixtureRestorePrintGeometry();
+      return window.fixturePrintGeometry;
+    });
+    await testInfo.attach('landscape-layout.json',{body:JSON.stringify(sizes),contentType:'application/json'});
+    require('node:fs').writeFileSync(testInfo.outputPath('landscape-layout.json'),JSON.stringify(sizes));
+  }
   const visible=page.locator('#scPrintSheet > .sc-print-sheet:visible');
   const formats=landscape?[{width:1039,height:711},{width:888,height:605}]:[{width:711,height:1039},{width:605,height:888}];
   for(const [i,{width,height}] of formats.entries()){
