@@ -2007,6 +2007,13 @@ body.ai-analysis-open #main{margin-right:0!important}
 :is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-print-total-value{
  display:block;align-self:stretch;min-width:0;min-height:14px;line-height:14px;text-align:center;white-space:nowrap;
 }
+/* Reserve a little more space inside narrow portrait cards without altering paper margins. */
+:is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned:not(.sc-print-landscape) .sc-day{padding-inline:4px}
+:is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned:not(.sc-print-landscape) .sc-print-date-weather{column-gap:2px}
+/* Stable tabular digits fit the narrower B5 portrait columns without reducing font size. */
+:is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned:not(.sc-print-landscape) .sc-print-total-value{
+ font-family:Arial,"Liberation Sans",sans-serif;
+}
 :is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-print-total-value.sc-print-total-long{
  white-space:normal;overflow-wrap:anywhere;
 }

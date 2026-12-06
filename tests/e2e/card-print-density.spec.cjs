@@ -125,7 +125,7 @@ test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの
       await expect(printPage.locator('.sc-print-date-weather .sc-history-low').first()).toHaveText('-11°');
       const sameGrid=await printPage.locator('.sc-day').evaluateAll(cards=>{
         const rect=e=>e.getBoundingClientRect(),mid=e=>{const r=rect(e);return (r.left+r.right)/2;};
-        return cards.every(card=>{
+        return cards.map((card,index)=>{
           const head=card.querySelectorAll('.sc-col-head span');
           const rows=card.querySelectorAll('.sc-trip');
           const totals=[...card.querySelectorAll('.sc-totals b')];
@@ -143,10 +143,11 @@ test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの
           const weather=rect(card.querySelector('.sc-print-date-weather .sc-history-weather'));
           const sales=getComputedStyle(card.querySelector('.sc-sales-row')).backgroundColor;
           const totalSales=getComputedStyle(card.querySelector('.sc-total-sales')).backgroundColor;
-          return exact&&level&&sameSize&&valuesFit&&labels&&date.right<=weather.left&&sales==='rgb(237, 237, 237)'&&totalSales===sales;
-        });
+          const checks={exact,level,sameSize,valuesFit,labels,metadataClear:date.right<=weather.left,palette:sales==='rgb(237, 237, 237)'&&totalSales===sales};
+          return {index,failures:Object.keys(checks).filter(key=>!checks[key])};
+        }).filter(card=>card.failures.length);
       });
-      expect(sameGrid).toBe(true);
+      expect(sameGrid,`Card alignment at ${width} × ${height}`).toEqual([]);
     }
   }
   {
