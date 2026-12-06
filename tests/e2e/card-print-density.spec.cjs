@@ -9,8 +9,7 @@ test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの
   });
   await page.goto('/Index.html');
   await page.locator('#navSalesCount').waitFor();
-  const names=['おにぎり','サンドイッチ','麺類','パン'];
-  const fixtureNames=landscape?names:[...names,'デザート'];
+  const names=landscape?['おにぎり','サンドイッチ','麺類','パン']:['おにぎり','サンドイッチ','麺類','パン','デザート'];
   const columns=landscape?7:5;
   const cardCount=names.length*columns;
   await page.evaluate(({names,columns})=>{
@@ -32,7 +31,7 @@ test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの
       store.wasteCounts[date]=Object.fromEntries(ids.map(id=>[id,{trips:[0,3,2]}]));
     }
     return InsightStorage.writeSnapshot(allStores);
-  },{names:fixtureNames,columns});
+  },{names,columns});
   await page.reload();
   await page.locator('#navSalesCount').click();
   await page.evaluate(()=>window.print=()=>{});
@@ -41,7 +40,6 @@ test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの
   await dialog.getByLabel('開始日').fill('2026-01-01');
   await dialog.getByLabel('終了日').fill('2026-01-0'+columns);
   await dialog.getByRole('button',{name:'全選択',exact:true}).click();
-  if(!landscape)await dialog.getByRole('checkbox',{name:'デザート',exact:true}).press('Space');
   await expect(dialog.getByRole('checkbox',{checked:true})).toHaveCount(names.length);
   for(const name of names)await expect(dialog.getByRole('checkbox',{name,exact:true})).toBeChecked();
   await expect(dialog.locator('.sc-print-preview .sc-day')).toHaveCount(cardCount);
@@ -159,20 +157,6 @@ test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの
     await expect(visible).toHaveClass(/sc-print-cross-year/);
     await expect(visible.locator('.sc-day-num').first()).toContainText('2026/');
     await expect(visible.locator('.sc-day')).toHaveCount(cardCount);
-  }
-  if(!landscape){
-    await page.emulateMedia({media:'screen'});
-    await dialog.getByLabel('開始日').fill('2026-01-01');
-    await dialog.getByRole('button',{name:'全選択',exact:true}).click();
-    await expect(dialog.locator('.sc-print-preview .sc-day')).toHaveCount(25);
-    await dialog.getByRole('button',{name:'印刷',exact:true}).click();
-    await page.emulateMedia({media:'print'});
-    const pages=visible.locator('.sc-print-page');
-    await expect(pages).toHaveCount(2);
-    await expect(pages.first().locator('h2')).toHaveText(names);
-    await expect(pages.first().locator('.sc-day')).toHaveCount(20);
-    await expect(pages.last().locator('h2')).toHaveText('デザート');
-    await expect(pages.last().locator('.sc-day')).toHaveCount(5);
   }
 });
 }

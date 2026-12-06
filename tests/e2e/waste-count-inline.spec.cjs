@@ -744,7 +744,7 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
     await page.setViewportSize({width,height:1046});
     await page.emulateMedia({media:'print'});
     await expect(printed).toBeVisible();
-    const maxRows=4;
+    const maxRows=columns===7?4:5;
     const rowsPerPage=await printed.locator('.sc-print-page').evaluateAll(
       pages=>pages.map(printPage=>printPage.querySelectorAll('.sc-print-row').length));
     expect(Math.max(...rowsPerPage)).toBe(maxRows);

@@ -1877,7 +1877,7 @@ body.ai-analysis-open #main{margin-right:0!important}
 .sc-print-sheet.sc-print-landscape .sc-print-page .sc-print-document-header{margin-bottom:5px}
 .sc-print-sheet.sc-print-landscape .sc-history-weather{margin-block:0}
 .sc-print-sheet.sc-print-landscape .sc-print-page .sc-print-row{margin-top:4px}
-/* Portrait heading rhythm, including a separate title for each category. */
+/* Keep five even when every portrait row has its own short category title. */
 .sc-print-sheet:not(.sc-print-landscape) .sc-print-page .sc-print-category+.sc-print-category{margin-top:4px}
 .sc-print-sheet:not(.sc-print-landscape) .sc-print-page h2{font-size:14px;line-height:1.05}
 .sc-print-sheet:not(.sc-print-landscape) .sc-print-page .sc-print-document-header{margin-bottom:5px}

@@ -1013,7 +1013,7 @@
         if(!header||!categories.length)return false;
         var measure=el('div',undefined,sheet.className+' sc-print-measure');
         var pages=doc.createDocumentFragment(),page,section,pageRows;
-        var maxRows=4;
+        var maxRows=landscape?4:5;
         // Use JIS B5 as the common minimum for supported stocks; CSS selects
         // the matching variant from actual print-area width, not window size.
         // Keep both 11mm margins and a buffer on the shortest supported paper.
