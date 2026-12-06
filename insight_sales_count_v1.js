@@ -1017,7 +1017,7 @@
         var maxRows=landscape?4:5;
         // Measure A4 independently so B5 cannot force an early break on A4.
         // With 17mm margins A4 has 263×176mm; JIS B5 has 223×148mm.
-        // Keep a small height reserve for print-driver and font differences.
+        // Keep a width/height reserve on B5 for print-driver and font differences.
         var limit=(landscape?(a4Landscape?173:145):217)*96/25.4;
         measure.setAttribute('aria-hidden','true');
         measure.inert=true;

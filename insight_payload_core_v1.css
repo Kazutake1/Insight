@@ -1867,7 +1867,7 @@ body.ai-analysis-open #main{margin-right:0!important}
 .sc-print-page .sc-print-document-header{margin-bottom:6px}
 #scPrintSheet{display:none}
 .sc-print-measure{--sc-print-preview-width:160mm;display:block;position:fixed;top:0;left:-100000px;width:var(--sc-print-preview-width);visibility:hidden;pointer-events:none}
-.sc-print-measure.sc-print-landscape{--sc-print-preview-width:223mm}
+.sc-print-measure.sc-print-landscape{--sc-print-preview-width:218mm}
 .sc-print-measure.sc-print-landscape.sc-print-landscape-a4{--sc-print-preview-width:263mm}
 .sc-print-landscape .sc-print-page.sc-print-fit-95{zoom:.95}
 .sc-print-landscape .sc-print-page.sc-print-fit-90{zoom:.90}
