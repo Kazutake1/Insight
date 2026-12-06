@@ -1924,11 +1924,13 @@ body.ai-analysis-open #main{margin-right:0!important}
 /* Approved landscape print card: measure the same layout before opening system print. */
 :is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-print-page .sc-print-category + .sc-print-category{margin-top:7px}
 :is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-print-page h2{
+  /* Explicit heading spacing reserves room for all four rows on JIS B5. */
   color:#183753;border-left:3px solid #527493;padding-left:6px;font-size:13px;
+  margin-block:4px 2px;line-height:1.15;
 }
 :is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-print-page .sc-print-row{margin-top:4px}
 :is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-day{
-  border-color:#aebdca;border-radius:5px;padding:4px 5px;color:#1a2c41;
+  border-color:#aebdca;border-radius:5px;padding:2px 5px;color:#1a2c41;
 }
 :is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-day-title{margin-bottom:0}
 :is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-day-num{font-size:10.5px}
@@ -1959,7 +1961,7 @@ body.ai-analysis-open #main{margin-right:0!important}
 }
 :is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-total-sales .sc-print-total-caption{color:#254d72;font-weight:750}
 :is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-print-date-weather{
- display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:19px;
+ display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:17px;
  margin-bottom:2px;white-space:nowrap;
 }
 :is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-print-date-weather .sc-day-title{
@@ -1971,7 +1973,7 @@ body.ai-analysis-open #main{margin-right:0!important}
 :is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-print-date-weather .sc-history-weather{
  flex:none;line-height:1.1;gap:2px;font-size:10px;margin:0;font-variant-numeric:tabular-nums;
 }
-:is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-print-date-weather .iwx-weather-svg{width:12px;height:12px}
+:is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-print-date-weather .iwx-weather-svg{display:block;width:12px;height:12px}
 :is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned :is(.sc-print-label,.sc-print-value){min-height:14px;font-size:11px}
 :is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-day .sc-print-label{font-size:9.5px;font-size:clamp(7px,7.5cqi,9.5px);line-height:1.15;font-weight:600;align-self:center}
 :is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-day .sc-sales-row .sc-print-label{font-weight:700}
