@@ -12,12 +12,13 @@ test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの
   const names=landscape?['おにぎり','サンドイッチ','麺類','パン']:['おにぎり','サンドイッチ','麺類','パン','デザート'];
   const columns=landscape?7:5;
   const cardCount=names.length*columns;
-  await page.evaluate(({names,columns})=>{
+  const storeName=landscape?'見本店（架空）':'見本店（架空）'+'店舗名の文字数が長いケース'.repeat(4);
+  await page.evaluate(({names,columns,storeName})=>{
     const ids=names.map((_,i)=>['cat_onigiri','cat_sandwich','cat_noodles','cat_fixture_bread','cat_fixture_dessert'][i]);
     allStores.salesCountManagement.categories=ids.map((id,i)=>({
       id,name:names[i],hidden:false,aliases:[],activeTrips:[true,true,true]
     }));
-    store.name='見本店（架空）';
+    store.name=storeName;
     store.salesCounts={};
     store.wasteCounts={};
     const weather=store.data['2026']['1月'];
@@ -31,7 +32,7 @@ test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの
       store.wasteCounts[date]=Object.fromEntries(ids.map(id=>[id,{trips:[0,3,2]}]));
     }
     return InsightStorage.writeSnapshot(allStores);
-  },{names,columns});
+  },{names,columns,storeName});
   await page.reload();
   await page.locator('#navSalesCount').click();
   await page.evaluate(()=>window.print=()=>{});
@@ -80,7 +81,7 @@ test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの
     await page.emulateMedia({media:'print'});
     const printPage=visible.locator('.sc-print-page');
     await expect(printPage).toHaveCount(1);
-    await expect(printPage.locator('.sc-print-store')).toHaveText('見本店（架空）');
+    await expect(printPage.locator('.sc-print-store')).toHaveText(storeName);
     await expect(printPage.locator('.sc-print-period')).toHaveText('2026/01/01 ～ 2026/01/0'+columns);
     await expect(printPage.locator('h2')).toHaveText(names);
     await expect(printPage.locator('.sc-print-row')).toHaveCount(names.length);
