@@ -1022,8 +1022,19 @@
         measure.setAttribute('aria-hidden','true');
         measure.inert=true;
         doc.body.append(measure);
+        function finishPage(){
+          // Check the expanded portrait layout at A4 width without changing the
+          // compact B5 measurements that determine which rows go on each page.
+          if(!landscape&&pageRows===maxRows){
+            measure.classList.add('sc-print-measure-a4');
+            page.classList.add('sc-print-a4-roomy');
+            if(page.getBoundingClientRect().height>262*96/25.4)page.classList.remove('sc-print-a4-roomy');
+            measure.classList.remove('sc-print-measure-a4');
+          }
+          pages.append(page);
+        }
         function beginPage(){
-          if(page)pages.append(page);
+          if(page)finishPage();
           page=el('div',undefined,'sc-print-page');
           page.append(header.cloneNode(true));
           measure.append(page);
@@ -1056,7 +1067,7 @@
             }
           }
           if(!pageRows)return false;
-          pages.append(page);
+          finishPage();
           sheet.replaceChildren(pages);
           return true;
         }finally{

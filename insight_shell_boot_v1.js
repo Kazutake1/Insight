@@ -2,7 +2,7 @@
 (function(){
   // Shell rule: bump BUILD whenever the loader, payload list, bootstrap loader, or shell HTML changes.
   // Feature-module ?v changes are detected independently by the manifest signature below.
-  var BUILD="20261206-unified-card-design-build-205";
+  var BUILD="20261206-card-paper-layout-build-206";
   window.__INSIGHT_SHELL_VERSION__=BUILD;
   try{
     fetch('./Index.html?insight_probe='+Date.now(),{cache:'no-store'}).then(function(r){
