@@ -2022,6 +2022,62 @@ body.ai-analysis-open #main{margin-right:0!important}
 }
 :is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned.sc-print-cross-year .sc-day-num{font-size:9px}
 
+/* Let genuinely narrow cards adapt to the printable width, regardless of the
+   paper name or the printer/browser's effective margins. Keep wide cards unchanged. */
+@container (width < 112px){
+  :is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-print-date-weather{
+    /* Reserve the same two short lines in every narrow card so the
+       numeric rows stay aligned whether or not weather wraps. */
+    flex-wrap:wrap;align-content:start;align-items:flex-start;
+    column-gap:2px;row-gap:0;min-height:22px;
+  }
+  :is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-print-date-weather .sc-history-weather{
+    margin-inline-start:auto;max-inline-size:100%;justify-content:flex-end;flex-wrap:wrap;
+    font-family:Arial,"Liberation Sans",sans-serif;
+  }
+  :is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-day .sc-print-total-caption{
+    align-self:stretch;min-inline-size:0;text-align:center;white-space:normal;overflow-wrap:anywhere;
+    font-size:clamp(7px,8.1cqi,8.5px);letter-spacing:-.1px;
+  }
+  :is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-print-total-value{
+    font-family:Arial,"Liberation Sans",sans-serif;font-size:clamp(9px,10.4cqi,11px);
+    white-space:normal;overflow-wrap:anywhere;
+  }
+  :is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-print-date-weather :is(.sc-day-title,.sc-day-num,.sc-history-weather){font-size:9px;line-height:10px}
+  :is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-print-date-weather .sc-history-weather{gap:1px;min-height:10px}
+  :is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-print-date-weather .sc-history-icon{font-size:10px;line-height:10px}
+  :is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned.sc-print-landscape .sc-totals{padding-top:1px}
+  :is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-print-date-weather .iwx-weather-svg{width:10px;height:10px}
+}
+.sc-print-measure.sc-print-measure-a4{--sc-print-preview-width:188mm}
+.sc-print-measure.sc-print-measure-a4:not(.sc-print-landscape) .sc-print-page .sc-print-category+.sc-print-category{margin-top:3.3mm}
+.sc-print-measure.sc-print-measure-a4:not(.sc-print-landscape) .sc-print-page .sc-print-row{margin-top:8px}
+.sc-print-measure.sc-print-aligned.sc-print-measure-a4 .sc-print-a4-roomy .sc-day{padding-block:7px}
+.sc-print-measure.sc-print-aligned.sc-print-measure-a4 .sc-print-a4-roomy .sc-trip{grid-auto-rows:minmax(25px,auto)}
+@media print{
+  @container sc-card-paper (width < 150mm){
+    /* A narrow printable area can move weather onto a second line. Reclaim
+       space between rows so all five still fit, rather than clipping text. */
+    #scPrintSheet>.sc-print-sheet:not(.sc-print-landscape).sc-print-aligned .sc-print-page .sc-print-category+.sc-print-category{margin-top:4px}
+    #scPrintSheet>.sc-print-sheet:not(.sc-print-landscape).sc-print-aligned .sc-print-page .sc-print-row{margin-top:5px;column-gap:7px}
+  }
+  @container sc-card-paper (214mm <= width < 232mm){
+    #scPrintSheet>.sc-print-sheet.sc-print-landscape.sc-print-aligned .sc-print-page .sc-print-category+.sc-print-category{margin-top:3px}
+  }
+  @container sc-card-paper (214mm <= width < 223mm){
+    #scPrintSheet>.sc-print-sheet.sc-print-landscape.sc-print-aligned .sc-print-page .sc-print-row{margin-top:2px}
+  }
+  @container sc-card-paper (176mm <= width < 214mm){
+    /* Add some height to full A4 portrait pages, without stretching partial pages. */
+    #scPrintSheet>.sc-print-sheet:not(.sc-print-landscape).sc-print-aligned .sc-print-a4-roomy .sc-day{
+      padding-block:7px;
+    }
+    #scPrintSheet>.sc-print-sheet:not(.sc-print-landscape).sc-print-aligned .sc-print-a4-roomy .sc-trip{
+      grid-auto-rows:minmax(25px,auto);
+    }
+  }
+}
+
 /* Use the quick-input presentation for the waste category fields only. */
 #pageHaiki #haikiForm .hf-waste-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 #pageHaiki #haikiForm .hf-waste-grid .qs-field{min-width:0}
