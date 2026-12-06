@@ -107,6 +107,10 @@ test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの
     expect(layout.bottom).toBeLessThan(height);
     if(landscape){
       await expect(printPage.locator('.sc-print-date-weather')).toHaveCount(cardCount);
+      await expect(printPage.locator('.sc-print-total-value')).toHaveCount(cardCount*3);
+      await expect(printPage.locator('.sc-total-delivery .sc-print-total-value').first()).toHaveText('1350');
+      await expect(printPage.locator('.sc-total-sales .sc-print-total-value').first()).toHaveText('1341');
+      await expect(printPage.locator('.sc-total-waste .sc-print-total-value').first()).toHaveText('5');
       await expect(printPage.locator('.sc-print-date-weather .sc-day-num').first()).toHaveText('1/1 (木)');
       await expect(printPage.locator('.sc-print-date-weather .sc-history-low').first()).toHaveText('-11°');
       const sameGrid=await printPage.locator('.sc-day').evaluateAll(cards=>{

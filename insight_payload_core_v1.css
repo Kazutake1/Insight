@@ -1995,14 +1995,18 @@ body.ai-analysis-open #main{margin-right:0!important}
  padding:0;line-height:1.15;text-align:center;
 }
 :is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-day .sc-totals :is(.sc-total-delivery,.sc-total-sales,.sc-total-waste){
- display:grid;grid-template-rows:10px minmax(14px,auto);place-items:center;align-self:stretch;
+ /* Explicit children avoid the taller anonymous grid text row in WebKit. */
+ display:flex;flex-direction:column;align-items:center;justify-content:flex-start;align-self:stretch;
  padding:0;margin:0;font-size:11px;font-weight:750;line-height:1.15;
  font-variant-numeric:tabular-nums;
 }
 :is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-day .sc-total-delivery{grid-column:2}
 :is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-day .sc-total-sales{grid-column:3}
 :is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-day .sc-total-waste{grid-column:4}
-:is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-day .sc-print-total-caption{font-size:8.5px;line-height:1.15;white-space:nowrap}
+:is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-day .sc-print-total-caption{font-size:8.5px;line-height:10px;white-space:nowrap}
+:is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-print-total-value{
+ display:block;width:100%;min-height:14px;line-height:14px;text-align:center;overflow-wrap:anywhere;
+}
 :is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned.sc-print-cross-year .sc-print-date-weather{
  flex-wrap:wrap;row-gap:1px;
 }

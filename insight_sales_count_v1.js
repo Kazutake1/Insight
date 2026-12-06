@@ -988,6 +988,12 @@
             }
             card.prepend(line);
             line.append(title,weather);
+            card.querySelectorAll('.sc-totals b').forEach(function(total){
+              var caption=total.querySelector('.sc-print-total-caption');
+              var value=el('span',undefined,'sc-print-total-value');
+              while(caption.nextSibling)value.append(caption.nextSibling);
+              total.append(value);
+            });
           });
           sheet.querySelectorAll(':scope > .sc-print-category').forEach(function(section){
             var cards=Array.from(section.querySelectorAll('.sc-day'));
