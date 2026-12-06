@@ -539,7 +539,7 @@ test('明細の見出しと印刷ヘッダーを分け、長い店舗名と指�
         breakBefore:getComputedStyle(page).breakBefore};
     }));
     expect(layout.length).toBeGreaterThan(1);
-    const maxRows=columns===7?4:5;
+    const maxRows=4;
     expect(Math.max(...layout.map(item=>item.rows))).toBe(maxRows);
     expect(layout.every(item=>item.rows>0&&item.rows<=maxRows)).toBe(true);
     layout.forEach((item,index)=>expect(item).toMatchObject({
