@@ -31,10 +31,16 @@ jobs:
         with:
           source: .
           destination: ./_site
-      - name: Verify the isolated IndexedDB sales fixture is excluded
+      - name: Verify deployment exclusions and unchanged app files
         run: |
+          set -euo pipefail
+          for entry in docs tests package.json package-lock.json playwright.config.cjs playwright.webkit.config.cjs; do
+            test ! -e "_site/$entry"
+          done
+          for file in Index.html ./*.js ./*.css draft/*.js vendor/chartjs-4.4.1/*; do
+            cmp "$file" "_site/$file"
+          done
           test ! -e _site/insight_indexeddb_sales_preview_v1.js
-          test ! -e _site/tests/e2e/fixtures/_indexeddb/insight_indexeddb_sales_preview_v1.js
       - name: Verify both Insight entry points in the Pages output
         run: |
           cmp Index.html _site/Index.html
