@@ -1921,99 +1921,106 @@ body.ai-analysis-open #main{margin-right:0!important}
   #scPrintSheet .sc-print-start,#scPrintSheet .sc-print-row{break-inside:avoid;page-break-inside:avoid}
 }
 
-/* Approved landscape print card: measure the same layout before opening system print. */
-:is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-print-page .sc-print-category + .sc-print-category{margin-top:7px}
-:is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-print-page h2{
+/* Shared print card design: the preview and both paper orientations use the same card styles. */
+:is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned.sc-print-landscape .sc-print-page .sc-print-category + .sc-print-category{margin-top:7px}
+:is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-print-page h2{
   /* Explicit heading spacing reserves room for all four rows on JIS B5. */
   color:#183753;border-left:3px solid #527493;padding-left:6px;font-size:13px;
   margin-block:4px 2px;line-height:1.15;
 }
-:is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-print-page .sc-print-row{margin-top:4px}
-:is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-day{
+:is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned.sc-print-landscape .sc-print-page .sc-print-row{margin-top:4px}
+:is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-day{
   border-color:#aebdca;border-radius:5px;padding:2px 5px;color:#1a2c41;
 }
-:is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-day-title{margin-bottom:0}
-:is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-day-num{font-size:10.5px}
-:is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-history-weather{color:#526579;font-weight:500}
-:is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-history-weather .sc-history-high,
-:is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-history-weather .sc-history-low{color:#526579}
-:is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-col-head{
+:is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-day-title{margin-bottom:0}
+:is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-day-num{font-size:10.5px}
+:is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-history-weather{color:#526579;font-weight:500}
+:is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-history-weather .sc-history-high,
+:is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-history-weather .sc-history-low{color:#526579}
+:is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-col-head{
   font-weight:650;color:#4b6176;border-bottom:1px solid #dce3e9;
 }
-:is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned :is(.sc-col-head,.sc-trip){column-gap:0}
-:is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned :is(.sc-print-label,.sc-print-value){
+:is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned :is(.sc-col-head,.sc-trip){column-gap:0}
+:is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned :is(.sc-print-label,.sc-print-value){
   border:0;border-radius:0;background:none;color:#23374c;min-height:13px;
 }
-:is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-print-value{font-variant-numeric:tabular-nums;font-weight:550}
-:is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-sales-row{
+:is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-print-value{font-variant-numeric:tabular-nums;font-weight:550}
+:is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-sales-row{
   background:#ededed;border-radius:2px;
 }
-:is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-sales-row :is(.sc-print-label,.sc-print-value){
+:is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-sales-row :is(.sc-print-label,.sc-print-value){
   color:#133c63;font-weight:800;
 }
-:is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-totals{border-color:#c6d2dd;text-align:center;padding-top:3px}
-:is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-totals b,
-:is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-day.sc-readonly-waste .sc-total-waste.has-val{
+:is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-totals{border-color:#c6d2dd;text-align:center;padding-top:3px}
+:is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-totals b,
+:is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-day.sc-readonly-waste .sc-total-waste.has-val{
   color:#283d52!important;
 }
-:is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-totals .sc-total-sales{
+:is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-totals .sc-total-sales{
   background:#ededed;border-radius:3px;color:#113b61!important;
 }
-:is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-total-sales .sc-print-total-caption{color:#254d72;font-weight:750}
-:is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-print-date-weather{
+:is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-total-sales .sc-print-total-caption{color:#254d72;font-weight:750}
+:is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-print-date-weather{
  display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:17px;
  margin-bottom:2px;white-space:nowrap;
 }
-:is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-print-date-weather .sc-day-title{
+:is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-print-date-weather .sc-day-title{
  display:block;margin:0;flex:none;line-height:1;
 }
-:is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-print-date-weather .sc-day-num{
+:is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-print-date-weather .sc-day-num{
  font-size:10.5px;line-height:1.15;
 }
-:is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-print-date-weather .sc-history-weather{
+:is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-print-date-weather .sc-history-weather{
  flex:none;line-height:1.1;gap:2px;font-size:10px;margin:0;font-variant-numeric:tabular-nums;
 }
-:is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-print-date-weather .iwx-weather-svg{display:block;width:12px;height:12px}
-:is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned :is(.sc-print-label,.sc-print-value){min-height:14px;font-size:11px}
-:is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-day .sc-print-label{font-size:9.5px;font-size:clamp(7px,7.5cqi,9.5px);line-height:1.15;font-weight:600;align-self:center}
-:is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-day .sc-sales-row .sc-print-label{font-weight:700}
-:is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-day{
+:is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-print-date-weather .iwx-weather-svg{display:block;width:12px;height:12px}
+:is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned :is(.sc-print-label,.sc-print-value){min-height:14px;font-size:11px}
+:is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-day .sc-print-label{font-size:9.5px;font-size:clamp(7px,7.5cqi,9.5px);line-height:1.15;font-weight:600;align-self:center}
+:is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-day .sc-sales-row .sc-print-label{font-weight:700}
+:is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-day{
  --sc-print-card-grid: 19px repeat(3,minmax(0,1fr));
 }
-:is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-day :is(.sc-col-head,.sc-trip,.sc-totals){
+:is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-day :is(.sc-col-head,.sc-trip,.sc-totals){
  grid-template-columns:var(--sc-print-card-grid);
  column-gap:0; padding-inline:0; margin-inline:0; align-items:stretch;
 }
-:is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-day .sc-col-head{
+:is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-day .sc-col-head{
  grid-auto-rows:13px; margin-block:0;
 }
-:is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-day .sc-trip{
+:is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-day .sc-trip{
  grid-auto-rows:minmax(15px,auto); margin-block:0;
 }
-:is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-day :is(.sc-col-head>span,.sc-trip>span){
+:is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-day :is(.sc-col-head>span,.sc-trip>span){
  display:grid;place-items:center;align-self:stretch;
  padding:0;line-height:1.15;text-align:center;
 }
-:is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-day .sc-totals :is(.sc-total-delivery,.sc-total-sales,.sc-total-waste){
+:is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-day .sc-totals :is(.sc-total-delivery,.sc-total-sales,.sc-total-waste){
  /* Explicit text boxes let print sizing ignore WebKit’s percentage-width flex calculation. */
  display:flex;flex-direction:column;align-items:center;justify-content:flex-start;align-self:stretch;
  padding:0;margin:0;font-size:11px;font-weight:750;line-height:1.15;
  font-variant-numeric:tabular-nums;
 }
-:is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-day .sc-total-delivery{grid-column:2}
-:is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-day .sc-total-sales{grid-column:3}
-:is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-day .sc-total-waste{grid-column:4}
-:is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-day .sc-print-total-caption{font-size:8.5px;line-height:10px;white-space:nowrap}
-:is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-print-total-value{
+:is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-day .sc-total-delivery{grid-column:2}
+:is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-day .sc-total-sales{grid-column:3}
+:is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-day .sc-total-waste{grid-column:4}
+:is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-day .sc-print-total-caption{font-size:8.5px;line-height:10px;white-space:nowrap}
+:is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-print-total-value{
  display:block;align-self:stretch;min-width:0;min-height:14px;line-height:14px;text-align:center;white-space:nowrap;
 }
-:is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-print-total-value.sc-print-total-long{
+/* Reserve a little more space inside narrow portrait cards without altering paper margins. */
+:is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned:not(.sc-print-landscape) .sc-day{padding-inline:4px}
+:is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned:not(.sc-print-landscape) .sc-print-date-weather{column-gap:2px}
+/* Stable tabular digits fit the narrower B5 portrait columns without reducing font size. */
+:is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned:not(.sc-print-landscape) .sc-print-total-value{
+ font-family:Arial,"Liberation Sans",sans-serif;
+}
+:is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-print-total-value.sc-print-total-long{
  white-space:normal;overflow-wrap:anywhere;
 }
-:is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned.sc-print-cross-year .sc-print-date-weather{
+:is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned.sc-print-cross-year .sc-print-date-weather{
  flex-wrap:wrap;row-gap:1px;
 }
-:is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned.sc-print-cross-year .sc-day-num{font-size:9px}
+:is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned.sc-print-cross-year .sc-day-num{font-size:9px}
 
 /* Use the quick-input presentation for the waste category fields only. */
 #pageHaiki #haikiForm .hf-waste-grid{grid-template-columns:repeat(2,minmax(0,1fr))}

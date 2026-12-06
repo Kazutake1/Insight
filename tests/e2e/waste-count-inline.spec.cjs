@@ -440,14 +440,6 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
   const normalFields=normalCard.locator('.sc-trip input');
   await expect(normalFields.first()).toHaveValue('1234');
   await expect(normalFields.nth(6)).toHaveCSS('color','rgb(37, 99, 235)');
-  async function paint(fields){
-    return fields.evaluateAll(nodes=>nodes.map(node=>{
-      const style=getComputedStyle(node);
-      return {fill:style.backgroundColor,border:style.borderTopColor,borderStyle:style.borderTopStyle,
-        radius:style.borderTopLeftRadius,ink:style.color,weight:style.fontWeight,alignment:style.textAlign};
-    }));
-  }
-  const normalPaint=await paint(normalFields);
   await inputDate.fill(originalDate);
   const draft=page.locator('#scCalendar .sc-day:not(.empty) .sc-delivery-row input').first();
   await draft.fill('99');
@@ -492,7 +484,7 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
   await expect(sheet.locator('.sc-print-store')).toHaveText('架空店舗A');
   await expect(sheet.locator('.sc-print-period')).toHaveText('2026/01/31 ～ 2026/02/05');
   await expect(cards.locator('.sc-day-num')).toHaveText([
-    /^2026\/1\/31/,/^2026\/2\/1/,/^2026\/2\/2/,/^2026\/2\/3/,/^2026\/2\/4/,/^2026\/2\/5/
+    /^1\/31/,/^2\/1/,/^2\/2/,/^2\/3/,/^2\/4/,/^2\/5/
   ]);
   const rows=sheet.locator('.sc-print-row');
   await expect(rows.first().locator('.sc-day')).toHaveCount(5);
@@ -512,7 +504,7 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
   const sections=sheet.locator('.sc-print-category');
   await expect(sections.locator('h2')).toHaveText(['おにぎり','サンドイッチ']);
   await expect(sections.nth(0).locator('.sc-day')).toHaveCount(6);
-  await expect(sections.nth(1).locator('.sc-day-num')).toHaveText(/^2026\/1\/31/);
+  await expect(sections.nth(1).locator('.sc-day-num')).toHaveText(/^1\/31/);
   await expect(sections.nth(1).locator('.sc-delivery-row .sc-print-value').first()).toHaveText('77');
   await expect(sections.nth(1)).not.toContainText('1234');
 
@@ -524,23 +516,15 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
     const first=container.locator('.sc-day').first();
     const wasteZero=first.locator('.sc-waste-row .sc-print-value').first();
     const delivery=first.locator('.sc-delivery-row .sc-print-value').first();
-    const landscape=await first.evaluate(node=>Boolean(node.closest('.sc-print-landscape')));
-    if(!landscape)expect(await paint(first.locator('.sc-print-value'))).toEqual(normalPaint);
     const sandwichCard=container.locator('.sc-print-category').nth(1).locator('.sc-day').first();
     const inactive=sandwichCard.locator('.sc-delivery-row .sc-print-value').nth(1);
     const unverified=sandwichCard.locator('.sc-waste-row .sc-print-value').nth(2);
     await expect(inactive).toHaveText('／');
     await expect(unverified).toHaveText('ー');
-    const statusPaint=await paint(sandwichCard.locator(
-      '.sc-delivery-row .sc-print-value.sc-not-applicable, .sc-waste-row .sc-print-value.sc-waste-unverified'));
-    if(!landscape)expect(statusPaint).toEqual(['solid','dashed'].map(borderStyle=>({
-      fill:'rgb(245, 245, 247)',border:'rgb(232, 232, 232)',borderStyle,radius:'8px',
-      ink:'rgb(136, 136, 136)',weight:'700',alignment:'center'
-    })));
     await expect(wasteZero).toHaveText('0');
     await expect(first.locator('.sc-waste-row .sc-print-value').nth(2)).toHaveText('—');
     const printHeight=await delivery.evaluate(node=>node.getBoundingClientRect().height);
-    if(landscape){
+    {
       await expect(first.locator('.sc-sales-row')).toHaveCSS('background-color','rgb(237, 237, 237)');
       await expect(first.locator('.sc-total-sales')).toHaveCSS('background-color','rgb(237, 237, 237)');
       await expect(delivery).toHaveCSS('border-top-width','0px');
@@ -549,18 +533,12 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
       await expect(first.locator('.sc-total-sales')).toHaveCSS('font-size',totalFont);
       await expect(first.locator('.sc-total-waste')).toHaveCSS('font-size',totalFont);
     }
-    expect(printHeight).toBeGreaterThan(landscape?14.5:18.5);
-    expect(printHeight).toBeLessThan(landscape?20:24);
+    expect(printHeight).toBeGreaterThan(14.5);
+    expect(printHeight).toBeLessThan(20);
     expect(parseFloat(await delivery.evaluate(node=>getComputedStyle(node).fontSize))).toBeGreaterThanOrEqual(9);
-    if(landscape)return;
-    await expect(first.locator('.sc-total-delivery')).toHaveCSS('color','rgb(21, 128, 61)');
-    await expect(first.locator('.sc-total-sales')).toHaveCSS('color','rgb(194, 65, 12)');
-    await expect(container.locator('.sc-day').nth(1).locator('.sc-total-waste')).toHaveCSS('color','rgb(37, 99, 235)');
-    await expect(first.locator('.sc-print-total-caption').first()).toHaveCSS('color','rgb(102, 102, 102)');
   }
   async function checkCardColors(container,expected){
-    const landscape=await container.evaluate(node=>node.classList.contains('sc-print-landscape'));
-    const short=landscape&&!(await container.evaluate(node=>node.classList.contains('sc-print-cross-year')));
+    const short=!(await container.evaluate(node=>node.classList.contains('sc-print-cross-year')));
     const days=await container.locator('.sc-day').evaluateAll(cards=>Object.fromEntries(cards.map(card=>{
       const title=card.querySelector('.sc-day-num');
       const style=getComputedStyle(card);
@@ -569,10 +547,10 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
         style.backgroundColor,getComputedStyle(card.querySelector('.sc-print-value')).color
       ]];
     })));
-    for(const [date,ink,border] of expected){
-      const edge=landscape?'rgb(174, 189, 202)':border;
+    for(const [date,ink] of expected){
+      const edge='rgb(174, 189, 202)';
       const key=short?date.replace(/^\d{4}\//,''):date;
-      expect(days[key],date).toEqual([ink,edge,edge,edge,edge,'rgb(255, 255, 255)',landscape?'rgb(35, 55, 76)':'rgb(26, 26, 26)']);
+      expect(days[key],date).toEqual([ink,edge,edge,edge,edge,'rgb(255, 255, 255)','rgb(35, 55, 76)']);
     }
   }
   async function checkHolidayAlignment(container,columns){
@@ -642,8 +620,7 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
         inks.add([r,g,b].map(channel=>Math.round(Number(channel)*255)).join(','));
       }
     }
-    const palette=paperSize[0]>paperSize[1]?['29,78,216','185,28,28','237,237,237']:
-      ['29,78,216','185,28,28','220,252,231','255,237,213','255,228,230','37,99,235'];
+    const palette=['29,78,216','185,28,28','237,237,237'];
     expect([...inks]).toEqual(expect.arrayContaining(palette));
     if(pageCount===1)expect(pages).toHaveLength(1);
     else expect(pages.length).toBeGreaterThan(1);

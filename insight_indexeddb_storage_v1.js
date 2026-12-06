@@ -8,8 +8,8 @@
   const recordKey='current';
   const storeName='snapshots';
   // Pin the version exercised by the Draft migration. It must be updated with the release that enables it.
-  const migrationBuild='20261206-landscape-card-design-build-204';
-  const migrationFeatures='c484896d';
+  const migrationBuild='20261206-unified-card-design-build-205';
+  const migrationFeatures='187407f8';
 
   function parse(raw){
     const snapshot=JSON.parse(raw);

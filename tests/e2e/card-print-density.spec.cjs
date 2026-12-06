@@ -12,26 +12,27 @@ test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの
   const names=landscape?['おにぎり','サンドイッチ','麺類','パン']:['おにぎり','サンドイッチ','麺類','パン','デザート'];
   const columns=landscape?7:5;
   const cardCount=names.length*columns;
-  await page.evaluate(({names,columns,landscape})=>{
+  const storeName=landscape?'見本店（架空）':'見本店（架空）'+'店舗名の文字数が長いケース'.repeat(4);
+  await page.evaluate(({names,columns,storeName})=>{
     const ids=names.map((_,i)=>['cat_onigiri','cat_sandwich','cat_noodles','cat_fixture_bread','cat_fixture_dessert'][i]);
     allStores.salesCountManagement.categories=ids.map((id,i)=>({
       id,name:names[i],hidden:false,aliases:[],activeTrips:[true,true,true]
     }));
-    store.name='見本店（架空）';
+    store.name=storeName;
     store.salesCounts={};
     store.wasteCounts={};
     const weather=store.data['2026']['1月'];
     for(let day=1;day<=columns;day++){
       const date='2026-01-0'+day;
-      if(landscape)Object.assign(weather[day-1],{weather:['快晴','雪','小雨'][(day-1)%3],tempMaxC:12,tempMinC:-11});
-      const amountBase=landscape?450:15;
+      Object.assign(weather[day-1],{weather:['快晴','雪','小雨'][(day-1)%3],tempMaxC:12,tempMinC:-11});
+      const amountBase=450;
       store.salesCounts[date]=Object.fromEntries(ids.map((id,i)=>[
         id,{trips:[0,1,2].map(j=>({delivery:amountBase+day+i-j,sales:amountBase-3+day+i-j}))}
       ]));
-      if(landscape)store.wasteCounts[date]=Object.fromEntries(ids.map(id=>[id,{trips:[0,3,2]}]));
+      store.wasteCounts[date]=Object.fromEntries(ids.map(id=>[id,{trips:[0,3,2]}]));
     }
     return InsightStorage.writeSnapshot(allStores);
-  },{names,columns,landscape});
+  },{names,columns,storeName});
   await page.reload();
   await page.locator('#navSalesCount').click();
   await page.evaluate(()=>window.print=()=>{});
@@ -43,12 +44,13 @@ test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの
   await expect(dialog.getByRole('checkbox',{checked:true})).toHaveCount(names.length);
   for(const name of names)await expect(dialog.getByRole('checkbox',{name,exact:true})).toBeChecked();
   await expect(dialog.locator('.sc-print-preview .sc-day')).toHaveCount(cardCount);
-  if(landscape)await page.evaluate(()=>{
+  await expect(dialog.locator('.sc-print-preview .sc-sales-row').first()).toHaveCSS('background-color','rgb(237, 237, 237)');
+  await page.evaluate(()=>{
     const original=Element.prototype.getBoundingClientRect;
     window.fixturePrintGeometry=[];
     Element.prototype.getBoundingClientRect=function(){
       const rect=original.call(this);
-      if(this.matches('.sc-print-measure.sc-print-landscape .sc-print-page')){
+      if(this.matches('.sc-print-measure.sc-print-aligned .sc-print-page')){
         const sizes=selector=>[...this.querySelectorAll(selector)].slice(0,28).map(node=>{
           const box=original.call(node),css=getComputedStyle(node);
           return [box.width,box.height,css.marginBlockStart,css.marginBlockEnd,css.paddingBlockStart,css.paddingBlockEnd,css.fontSize,css.lineHeight];
@@ -64,13 +66,13 @@ test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの
     window.fixtureRestorePrintGeometry=()=>{Element.prototype.getBoundingClientRect=original;};
   });
   await dialog.getByRole('button',{name:'印刷',exact:true}).click();
-  if(landscape){
+  {
     const sizes=await page.evaluate(()=>{
       window.fixtureRestorePrintGeometry();
       return window.fixturePrintGeometry;
     });
-    await testInfo.attach('landscape-layout.json',{body:JSON.stringify(sizes),contentType:'application/json'});
-    require('node:fs').writeFileSync(testInfo.outputPath('landscape-layout.json'),JSON.stringify(sizes));
+    await testInfo.attach('print-layout.json',{body:JSON.stringify(sizes),contentType:'application/json'});
+    require('node:fs').writeFileSync(testInfo.outputPath('print-layout.json'),JSON.stringify(sizes));
   }
   const visible=page.locator('#scPrintSheet > .sc-print-sheet:visible');
   const formats=landscape?[{width:1039,height:711},{width:888,height:605}]:[{width:711,height:1039},{width:605,height:888}];
@@ -79,7 +81,7 @@ test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの
     await page.emulateMedia({media:'print'});
     const printPage=visible.locator('.sc-print-page');
     await expect(printPage).toHaveCount(1);
-    await expect(printPage.locator('.sc-print-store')).toHaveText('見本店（架空）');
+    await expect(printPage.locator('.sc-print-store')).toHaveText(storeName);
     await expect(printPage.locator('.sc-print-period')).toHaveText('2026/01/01 ～ 2026/01/0'+columns);
     await expect(printPage.locator('h2')).toHaveText(names);
     await expect(printPage.locator('.sc-print-row')).toHaveCount(names.length);
@@ -106,7 +108,14 @@ test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの
     expect(layout.headingsClear).toBe(true);
     expect(layout.clip).toBe(false);
     expect(layout.bottom).toBeLessThan(height);
-    if(landscape){
+    if(browserName==='chromium'){
+      const [mmWidth,mmHeight]=landscape?(i===0?[297,210]:[257,182]):(i===0?[210,297]:[182,257]);
+      const pdf=await page.pdf({width:mmWidth+'mm',height:mmHeight+'mm',preferCSSPageSize:true});
+      expect(pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)).toHaveLength(1);
+      if(process.env.INSIGHT_PRINT_SAMPLE_DIR)require('node:fs').writeFileSync(
+        process.env.INSIGHT_PRINT_SAMPLE_DIR+'/'+(i===0?'A4':'B5')+(landscape?'-landscape':'-portrait')+'.pdf',pdf);
+    }
+    {
       await expect(printPage.locator('.sc-print-date-weather')).toHaveCount(cardCount);
       await expect(printPage.locator('.sc-print-total-value')).toHaveCount(cardCount*3);
       await expect(printPage.locator('.sc-total-delivery .sc-print-total-value').first()).toHaveText('1350');
@@ -116,7 +125,7 @@ test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの
       await expect(printPage.locator('.sc-print-date-weather .sc-history-low').first()).toHaveText('-11°');
       const sameGrid=await printPage.locator('.sc-day').evaluateAll(cards=>{
         const rect=e=>e.getBoundingClientRect(),mid=e=>{const r=rect(e);return (r.left+r.right)/2;};
-        return cards.every(card=>{
+        return cards.map((card,index)=>{
           const head=card.querySelectorAll('.sc-col-head span');
           const rows=card.querySelectorAll('.sc-trip');
           const totals=[...card.querySelectorAll('.sc-totals b')];
@@ -134,16 +143,14 @@ test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの
           const weather=rect(card.querySelector('.sc-print-date-weather .sc-history-weather'));
           const sales=getComputedStyle(card.querySelector('.sc-sales-row')).backgroundColor;
           const totalSales=getComputedStyle(card.querySelector('.sc-total-sales')).backgroundColor;
-          return exact&&level&&sameSize&&valuesFit&&labels&&date.right<=weather.left&&sales==='rgb(237, 237, 237)'&&totalSales===sales;
-        });
+          const checks={exact,level,sameSize,valuesFit,labels,metadataClear:date.right<=weather.left,palette:sales==='rgb(237, 237, 237)'&&totalSales===sales};
+          return {index,failures:Object.keys(checks).filter(key=>!checks[key])};
+        }).filter(card=>card.failures.length);
       });
-      expect(sameGrid).toBe(true);
-    }else{
-      await expect(printPage.locator('.sc-print-date-weather')).toHaveCount(0);
-      await expect(printPage.locator('.sc-day-num').first()).toContainText('2026/');
+      expect(sameGrid,`Card alignment at ${width} × ${height}`).toEqual([]);
     }
   }
-  if(landscape){
+  {
     await page.emulateMedia({media:'screen'});
     await dialog.getByLabel('開始日').fill('2025-12-31');
     await expect(dialog.locator('.sc-print-preview .sc-print-period')).toContainText('2025/12/31');

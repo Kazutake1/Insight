@@ -510,7 +510,7 @@ test('明細の見出しと印刷ヘッダーを分け、長い店舗名と指�
   await expect(sheet.locator('.sc-print-store')).toHaveText(storeName);
   await expect(sheet.locator('.sc-print-period')).toHaveText('2026/01/01 ～ 2026/03/31');
   await expect(sheet.locator('h2')).toHaveText('おにぎり');
-  await expect(sheet.locator('.sc-day-num').first()).toHaveText(/^2026\/1\/7/);
+  await expect(sheet.locator('.sc-day-num').first()).toHaveText(/^1\/7/);
   await expect(sheet.locator('.sc-day-num')).toHaveCount(62);
   await page.evaluate(()=>{window.print=()=>{};});
   await dialog.getByRole('button',{name:'印刷',exact:true}).click();
