@@ -975,9 +975,20 @@
         }
       }
 
-      function paginatePrintSheet(sheet,landscape){
+      function paginatePrintSheet(sheet,landscape,singleYear){
         if(landscape){
-          sheet.classList.add('sc-print-landscape');
+          sheet.classList.add('sc-print-landscape','sc-print-aligned');
+          if(!singleYear)sheet.classList.add('sc-print-cross-year');
+          sheet.querySelectorAll('.sc-day').forEach(function(card){
+            var title=card.querySelector('.sc-day-title'),weather=card.querySelector('.sc-history-weather');
+            var line=el('div',undefined,'sc-print-date-weather');
+            if(singleYear){
+              var date=title.querySelector('.sc-day-num');
+              date.textContent=date.textContent.replace(/^\d{4}\//,'').replace('（',' (').replace('）',')');
+            }
+            card.prepend(line);
+            line.append(title,weather);
+          });
           sheet.querySelectorAll(':scope > .sc-print-category').forEach(function(section){
             var cards=Array.from(section.querySelectorAll('.sc-day'));
             var firstRowGroup=section.firstElementChild;
@@ -1054,7 +1065,8 @@
         try{
           var sheet=el('div');
           var portrait=previewSheet.cloneNode(true),landscape=previewSheet.cloneNode(true);
-          if(!paginatePrintSheet(portrait,false)||!paginatePrintSheet(landscape,true)){
+          var singleYear=start.value.slice(0,4)===end.value.slice(0,4);
+          if(!paginatePrintSheet(portrait,false)||!paginatePrintSheet(landscape,true,singleYear)){
             status.textContent='1ページにカードを収められません。期間やカテゴリーを確認してください。';
             return;
           }
