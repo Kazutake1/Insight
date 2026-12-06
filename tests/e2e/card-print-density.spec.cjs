@@ -12,7 +12,7 @@ test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの
   const names=landscape?['おにぎり','サンドイッチ','麺類','パン']:['おにぎり','サンドイッチ','麺類','パン','デザート'];
   const columns=landscape?7:5;
   const cardCount=names.length*columns;
-  const storeName=landscape?'見本店（架空）':'見本店（架空）'+'店舗名の文字数が長いケース'.repeat(4);
+  const storeName=landscape?'見本店（架空）'+'長い店名と支店名を表示'.repeat(7):'見本店（架空）'+'店舗名の文字数が長いケース'.repeat(4);
   await page.evaluate(({names,columns,storeName})=>{
     const ids=names.map((_,i)=>['cat_onigiri','cat_sandwich','cat_noodles','cat_fixture_bread','cat_fixture_dessert'][i]);
     allStores.salesCountManagement.categories=ids.map((id,i)=>({
@@ -106,7 +106,7 @@ test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの
     }));
     expect(layout.perRow).toEqual(names.map(()=>columns));
     const expectedGaps=landscape?
-      (i===0?{card:9,category:7,row:4}:{card:8,category:i===1?7:3,row:constrained?2:4}):
+      (i===0?{card:9,category:7,row:4}:{card:8,category:3,row:3}):
       (i===0?{card:7,category:3.3*96/25.4,row:8}:constrained?{card:7,category:4,row:5}:{card:9,category:8,row:7});
     expect(layout.cardGap).toBe(expectedGaps.card);
     expect(layout.categoryGap).toBeCloseTo(expectedGaps.category,1);
@@ -124,6 +124,23 @@ test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの
       expect(pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)).toHaveLength(1);
       if(process.env.INSIGHT_PRINT_SAMPLE_DIR)require('node:fs').writeFileSync(
         process.env.INSIGHT_PRINT_SAMPLE_DIR+'/'+(i===0?'A4':i===1?'B5-JIS':'B5-ISO')+(landscape?'-landscape':'-portrait')+'.pdf',pdf);
+      if(i===1){
+        const assertPDFRows=async margin=>{
+          const output=await page.pdf({width:mmWidth+'mm',height:mmHeight+'mm',preferCSSPageSize:true});
+          expect(output.toString('latin1').match(/\/Type\s*\/Page\b/g),`JIS B5 at ${margin}mm margin`).toHaveLength(1);
+          if(process.env.INSIGHT_PRINT_SAMPLE_DIR)require('node:fs').writeFileSync(
+            process.env.INSIGHT_PRINT_SAMPLE_DIR+'/B5-JIS-'+(landscape?'landscape':'portrait')+'-wide-margin.pdf',output);
+        };
+        // Replace only the page-margin style in this synthetic test. Leave all app print code active.
+        const extraRule=await page.evaluate(()=>{
+          const css=[...document.styleSheets].find(sheet=>sheet.href?.includes('/insight_payload_core_v1.css?'));
+          return css.insertRule('@page insightSalesCards{size:auto;margin:17mm}',css.cssRules.length);
+        });
+        try{await assertPDFRows(17);}
+        finally{
+          await page.evaluate(index=>[...document.styleSheets].find(sheet=>sheet.href?.includes('/insight_payload_core_v1.css?')).deleteRule(index),extraRule);
+        }
+      }
     }
     {
       await expect(printPage.locator('.sc-print-date-weather')).toHaveCount(cardCount);
@@ -133,7 +150,7 @@ test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの
       await expect(printPage.locator('.sc-total-waste .sc-print-total-value').first()).toHaveText('5');
       await expect(printPage.locator('.sc-print-date-weather .sc-day-num').first()).toHaveText('11/21 (土)');
       await expect(printPage.locator('.sc-print-date-weather .sc-history-low').first()).toHaveText('-21°');
-      const sameGrid=await printPage.locator('.sc-day').evaluateAll((cards,constrained)=>{
+      const sameGrid=await printPage.locator('.sc-day').evaluateAll((cards,{constrained,expectedTotalHeight})=>{
         const rect=e=>e.getBoundingClientRect(),mid=e=>{const r=rect(e);return (r.left+r.right)/2;};
         return cards.map((card,index)=>{
           const head=card.querySelectorAll('.sc-col-head span');
@@ -150,7 +167,7 @@ test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの
           };
           const valuesFit=totals.every(cell=>{
             const value=cell.querySelector('.sc-print-total-value');
-            return textFits(value,rect(value))&&(constrained||rect(value).height===14);
+            return textFits(value,rect(value))&&(constrained||rect(value).height===expectedTotalHeight);
           });
           const captionsFit=totals.every(cell=>textFits(cell.querySelector('.sc-print-total-caption'),rect(cell)));
           const labels=[...card.querySelectorAll('.sc-print-label')].every(n=>getComputedStyle(n).fontSize===getComputedStyle(head[0]).fontSize);
@@ -164,7 +181,7 @@ test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの
           const checks={exact,level,sameSize,valuesFit,captionsFit,labels,metadataClear,palette:sales==='rgb(237, 237, 237)'&&totalSales===sales};
           return {index,failures:Object.keys(checks).filter(key=>!checks[key])};
         }).filter(card=>card.failures.length);
-      },Boolean(constrained));
+      },{constrained:Boolean(constrained),expectedTotalHeight:landscape&&i>0?12:14});
       expect(sameGrid,`Card alignment at ${width} × ${height}`).toEqual([]);
     }
   }

@@ -512,7 +512,7 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
   const originalViewport=page.viewportSize();
   const printRoot=page.locator('#scPrintSheet');
   const printed=printRoot.locator(':scope > .sc-print-sheet:visible');
-  async function checkPrintPalette(container){
+  async function checkPrintPalette(container,compactLandscape=false){
     const first=container.locator('.sc-day').first();
     const wasteZero=first.locator('.sc-waste-row .sc-print-value').first();
     const delivery=first.locator('.sc-delivery-row .sc-print-value').first();
@@ -533,8 +533,10 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
       await expect(first.locator('.sc-total-sales')).toHaveCSS('font-size',totalFont);
       await expect(first.locator('.sc-total-waste')).toHaveCSS('font-size',totalFont);
     }
-    expect(printHeight).toBeGreaterThan(14.5);
+    expect(printHeight).toBeGreaterThanOrEqual(compactLandscape?13:15);
     expect(printHeight).toBeLessThan(20);
+    const lineHeight=parseFloat(await delivery.evaluate(node=>getComputedStyle(node).lineHeight));
+    expect(printHeight).toBeGreaterThanOrEqual(lineHeight);
     expect(parseFloat(await delivery.evaluate(node=>getComputedStyle(node).fontSize))).toBeGreaterThanOrEqual(9);
   }
   async function checkCardColors(container,expected){
@@ -717,7 +719,7 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
     });
     await expect(page.locator('#app')).toBeHidden();
     await checkCardColors(printed,shortColors);
-    await checkPrintPalette(printed);
+    await checkPrintPalette(printed,columns===7&&mm[0]===257);
     await checkPDFPages(mm,1);
     await page.evaluate(()=>{window.fixturePrintCalled=false;window.dispatchEvent(new Event('afterprint'));});
     await expect(printRoot).toHaveCount(1);

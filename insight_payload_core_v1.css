@@ -1867,7 +1867,7 @@ body.ai-analysis-open #main{margin-right:0!important}
 .sc-print-page .sc-print-document-header{margin-bottom:6px}
 #scPrintSheet{display:none}
 .sc-print-measure{--sc-print-preview-width:160mm;display:block;position:fixed;top:0;left:-100000px;width:var(--sc-print-preview-width);visibility:hidden;pointer-events:none}
-.sc-print-measure.sc-print-landscape{--sc-print-preview-width:235mm}
+.sc-print-measure.sc-print-landscape{--sc-print-preview-width:223mm}
 .sc-print-page{display:flow-root}
 .sc-print-page .sc-print-document-header{color:#111;font-size:11px}
 .sc-print-page .sc-print-category+.sc-print-category{margin-top:16px}
@@ -2061,12 +2061,6 @@ body.ai-analysis-open #main{margin-right:0!important}
     #scPrintSheet>.sc-print-sheet:not(.sc-print-landscape).sc-print-aligned .sc-print-page .sc-print-category+.sc-print-category{margin-top:4px}
     #scPrintSheet>.sc-print-sheet:not(.sc-print-landscape).sc-print-aligned .sc-print-page .sc-print-row{margin-top:5px;column-gap:7px}
   }
-  @container sc-card-paper (214mm <= width < 232mm){
-    #scPrintSheet>.sc-print-sheet.sc-print-landscape.sc-print-aligned .sc-print-page .sc-print-category+.sc-print-category{margin-top:3px}
-  }
-  @container sc-card-paper (214mm <= width < 223mm){
-    #scPrintSheet>.sc-print-sheet.sc-print-landscape.sc-print-aligned .sc-print-page .sc-print-row{margin-top:2px}
-  }
   @container sc-card-paper (176mm <= width < 214mm){
     /* Add some height to full A4 portrait pages, without stretching partial pages. */
     #scPrintSheet>.sc-print-sheet:not(.sc-print-landscape).sc-print-aligned .sc-print-a4-roomy .sc-day{
@@ -2077,6 +2071,44 @@ body.ai-analysis-open #main{margin-right:0!important}
     }
   }
 }
+
+/* Compact B5 landscape only. Match the off-screen fitting calculation to
+   the printed version, preserving type size and the four-row page target. */
+#scPrintSheet .sc-print-sheet.sc-print-landscape.sc-print-aligned{
+  --sc-b5-landscape-field-height:15px;
+  --sc-b5-landscape-block-pad:2px;
+  --sc-b5-landscape-category-gap:7px;
+  --sc-b5-landscape-row-gap:4px;
+  --sc-b5-landscape-total-height:14px;
+  --sc-b5-landscape-total-top:3px;
+}
+.sc-print-measure.sc-print-landscape.sc-print-aligned{
+  --sc-b5-landscape-field-height:13px;
+  --sc-b5-landscape-block-pad:1px;
+  --sc-b5-landscape-category-gap:3px;
+  --sc-b5-landscape-row-gap:3px;
+  --sc-b5-landscape-total-height:12px;
+  --sc-b5-landscape-total-top:1px;
+}
+@media print{
+  @container sc-card-paper (214mm <= width < 250mm){
+    #scPrintSheet .sc-print-sheet.sc-print-landscape.sc-print-aligned{
+      --sc-b5-landscape-field-height:13px;
+      --sc-b5-landscape-block-pad:1px;
+      --sc-b5-landscape-category-gap:3px;
+      --sc-b5-landscape-row-gap:3px;
+      --sc-b5-landscape-total-height:12px;
+      --sc-b5-landscape-total-top:1px;
+    }
+  }
+}
+:is(.sc-print-measure.sc-print-landscape,#scPrintSheet .sc-print-sheet.sc-print-landscape).sc-print-aligned .sc-day{padding-block:var(--sc-b5-landscape-block-pad)}
+:is(.sc-print-measure.sc-print-landscape,#scPrintSheet .sc-print-sheet.sc-print-landscape).sc-print-aligned .sc-day .sc-trip{grid-auto-rows:minmax(var(--sc-b5-landscape-field-height),auto)}
+:is(.sc-print-measure.sc-print-landscape,#scPrintSheet .sc-print-sheet.sc-print-landscape).sc-print-aligned .sc-day .sc-print-value{min-height:var(--sc-b5-landscape-field-height)}
+:is(.sc-print-measure.sc-print-landscape,#scPrintSheet .sc-print-sheet.sc-print-landscape).sc-print-aligned .sc-print-page .sc-print-category+.sc-print-category{margin-top:var(--sc-b5-landscape-category-gap)}
+:is(.sc-print-measure.sc-print-landscape,#scPrintSheet .sc-print-sheet.sc-print-landscape).sc-print-aligned .sc-print-page .sc-print-row{margin-top:var(--sc-b5-landscape-row-gap)}
+:is(.sc-print-measure.sc-print-landscape,#scPrintSheet .sc-print-sheet.sc-print-landscape).sc-print-aligned .sc-day .sc-print-total-value{min-height:var(--sc-b5-landscape-total-height);line-height:var(--sc-b5-landscape-total-height)}
+:is(.sc-print-measure.sc-print-landscape,#scPrintSheet .sc-print-sheet.sc-print-landscape).sc-print-aligned .sc-day .sc-totals{padding-top:var(--sc-b5-landscape-total-top)}
 
 /* Use the quick-input presentation for the waste category fields only. */
 #pageHaiki #haikiForm .hf-waste-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
