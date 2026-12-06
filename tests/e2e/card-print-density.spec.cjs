@@ -39,7 +39,9 @@ test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの
   const dialog=page.getByRole('dialog',{name:'納品・販売・廃棄カード'});
   await dialog.getByLabel('開始日').fill('2026-01-01');
   await dialog.getByLabel('終了日').fill('2026-01-0'+columns);
-  for(const name of names)await dialog.getByRole('checkbox',{name,exact:true}).check();
+  await dialog.getByRole('button',{name:'全選択',exact:true}).click();
+  await expect(dialog.getByRole('checkbox',{checked:true})).toHaveCount(names.length);
+  for(const name of names)await expect(dialog.getByRole('checkbox',{name,exact:true})).toBeChecked();
   await expect(dialog.locator('.sc-print-preview .sc-day')).toHaveCount(cardCount);
   await dialog.getByRole('button',{name:'印刷',exact:true}).click();
   const visible=page.locator('#scPrintSheet > .sc-print-sheet:visible');
