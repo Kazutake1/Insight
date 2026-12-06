@@ -1023,6 +1023,14 @@
         measure.inert=true;
         doc.body.append(measure);
         function finishPage(){
+          if(landscape&&!a4Landscape){
+            // Store the unscaled height of this already validated B5 page.
+            // Print CSS can then fit it to the actual height after dialog/driver margins.
+            var scale=page.classList.contains('sc-print-fit-90')?.90:
+              page.classList.contains('sc-print-fit-95')?.95:1;
+            var naturalHeight=Math.ceil(page.getBoundingClientRect().height/scale);
+            page.style.setProperty('--sc-b5-natural-height',(naturalHeight+8)+'px');
+          }
           // Check the expanded portrait layout at A4 width without changing the
           // compact B5 measurements that determine which rows go on each page.
           if(!landscape&&pageRows===maxRows){

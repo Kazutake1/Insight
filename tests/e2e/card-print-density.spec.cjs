@@ -1,15 +1,15 @@
 const {test,expect}=require('@playwright/test');
 require('./helpers/verified-chart.cjs')(test);
 
-for(const {landscape,stress} of [{landscape:false,stress:false},{landscape:true,stress:false},{landscape:true,stress:true}]){
-test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの各段が1ページに収まる${stress?'（長い店名と5桁の合計）':''}`,async({page,browserName},testInfo)=>{
+for(const {landscape,stress,five} of [{landscape:false,stress:false},{landscape:true,stress:false},{landscape:true,stress:true},{landscape:true,stress:true,five:true}]){
+test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの各段が1ページに収まる${five?'（B5の5カテゴリー・短い印刷範囲）':stress?'（長い店名と5桁の合計）':''}`,async({page,browserName},testInfo)=>{
   if(browserName==='webkit')await page.route('**/Index.html*',async route=>{
     const response=await route.fetch();
     await route.fulfill({response,body:(await response.text()).replace(/;?\s*upgrade-insecure-requests/g,'')});
   });
   await page.goto('/Index.html');
   await page.locator('#navSalesCount').waitFor();
-  const names=landscape?['おにぎり','サンドイッチ','麺類','パン']:['おにぎり','サンドイッチ','麺類','パン','デザート'];
+  const names=landscape&&!five?['おにぎり','サンドイッチ','麺類','パン']:['おにぎり','サンドイッチ','麺類','パン','デザート'];
   const columns=landscape?7:5;
   const cardCount=names.length*columns;
   const storeName=landscape?'見本店（架空）'+'長い店名と支店名を表示'.repeat(7):'見本店（架空）'+'店舗名の文字数が長いケース'.repeat(4);
@@ -75,6 +75,79 @@ test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの
     require('node:fs').writeFileSync(testInfo.outputPath('print-layout.json'),JSON.stringify(sizes));
   }
   const visible=page.locator('#scPrintSheet > .sc-print-sheet:visible');
+  if(five){
+    const cases=[
+      {name:'ISO B5',mm:[250,176],block:20,inline:20},
+      {name:'ISO B5',mm:[250,176],block:24,inline:24},
+      {name:'JIS B5',mm:[257,182],block:24,inline:24},
+      {name:'JIS B5',mm:[257,182],block:30,inline:11}
+    ];
+    for(const {name,mm,block,inline} of cases){
+      const width=Math.round((mm[0]-inline*2)*96/25.4),height=Math.round((mm[1]-block*2)*96/25.4);
+      await page.setViewportSize({width,height});
+      await page.emulateMedia({media:'print'});
+      await expect(visible).toHaveCount(1);
+      await expect(visible).toHaveClass(/sc-print-landscape/);
+      const pages=visible.locator('.sc-print-page');
+      await expect(pages).toHaveCount(2);
+      await expect(pages.first().locator('h2')).toHaveText(names.slice(0,4));
+      await expect(pages.last().locator('h2')).toHaveText(names.slice(4));
+      await expect(pages.first().locator('.sc-print-row')).toHaveCount(4);
+      await expect(pages.first().locator('.sc-day')).toHaveCount(28);
+      await expect(pages.last().locator('.sc-print-row')).toHaveCount(1);
+      await expect(pages.last().locator('.sc-day')).toHaveCount(7);
+      const layout=await pages.evaluateAll(nodes=>nodes.map(node=>{
+        const box=node.getBoundingClientRect();
+        return {height:box.height,overlap:[...node.querySelectorAll('.sc-day')].some(card=>{
+          const meta=card.querySelector('.sc-print-date-weather');
+          const date=meta.querySelector('.sc-day-title').getBoundingClientRect();
+          const weather=meta.querySelector('.sc-history-weather').getBoundingClientRect();
+          const bounds=meta.getBoundingClientRect();
+          const fits=[...card.querySelectorAll('.sc-print-total-value')].every(value=>{
+            const range=document.createRange();range.selectNodeContents(value);
+            const b=value.getBoundingClientRect();
+            return [...range.getClientRects()].every(r=>r.left>=b.left-0.75&&r.right<=b.right+0.75);
+          });
+          return ((date.right>weather.left+0.75&&date.bottom>weather.top+0.75)
+            || weather.right>bounds.right+0.75 || !fits);
+        })};
+      }));
+      for(const pageLayout of layout){
+        expect(pageLayout.height,`${name} margins ${block}/${inline}: ${JSON.stringify(layout)}`).toBeLessThan(height);
+        expect(pageLayout.overlap,`${name} margins ${block}/${inline}`).toBe(false);
+      }
+      if(browserName==='chromium'){
+        const rule=await visible.evaluate((sheet,[block,inline])=>{
+          const style=[...document.styleSheets].find(css=>css.href?.includes('/insight_payload_core_v1.css?'));
+          [...sheet.querySelectorAll('.sc-print-start')].forEach((group,index)=>{
+            for(const [selector,label] of [['h2','title'],['.sc-print-row .sc-day:first-child .sc-day-num','first'],['.sc-print-row .sc-day:last-child .sc-print-total-value','last']]){
+              const target=group.querySelector(selector);
+              if(target.firstElementChild?.tagName==='A')continue;
+              const a=document.createElement('a');
+              a.href='https://example.invalid/insight-b5/'+index+'-'+label;
+              a.append(...target.childNodes);target.append(a);
+            }
+          });
+          return style.insertRule('@page insightSalesCards{size:auto;margin:'+block+'mm '+inline+'mm}',style.cssRules.length);
+        },[block,inline]);
+        try{
+          const pdf=await page.pdf({width:mm[0]+'mm',height:mm[1]+'mm',preferCSSPageSize:true});
+          const objects=new Map([...pdf.toString('latin1').matchAll(/\b(\d+) 0 obj\s+([\s\S]*?)\s+endobj/g)].map(m=>[m[1],m[2]]));
+          const physical=[...objects.values()].filter(obj=>/\/Type\s*\/Page\b/.test(obj));
+          expect(physical,`${name} margins ${block}/${inline}`).toHaveLength(2);
+          const markers=physical.map(obj=>new Set([...(obj.match(/\/Annots\s*\[([^\]]*)\]/)?.[1]??'').matchAll(/(\d+) 0 R/g)]
+            .map(m=>objects.get(m[1])?.match(/example\.invalid\/insight-b5\/(\d+-(?:title|first|last))/)?.[1]).filter(Boolean)));
+          const expected=[0,1,2,3,4].map(i=>['title','first','last'].map(key=>i+'-'+key));
+          expect([...markers[0]].sort()).toEqual(expected.slice(0,4).flat().sort());
+          expect([...markers[1]].sort()).toEqual(expected[4].sort());
+        }finally{
+          await page.evaluate(index=>[...document.styleSheets].find(css=>css.href?.includes('/insight_payload_core_v1.css?')).deleteRule(index),rule);
+        }
+      }
+    }
+    return;
+  }
+
   const formats=landscape
     ? [{width:1039,height:711,mm:[297,210]},{width:888,height:605,mm:[257,182]},
        {width:862,height:582,mm:[250,176]},{width:824,height:575,mm:[257,182],constrained:true}]
@@ -173,7 +246,7 @@ test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの
           const valuesFit=totals.every(cell=>{
             const value=cell.querySelector('.sc-print-total-value');
             const page=card.closest('.sc-print-page');
-            const scale=page.classList.contains('sc-print-fit-95')?.95:page.classList.contains('sc-print-fit-90')?.90:1;
+            const scale=parseFloat(getComputedStyle(page).zoom)||1;
             const height=rect(value).height;
             return textFits(value,rect(value))&&(stress||constrained||Math.abs(height-expectedTotalHeight*scale)<0.75);
           });

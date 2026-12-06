@@ -1869,8 +1869,8 @@ body.ai-analysis-open #main{margin-right:0!important}
 .sc-print-measure{--sc-print-preview-width:160mm;display:block;position:fixed;top:0;left:-100000px;width:var(--sc-print-preview-width);visibility:hidden;pointer-events:none}
 .sc-print-measure.sc-print-landscape{--sc-print-preview-width:218mm}
 .sc-print-measure.sc-print-landscape.sc-print-landscape-a4{--sc-print-preview-width:263mm}
-.sc-print-landscape .sc-print-page.sc-print-fit-95{zoom:.95}
-.sc-print-landscape .sc-print-page.sc-print-fit-90{zoom:.90}
+.sc-print-landscape .sc-print-page.sc-print-fit-95{--sc-print-page-zoom:.95;zoom:.95}
+.sc-print-landscape .sc-print-page.sc-print-fit-90{--sc-print-page-zoom:.90;zoom:.90}
 .sc-print-page{display:flow-root}
 .sc-print-page .sc-print-document-header{color:#111;font-size:11px}
 .sc-print-page .sc-print-category+.sc-print-category{margin-top:16px}
@@ -1924,6 +1924,15 @@ body.ai-analysis-open #main{margin-right:0!important}
     #scPrintSheet>.sc-print-landscape .sc-print-page .sc-print-row{margin-top:7px;column-gap:9px}
   }
   #scPrintSheet .sc-print-start,#scPrintSheet .sc-print-row{break-inside:avoid;page-break-inside:avoid}
+}
+
+/* A narrow landscape page must not fall back to the five-column portrait layout. */
+@media print and (orientation:landscape){
+  @container sc-card-paper (width < 214mm){
+    #scPrintSheet>.sc-print-sheet:not(.sc-print-landscape){display:none}
+    #scPrintSheet>.sc-print-landscape:not(.sc-print-landscape-a4){display:block}
+    #scPrintSheet>.sc-print-landscape .sc-print-page .sc-print-row{column-gap:8px}
+  }
 }
 
 /* Shared print card design: the preview and both paper orientations use the same card styles. */
@@ -2114,8 +2123,8 @@ body.ai-analysis-open #main{margin-right:0!important}
   --sc-b5-landscape-total-top:1px;
 }
 @media print{
-  @container sc-card-paper (214mm <= width < 250mm){
-    #scPrintSheet .sc-print-sheet.sc-print-landscape.sc-print-aligned{
+  @container sc-card-paper (width < 250mm){
+    #scPrintSheet .sc-print-sheet.sc-print-landscape:not(.sc-print-landscape-a4).sc-print-aligned{
       --sc-b5-landscape-field-height:13px;
       --sc-b5-landscape-block-pad:1px;
       --sc-b5-landscape-category-gap:3px;
@@ -2132,6 +2141,27 @@ body.ai-analysis-open #main{margin-right:0!important}
 :is(.sc-print-measure.sc-print-landscape,#scPrintSheet .sc-print-sheet.sc-print-landscape).sc-print-aligned .sc-print-page .sc-print-row{margin-top:var(--sc-b5-landscape-row-gap)}
 :is(.sc-print-measure.sc-print-landscape,#scPrintSheet .sc-print-sheet.sc-print-landscape).sc-print-aligned .sc-day .sc-print-total-value{min-height:var(--sc-b5-landscape-total-height);line-height:var(--sc-b5-landscape-total-height)}
 :is(.sc-print-measure.sc-print-landscape,#scPrintSheet .sc-print-sheet.sc-print-landscape).sc-print-aligned .sc-day .sc-totals{padding-top:var(--sc-b5-landscape-total-top)}
+
+@media print{
+  @container sc-card-paper (width < 250mm){
+    /* Use the native printable height, not just the paper width. In particular
+       the browser may reserve extra vertical margins for a header or footer.
+       tan(atan2(length,length)) gives a unitless scale without typed division. */
+    @supports (zoom:tan(atan2(1px,1px))){
+      #scPrintSheet>.sc-print-landscape:not(.sc-print-landscape-a4) .sc-print-page{
+        zoom:min(var(--sc-print-page-zoom,1),max(.72,calc(var(--sc-b5-width-backoff,1) * tan(atan2(calc(100vh - 3mm),var(--sc-b5-natural-height,155mm))))));
+      }
+    }
+  }
+}
+
+@media print{
+  @container sc-card-paper (width < 218mm){
+    /* Date/temperature and totals may wrap sooner at this width than
+       at the desktop measurement width. Reserve room for that reflow. */
+    #scPrintSheet>.sc-print-landscape:not(.sc-print-landscape-a4){--sc-b5-width-backoff:.90}
+  }
+}
 
 /* Use the quick-input presentation for the waste category fields only. */
 #pageHaiki #haikiForm .hf-waste-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
