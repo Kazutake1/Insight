@@ -1995,7 +1995,7 @@ body.ai-analysis-open #main{margin-right:0!important}
  padding:0;line-height:1.15;text-align:center;
 }
 :is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-day .sc-totals :is(.sc-total-delivery,.sc-total-sales,.sc-total-waste){
- /* Explicit children avoid the taller anonymous grid text row in WebKit. */
+ /* Explicit text boxes let print sizing ignore WebKit’s percentage-width flex calculation. */
  display:flex;flex-direction:column;align-items:center;justify-content:flex-start;align-self:stretch;
  padding:0;margin:0;font-size:11px;font-weight:750;line-height:1.15;
  font-variant-numeric:tabular-nums;
@@ -2005,7 +2005,10 @@ body.ai-analysis-open #main{margin-right:0!important}
 :is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-day .sc-total-waste{grid-column:4}
 :is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-day .sc-print-total-caption{font-size:8.5px;line-height:10px;white-space:nowrap}
 :is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-print-total-value{
- display:block;width:100%;min-height:14px;line-height:14px;text-align:center;overflow-wrap:anywhere;
+ display:block;align-self:stretch;min-width:0;min-height:14px;line-height:14px;text-align:center;white-space:nowrap;
+}
+:is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned .sc-print-total-value.sc-print-total-long{
+ white-space:normal;overflow-wrap:anywhere;
 }
 :is(#scPrintSheet .sc-print-sheet,.sc-print-measure).sc-print-aligned.sc-print-cross-year .sc-print-date-weather{
  flex-wrap:wrap;row-gap:1px;

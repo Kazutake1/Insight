@@ -55,7 +55,8 @@ test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの
         });
         window.fixturePrintGeometry.push({
           page:[rect.width,rect.height],headings:sizes('h2'),rows:sizes('.sc-print-row'),
-          cards:sizes('.sc-day'),fields:sizes('.sc-trip'),meta:sizes('.sc-print-date-weather'),totals:sizes('.sc-totals')
+          cards:sizes('.sc-day'),fields:sizes('.sc-trip'),meta:sizes('.sc-print-date-weather'),totals:sizes('.sc-totals'),
+          totalBoxes:sizes('.sc-totals b'),totalValues:sizes('.sc-print-total-value')
         });
       }
       return rect;
@@ -123,12 +124,17 @@ test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの
           const exact=columns.every(row=>row.every((cell,j)=>Math.abs(mid(cell)-mid(head[j]))<0.5));
           const level=totals.every(cell=>Math.abs(rect(cell).top-rect(totals[0]).top)<0.5);
           const sameSize=totals.every(cell=>getComputedStyle(cell).fontSize===getComputedStyle(totals[0]).fontSize);
+          const valuesFit=totals.every(cell=>{
+            const value=cell.querySelector('.sc-print-total-value'),range=document.createRange();
+            range.selectNodeContents(value);
+            return range.getClientRects().length===1&&range.getBoundingClientRect().width<=value.clientWidth+1&&rect(value).height===14;
+          });
           const labels=[...card.querySelectorAll('.sc-print-label')].every(n=>getComputedStyle(n).fontSize===getComputedStyle(head[0]).fontSize);
           const date=rect(card.querySelector('.sc-print-date-weather .sc-day-title'));
           const weather=rect(card.querySelector('.sc-print-date-weather .sc-history-weather'));
           const sales=getComputedStyle(card.querySelector('.sc-sales-row')).backgroundColor;
           const totalSales=getComputedStyle(card.querySelector('.sc-total-sales')).backgroundColor;
-          return exact&&level&&sameSize&&labels&&date.right<=weather.left&&sales==='rgb(237, 237, 237)'&&totalSales===sales;
+          return exact&&level&&sameSize&&valuesFit&&labels&&date.right<=weather.left&&sales==='rgb(237, 237, 237)'&&totalSales===sales;
         });
       });
       expect(sameGrid).toBe(true);

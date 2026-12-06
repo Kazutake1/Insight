@@ -992,6 +992,7 @@
               var caption=total.querySelector('.sc-print-total-caption');
               var value=el('span',undefined,'sc-print-total-value');
               while(caption.nextSibling)value.append(caption.nextSibling);
+              value.classList.toggle('sc-print-total-long',value.textContent.trim().length>4);
               total.append(value);
             });
           });
