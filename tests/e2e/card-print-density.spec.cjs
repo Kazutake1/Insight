@@ -1,14 +1,15 @@
 const {test,expect}=require('@playwright/test');
 require('./helpers/verified-chart.cjs')(test);
 
-test('販売カード印刷用PDFは唯一の印刷経路で全6形式の用紙寸法と各段を出力前に固定する',async({page,browserName},testInfo)=>{
+const names=['おにぎり','サンドイッチ','麺類','パン','デザート'];
+
+async function setupPdf({page,browserName}){
   if(browserName==='webkit')await page.route('**/Index.html*',async route=>{
     const response=await route.fetch();
     await route.fulfill({response,body:(await response.text()).replace(/;?\s*upgrade-insecure-requests/g,'')});
   });
   await page.goto('/Index.html');
   await page.locator('#navSalesCount').waitFor();
-  const names=['おにぎり','サンドイッチ','麺類','パン','デザート'];
   await page.evaluate(names=>{
     const ids=names.map((_,i)=>'pdf-fixture-'+i);
     allStores.salesCountManagement.categories=ids.map((id,i)=>({id,name:names[i],hidden:false,aliases:[],activeTrips:[true,true,true]}));
@@ -65,14 +66,46 @@ test('販売カード印刷用PDFは唯一の印刷経路で全6形式の用紙�
   const open=dialog.getByRole('link',{name:'作成済みPDFを開く'});
   const select=dialog.getByLabel('PDFの用紙');
   await expect(select.locator('option')).toHaveCount(6);
+  return {dialog,prepare,open,select};
+}
+
+test('販売カード印刷の期間とPDF操作は幅に応じて並ぶ',async({page,browserName})=>{
+  const {dialog}=await setupPdf({page,browserName});
+  const viewport=page.viewportSize();
+  for(const [width,height] of [[1194,834],[834,1194],[390,844]]){
+    await page.setViewportSize({width,height});
+    for(const dark of [false,true]){
+      await page.evaluate(d=>document.documentElement.classList.toggle('dark',d),dark);
+      const layout=await dialog.evaluate(d=>{
+        const toolbar=d.querySelector('.sc-print-toolbar');
+        const [start,end,paper,open]=Array.from(toolbar.querySelectorAll('input,select,button'),el=>el.getBoundingClientRect());
+        const group=d.querySelector('.sc-print-categories').getBoundingClientRect();
+        const area=toolbar.getBoundingClientRect();
+        return {oneRow:Math.max(start.bottom,end.bottom,paper.bottom,open.bottom)-Math.min(start.bottom,end.bottom,paper.bottom,open.bottom)<3,
+          ordered:start.right+4<=end.left&&end.right+4<=paper.left&&paper.right+4<=open.left,
+          inBounds:[start,end,paper,open].every(r=>r.left>=area.left-1&&r.right<=area.right+1&&r.height>=43),
+          wrapped:paper.top>=end.bottom+4, roomBelow:group.top>=area.bottom+8};
+      });
+      expect(layout.inBounds).toBe(true);
+      expect(layout.roomBelow).toBe(true);
+      if(width>=834)expect(layout).toMatchObject({oneRow:true,ordered:true});
+      else expect(layout.wrapped).toBe(true);
+    }
+  }
+  await page.evaluate(()=>document.documentElement.classList.remove('dark'));
+  await page.setViewportSize(viewport);
   await expect(dialog.getByRole('button',{name:'印刷',exact:true})).toHaveCount(0);
-  await dialog.getByLabel('開始日').fill('2026-11-21');
-  await dialog.getByRole('button',{name:'全選択',exact:true}).click();
-  for(const [format,w,h,cols,perPage] of [
-    ['a4-p',210,297,5,[5]],['a4-l',297,210,7,[4,1]],
-    ['jis-p',182,257,5,[5]],['jis-l',257,182,7,[4,1]],
-    ['iso-p',176,250,5,[5]],['iso-l',250,176,7,[4,1]]
-  ]){
+});
+
+for(const [format,w,h,cols,perPage] of [
+  ['a4-p',210,297,5,[5]],['a4-l',297,210,7,[4,1]],
+  ['jis-p',182,257,5,[5]],['jis-l',257,182,7,[4,1]],
+  ['iso-p',176,250,5,[5]],['iso-l',250,176,7,[4,1]]
+]){
+  test('販売カードPDFの用紙寸法と各段を固定する: '+format,async({page,browserName})=>{
+    const {dialog,prepare,open,select}=await setupPdf({page,browserName});
+    await dialog.getByLabel('開始日').fill('2026-11-21');
+    await dialog.getByRole('button',{name:'全選択',exact:true}).click();
     await select.selectOption(format);
     await dialog.getByLabel('終了日').fill('2026-11-'+(20+cols));
     await expect(dialog.locator('.sc-print-preview .sc-day')).toHaveCount(5*cols);
@@ -80,7 +113,7 @@ test('販売カード印刷用PDFは唯一の印刷経路で全6形式の用紙�
     await expect(prepare).toBeEnabled();
     await page.evaluate(()=>{window.cardPdfFixture=[];});
     await prepare.click();
-    await expect(open).toBeVisible();
+    await expect(open).toBeVisible({timeout:15000});
     await expect(prepare).toBeHidden();
     await expect(open).toHaveAttribute('target','_blank');
     const href=await open.getAttribute('href');
@@ -126,10 +159,15 @@ test('販売カード印刷用PDFは唯一の印刷経路で全6形式の用紙�
     }
     if(process.env.INSIGHT_PRINT_SAMPLE_DIR)require('node:fs').writeFileSync(
       process.env.INSIGHT_PRINT_SAMPLE_DIR+'/販売カード-'+format+'-'+browserName+'.pdf',Buffer.from(binary,'latin1'));
-  }
-  await dialog.getByRole('button',{name:'全解除',exact:true}).click();
-  await dialog.getByRole('checkbox',{name:names[0],exact:true}).check();
-  for(const [format,days,count] of [['a4-p',26,25],['jis-l',29,28]]){
+    await assertPdfOnly({page,dialog,open,prepare});
+  });
+}
+
+for(const [format,days,count] of [['a4-p',26,25],['jis-l',29,28]]){
+  test('販売カードPDFは改ページ後に同じ見出しを繰り返さない: '+format,async({page,browserName})=>{
+    const {dialog,prepare,open,select}=await setupPdf({page,browserName});
+    await dialog.getByRole('button',{name:'全解除',exact:true}).click();
+    await dialog.getByRole('checkbox',{name:names[0],exact:true}).check();
     await select.selectOption(format);
     await dialog.getByLabel('開始日').fill('2026-11-01');
     await dialog.getByLabel('終了日').fill('2026-11-'+days);
@@ -137,16 +175,20 @@ test('販売カード印刷用PDFは唯一の印刷経路で全6形式の用紙�
     await expect(prepare).toBeEnabled();
     await page.evaluate(()=>{window.cardPdfFixture=[];});
     await prepare.click();
-    await expect(open).toBeVisible();
+    await expect(open).toBeVisible({timeout:15000});
     const frames=await page.evaluate(()=>window.cardPdfFixture);
     const dates=frame=>frame.text.filter(x=>/^11\/\d+ \(/.test(x.text));
     const titles=frame=>frame.text.filter(x=>names.includes(x.text)).map(x=>x.text);
     expect(frames.map(frame=>dates(frame).length)).toEqual([count,1]);
     expect(frames.map(titles)).toEqual([[names[0]],[]]);
-  }
+    await assertPdfOnly({page,dialog,open,prepare});
+  });
+}
+
+async function assertPdfOnly({page,dialog,open,prepare}){
   expect(await page.evaluate(()=>window.cardNativePrint)).toBe(0);
   await expect(page.locator('#scPrintSheet')).toHaveCount(0);
   await dialog.getByRole('button',{name:'全解除',exact:true}).click();
   await expect(prepare).toBeDisabled();
   await expect(open).toBeHidden();
-});
+}

@@ -911,6 +911,7 @@
       heading.id='scPrintHeading';
       dialog.setAttribute('aria-labelledby',heading.id);
       var form=el('form'),controls=el('fieldset',undefined,'sc-print-controls');
+      var toolbar=el('div',undefined,'sc-print-toolbar');
       var fields=el('div',undefined,'sc-print-fields');
       var start=el('input'),end=el('input');
       start.type=end.type='date';
@@ -932,7 +933,6 @@
       categoryLegend.append(selectedCount);
       var categoryOptions=el('div',undefined,'sc-print-category-options');
       categoryGroup.append(categoryLegend,categoryTools,categoryOptions);
-      controls.append(fields,categoryGroup);
       var header=el('header',undefined,'sc-print-header');
       var actions=el('div',undefined,'sc-print-actions');
       var close=el('button','×','sc-print-close');
@@ -946,7 +946,7 @@
       var previewArea=el('div',undefined,'sc-print-preview');
       var pdfRow=el('div',undefined,'sc-print-pdf-row'),pdfLabel=el('label','PDFの用紙');
       var pdfFormat=el('select'),pdfPrepare=el('button','PDFを開く'),pdfOpen=el('a','作成済みPDFを開く');
-      var pdfStatus=el('span');
+      var pdfStatus=el('span',undefined,'sc-print-pdf-status');
       pdfStatus.setAttribute('role','status');
       pdfPrepare.type='button';
       pdfPrepare.disabled=true;
@@ -955,8 +955,10 @@
         var option=el('option',format[1]);option.value=format[0];pdfFormat.append(option);
       });
       pdfLabel.append(pdfFormat);
-      pdfRow.append(pdfLabel,pdfPrepare,pdfOpen,pdfStatus);
-      form.append(controls,pdfRow);
+      pdfRow.append(pdfLabel,pdfPrepare,pdfOpen);
+      toolbar.append(fields,pdfRow);
+      controls.append(toolbar,pdfStatus,categoryGroup);
+      form.append(controls);
       form.onsubmit=function(event){event.preventDefault();};
       dialog.append(header,form,status,previewArea);
 
@@ -1109,8 +1111,10 @@
         updateSelection();
         queuePreview();
       }
-      controls.addEventListener('input',onPrintControl);
-      controls.addEventListener('change',onPrintControl);
+      [fields,categoryGroup].forEach(function(group){
+        group.addEventListener('input',onPrintControl);
+        group.addEventListener('change',onPrintControl);
+      });
 
       function printableCard(snapshot,item,date,counts,waste,monthCache){
         var decision=root.InsightTripHistoryResolver.resolveDate(snapshot,storeId,item.id,date,{monthCache:monthCache});

@@ -1784,8 +1784,9 @@ body.ai-analysis-open #main{margin-right:0!important}
 .sc-print-header h2{font-size:17px;margin:0;min-width:0}
 .sc-print-dialog>form,.sc-print-status,.sc-print-preview{margin-inline:20px}
 .sc-print-controls{border:0;min-width:0;margin:16px 0 0;padding:0}
-.sc-print-fields{display:flex;flex-wrap:wrap;gap:12px}
-.sc-print-fields label{display:grid;gap:5px;min-width:0;font-size:13px}
+.sc-print-toolbar,.sc-print-fields{display:flex;align-items:flex-end;flex-wrap:wrap;gap:12px;min-width:0}
+.sc-print-toolbar{gap:10px 16px}
+.sc-print-fields label,.sc-print-pdf-row label{display:grid;gap:5px;min-width:0;font-size:13px}
 .sc-print-fields input,.sc-print-actions button{min-height:44px;border:1px solid var(--border);border-radius:9px;background:var(--surface2);color:var(--text);padding:7px 10px;font:inherit}
 .sc-print-categories{min-width:0;margin:14px 0 0;padding:0;border:0}
 .sc-print-categories legend{padding:0;font-weight:700}
@@ -1802,13 +1803,13 @@ body.ai-analysis-open #main{margin-right:0!important}
 .sc-print-actions{display:flex;flex:none;gap:8px}
 .sc-print-actions .sc-print-close{min-width:44px;font-size:20px;line-height:1}
 /* Sales card printing uses the generated PDF. */
-.sc-print-pdf-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin-top:14px;min-width:0}
-.sc-print-pdf-row label{display:inline-flex;align-items:center;flex-wrap:wrap;gap:8px}
+.sc-print-pdf-row{display:flex;align-items:flex-end;flex-wrap:wrap;gap:8px 12px;min-width:0}
 .sc-print-pdf-row :is(select,button,a){display:inline-flex;align-items:center;min-height:44px;padding:7px 10px;border:1px solid var(--border);border-radius:9px;background:var(--surface2);color:var(--text);font:inherit}
 .sc-print-pdf-row :is(button,a){color:#fff;background:#1d4ed8;border-color:#1d4ed8;text-decoration:none;font-weight:700}
 .sc-print-pdf-row :is(button,a)[hidden]{display:none}
 .sc-print-pdf-row button:disabled{opacity:.55}
-.sc-print-pdf-row>[role=status]{color:var(--text2)}
+.sc-print-pdf-status{color:var(--text2)}
+.sc-print-pdf-status:not(:empty){display:block;margin-top:8px}
 .sc-print-status:not(:empty),.sc-print-preview:not(:empty){margin-top:14px}
 .sc-print-sheet{color:#1a1a1a;background:#fff;color-scheme:light;print-color-adjust:exact;-webkit-print-color-adjust:exact}
 .sc-print-sheet{--sc-print-columns:5;--sc-print-preview-width:190mm}
