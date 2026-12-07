@@ -521,7 +521,7 @@ test('明細の見出しと印刷ヘッダーを分け、長い店舗名と指�
   const create=dialog.getByRole('button',{name:'PDFを開く',exact:true});
   const open=dialog.getByRole('link',{name:'作成済みPDFを開く'});
   await page.context().route('**/fictional-pdf-handoff-214',route=>route.fulfill({
-    contentType:'text/plain; charset=utf-8',body:'PDFハンドオフ検証'
+    contentType:'text/plain; charset=utf-8',body:'PDF handoff verified'
   }));
   await page.evaluate(()=>{
     const createObjectURL=URL.createObjectURL;
@@ -545,7 +545,7 @@ test('明細の見出しと印刷ヘッダーを分け、長い店舗名と指�
   expect(await popup.evaluate(()=>window.opener)).toBeNull();
   await expect(create).toBeDisabled();
   await page.evaluate(()=>window.continuePdfEncoding());
-  await expect(popup.locator('body')).toHaveText('PDFハンドオフ検証');
+  await expect(popup.locator('body')).toHaveText('PDF handoff verified');
   await expect(open).toBeHidden();
   await expect(dialog.getByRole('status').filter({hasText:'3ページ'})).toBeVisible();
   expect(await page.evaluate(async()=>new TextDecoder().decode((await window.testPdfBlob.arrayBuffer()).slice(0,8)))).toBe('%PDF-1.4');
