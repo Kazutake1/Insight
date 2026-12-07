@@ -933,13 +933,11 @@
       controls.append(fields,categoryGroup);
       var header=el('header',undefined,'sc-print-header');
       var actions=el('div',undefined,'sc-print-actions');
-      var print=el('button',undefined,'sc-print-submit'),close=el('button','×','sc-print-close');
-      print.innerHTML=printerIcon+'<span>印刷</span>';
+      var close=el('button','×','sc-print-close');
       close.setAttribute('aria-label','閉じる');
       close.title='閉じる';
-      print.type=close.type='button';
-      print.disabled=true;
-      actions.append(print,close);
+      close.type='button';
+      actions.append(close);
       header.append(heading,actions);
       var status=el('p',undefined,'sc-print-status');
       status.setAttribute('role','status');
@@ -971,6 +969,7 @@
           pdfUrl=null;
         }
         pdfOpen.hidden=true;pdfOpen.removeAttribute('href');
+        pdfPrepare.hidden=false;
         pdfStatus.textContent='';
       }
       pdfFormat.onchange=function(){
@@ -992,7 +991,7 @@
           var blob=await buildCardPdf(model,format,current);
           if(!blob||!current())return;
           pdfUrl=root.URL.createObjectURL(blob);
-          pdfOpen.href=pdfUrl;pdfOpen.hidden=false;
+          pdfOpen.href=pdfUrl;pdfOpen.hidden=false;pdfPrepare.hidden=true;
           pdfStatus.textContent=Math.ceil(model.rows.length/format[5])+'ページ';
         }catch(_){
           if(current())pdfStatus.textContent='PDFを作成できません。期間を短くしてお試しください。';
@@ -1001,17 +1000,12 @@
         }
       };
       function clearPreview(){
-        // The native print UI can render the same document again after
-        // afterprint (for example when the user switches orientation).
-        // Keep this copy until the app's own print preview is invalidated.
-        clearPrintSheet();
         previewRevision++;
         readyRevision=-1;
         if(previewTimer!==null)root.clearTimeout(previewTimer);
         previewTimer=null;
         previewArea.replaceChildren();
         status.textContent='';
-        print.disabled=true;
         invalidatePdf();
         pdfPrepare.disabled=true;
       }
@@ -1172,7 +1166,6 @@
           alignPrintCards(sheet,from.slice(0,4)===to.slice(0,4));
           previewArea.append(sheet);
           readyRevision=revision;
-          print.disabled=false;
           pdfPrepare.disabled=false;
         }catch(_){
           if(current())status.textContent='保存済みデータを読み込めませんでした。';
@@ -1201,140 +1194,6 @@
         });
       }
 
-      function paginatePrintSheet(sheet,landscape,a4Landscape,a4Portrait){
-        if(a4Portrait)sheet.classList.add('sc-print-a4-portrait');
-        if(landscape){
-          sheet.classList.add('sc-print-landscape');
-          if(a4Landscape)sheet.classList.add('sc-print-landscape-a4');
-          sheet.querySelectorAll(':scope > .sc-print-category').forEach(function(section){
-            var cards=Array.from(section.querySelectorAll('.sc-day'));
-            var firstRowGroup=section.firstElementChild;
-            section.querySelectorAll('.sc-print-row').forEach(function(row){row.remove();});
-            appendRows(section,firstRowGroup,cards,7);
-          });
-        }
-        var header=sheet.querySelector(':scope > .sc-print-document-header');
-        var categories=Array.from(sheet.querySelectorAll(':scope > .sc-print-category'));
-        if(!header||!categories.length)return false;
-        var measure=el('div',undefined,sheet.className+' sc-print-measure');
-        var pages=doc.createDocumentFragment(),page,section,pageRows;
-        var maxRows=landscape?4:5;
-        // Measure A4 independently so B5 cannot force an early break on A4.
-        // With 17mm margins A4 has 263×176mm; JIS B5 has 223×148mm.
-        // Keep a width/height reserve on B5 for print-driver and font differences.
-        // Measure the tall portrait variant at its narrowest supported width
-        // and reserve space below the last card in its shortest print area.
-        var limit=(landscape?(a4Landscape?173:145):a4Portrait?234:217)*96/25.4;
-        measure.setAttribute('aria-hidden','true');
-        measure.inert=true;
-        doc.body.append(measure);
-        function finishPage(){
-          if(landscape&&!a4Landscape){
-            // Store the unscaled height of this already validated B5 page.
-            // Print CSS can then fit it to the actual height after dialog/driver margins.
-            var scale=page.classList.contains('sc-print-fit-90')?.90:
-              page.classList.contains('sc-print-fit-95')?.95:1;
-            var naturalHeight=Math.ceil(page.getBoundingClientRect().height/scale);
-            page.style.setProperty('--sc-b5-natural-height',(naturalHeight+8)+'px');
-          }
-          // Check the expanded portrait layout at A4 width without changing the
-          // compact B5 measurements that determine which rows go on each page.
-          if(!landscape&&!a4Portrait&&pageRows===maxRows){
-            measure.classList.add('sc-print-measure-a4');
-            page.classList.add('sc-print-a4-roomy');
-            if(page.getBoundingClientRect().height>262*96/25.4)page.classList.remove('sc-print-a4-roomy');
-            measure.classList.remove('sc-print-measure-a4');
-          }
-          pages.append(page);
-        }
-        function beginPage(){
-          if(page)finishPage();
-          page=el('div',undefined,'sc-print-page');
-          page.append(header.cloneNode(true));
-          measure.append(page);
-          section=null;
-          pageRows=0;
-        }
-        function pageFits(){
-          var fit95='sc-print-fit-95',fit90='sc-print-fit-90';
-          if(page.getBoundingClientRect().height<=limit)return true;
-          if(!landscape)return false;
-          // Fit across the whole page, not card by card. Leave normal-size
-          // pages unchanged and never clip a row to meet the capacity.
-          page.classList.remove(fit95,fit90);
-          page.classList.add(fit95);
-          if(page.getBoundingClientRect().height<=limit)return true;
-          page.classList.replace(fit95,fit90);
-          if(page.getBoundingClientRect().height<=limit)return true;
-          page.classList.remove(fit90);
-          return false;
-        }
-        function appendRow(group,category){
-          if(!section){
-            section=category.cloneNode(false);
-            page.append(section);
-          }
-          section.append(group);
-        }
-        try{
-          beginPage();
-          for(var category of categories){
-            section=null;
-            for(var group of Array.from(category.children)){
-              if(pageRows===maxRows)beginPage();
-              appendRow(group,category);
-              if(a4Portrait&&pageRows===maxRows-1)page.classList.add('sc-print-five-rows');
-              if(!pageFits()){
-                page.classList.remove('sc-print-five-rows');
-                group.remove();
-                if(!section.firstElementChild)section.remove();
-                if(!pageRows||!pageFits())return false;
-                beginPage();
-                appendRow(group,category);
-                if(!pageFits())return false;
-              }
-              pageRows++;
-            }
-          }
-          if(!pageRows)return false;
-          finishPage();
-          sheet.replaceChildren(pages);
-          return true;
-        }finally{
-          measure.remove();
-        }
-      }
-
-      function clearPrintSheet(){
-        doc.getElementById('scPrintSheet')?.remove();
-        doc.body.classList.remove('sc-printing-cards');
-      }
-      print.onclick=function(){
-        if(!dialog.open||print.disabled||readyRevision!==previewRevision)return;
-        if(storeId!==allStores.current){queuePreview();return;}
-        var previewSheet=previewArea.firstElementChild;
-        if(!previewSheet)return;
-        clearPrintSheet();
-        try{
-          var sheet=el('div');
-          var portrait=previewSheet.cloneNode(true),a4Portrait=previewSheet.cloneNode(true);
-          var b5Landscape=previewSheet.cloneNode(true),a4Landscape=previewSheet.cloneNode(true);
-          if(!paginatePrintSheet(portrait,false)||
-             !paginatePrintSheet(b5Landscape,true,false)||!paginatePrintSheet(a4Landscape,true,true)){
-            status.textContent='1ページにカードを収められません。期間やカテゴリーを確認してください。';
-            return;
-          }
-          sheet.id='scPrintSheet';
-          sheet.append(portrait,b5Landscape,a4Landscape);
-          if(paginatePrintSheet(a4Portrait,false,false,true))sheet.append(a4Portrait);
-          doc.body.append(sheet);
-          doc.body.classList.add('sc-printing-cards');
-          root.print();
-        }catch(_){
-          clearPrintSheet();
-          status.textContent='印刷画面を開けませんでした。';
-        }
-      };
     }
     function buildPage(){var nav4=doc.getElementById('nav4'),nav=el('button',undefined,'nav-btn');nav.id='navSalesCount';nav.type='button';nav.innerHTML='<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 4h18v16H3z"/><path d="M3 9h18M8 4v16M13 4v16M18 4v16"/></svg>販売数入力';nav.onclick=function(){root.gotoNav('salesCounts');};nav4.insertAdjacentElement('afterend',nav);var page=el('div',undefined,'page sc-page');page.id='pageSalesCount';page.innerHTML='<div class="page-header"><div class="page-title">販売数入力</div><div class="header-right"><span id="scDirty" class="sc-status saved">保存済み</span><button id="scSave" class="save-btn" disabled>保存する</button></div></div><div class="sc-toolbar"><button id="scPrev" type="button">‹ 前月</button><strong id="scPeriod"></strong><button id="scNext" type="button">翌月 ›</button><label>カテゴリー <select id="scCategory"></select></label><button id="scManage" type="button">カテゴリー管理</button></div><div class="sc-legend" aria-label="色分けの案内"><span><i class="sc-legend-delivery"></i>納品＝緑</span><span><i class="sc-legend-sales"></i>販売＝オレンジ</span><span><i class="sc-legend-waste"></i>廃棄＝赤</span><span>※一部未入力</span></div><div id="scCalendar" class="sc-calendar"></div><div id="scAverages" class="sc-averages"></div><div id="scAnalysis"></div>';doc.getElementById('main').append(page);doc.getElementById('scSave').onclick=save;doc.getElementById('scPrev').onclick=function(){changePeriod(-1);};doc.getElementById('scNext').onclick=function(){changePeriod(1);};doc.getElementById('scCategory').onchange=function(e){changeCategory(e.target.value);};var manageButton=doc.getElementById('scManage');
       doc.getElementById('pageSalesCount').addEventListener('focusout',function(e){
