@@ -2306,6 +2306,18 @@ body.ai-analysis-open #main{margin-right:0!important}
 :is(.sc-print-measure,#scPrintSheet>.sc-print-sheet).sc-print-a4-portrait.sc-print-aligned .sc-print-value{
   font-family:Arial,"Liberation Sans",sans-serif;
 }
+/* A platform font can make date and weather wider before the narrow-card
+   threshold kicks in. Keep one line where it fits; otherwise wrap safely. */
+:is(.sc-print-measure,#scPrintSheet>.sc-print-sheet).sc-print-a4-portrait.sc-print-aligned .sc-print-date-weather{
+  flex-wrap:wrap;align-content:start;row-gap:0;min-height:22px;
+}
+:is(.sc-print-measure,#scPrintSheet>.sc-print-sheet).sc-print-a4-portrait.sc-print-aligned .sc-print-date-weather .sc-history-weather{
+  margin-inline-start:auto;max-inline-size:100%;flex-wrap:wrap;justify-content:flex-end;
+  font-family:Arial,"Liberation Sans",sans-serif;
+}
+:is(.sc-print-measure,#scPrintSheet>.sc-print-sheet).sc-print-a4-portrait.sc-print-aligned .sc-day .sc-print-total-caption{
+  align-self:stretch;min-inline-size:0;text-align:center;white-space:normal;overflow-wrap:anywhere;
+}
 :is(.sc-print-measure,#scPrintSheet>.sc-print-sheet).sc-print-a4-portrait.sc-print-aligned .sc-print-five-rows{
   display:grid;
   grid-template-rows:max-content repeat(5,minmax(min-content,1fr));

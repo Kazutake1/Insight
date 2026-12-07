@@ -106,13 +106,15 @@ test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの
         return {
           last:[...node.querySelectorAll('.sc-print-row')].at(-1).getBoundingClientRect().bottom,
           rows:[...node.querySelectorAll('.sc-print-row')].map(row=>row.children.length),
-          clip:[...node.querySelectorAll('.sc-day')].some(card=>
-            [...card.children].some(child=>box(child).bottom>box(card).bottom+1||child.scrollWidth>child.clientWidth+1)||
-            card.scrollWidth>card.clientWidth+1||card.scrollHeight>card.clientHeight+1)
+          clip:[...node.querySelectorAll('.sc-day')].flatMap((card,index)=>
+            [card,...card.children].filter(child=>box(child).bottom>box(card).bottom+1||
+              child.scrollWidth>child.clientWidth+1||child.scrollHeight>child.clientHeight+1)
+              .map(child=>({index,kind:child.className,width:child.clientWidth,scrollWidth:child.scrollWidth,
+                height:child.clientHeight,scrollHeight:child.scrollHeight,excessBottom:box(child).bottom-box(card).bottom})))
         };
       });
       expect(fit.rows).toEqual([5,5,5,5,5]);
-      expect(fit.clip,JSON.stringify(fit)).toBe(false);
+      expect(fit.clip,JSON.stringify({block,inline,fit})).toEqual([]);
       expect(height-fit.last).toBeGreaterThan(7);
       expect(height-fit.last).toBeLessThan(21);
       if(browserName==='chromium'){
