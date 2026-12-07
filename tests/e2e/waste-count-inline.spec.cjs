@@ -456,7 +456,7 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
   const onigiri=dialog.getByRole('checkbox',{name:'おにぎり'});
   const sandwich=dialog.getByRole('checkbox',{name:'サンドイッチ'});
   const noodles=dialog.getByRole('checkbox',{name:'麺類'});
-  const print=dialog.getByRole('button',{name:'PDFを作成',exact:true});
+  const print=dialog.getByRole('button',{name:'PDFを開く',exact:true});
   await expect(dialog.getByRole('button',{name:'プレビュー'})).toHaveCount(0);
   await expect(dialog.getByRole('combobox')).toHaveCount(1);
   await expect(dialog.getByRole('combobox',{name:'PDFの用紙',exact:true}).locator('option')).toHaveCount(6);
@@ -590,8 +590,9 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
     await checkHolidayAlignment(sheet,5);
   }
   await page.evaluate(()=>document.documentElement.classList.remove('dark'));
+  await page.evaluate(()=>{window.open=()=>null;});
   await print.click();
-  const pdf=dialog.getByRole('link',{name:'PDFを開く'});
+  const pdf=dialog.getByRole('link',{name:'作成済みPDFを開く'});
   await expect(pdf).toBeVisible();
   await expect(pdf).toHaveAttribute('href',/^blob:/);
   await expect(page.locator('#scPrintSheet')).toHaveCount(0);

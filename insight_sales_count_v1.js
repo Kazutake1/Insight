@@ -945,7 +945,7 @@
       status.setAttribute('role','status');
       var previewArea=el('div',undefined,'sc-print-preview');
       var pdfRow=el('div',undefined,'sc-print-pdf-row'),pdfLabel=el('label','PDFの用紙');
-      var pdfFormat=el('select'),pdfPrepare=el('button','PDFを作成'),pdfOpen=el('a','PDFを開く');
+      var pdfFormat=el('select'),pdfPrepare=el('button','PDFを開く'),pdfOpen=el('a','作成済みPDFを開く');
       var pdfStatus=el('span');
       pdfStatus.setAttribute('role','status');
       pdfPrepare.type='button';
@@ -962,9 +962,39 @@
 
       var storeId,previewRevision=0,previewTimer=null,readyRevision=-1;
       var metrics=['納品','販売','廃棄'];
-      var pdfRevision=0,pdfUrl=null;
+      var pdfRevision=0,pdfUrl=null,pendingPdfTab=null;
+      function closePendingPdfTab(){
+        var tab=pendingPdfTab;
+        pendingPdfTab=null;
+        try{if(tab&&!tab.closed&&tab.location.href==='about:blank')tab.close();}catch(_){}
+      }
+      function preparePdfTab(){
+        var tab=null;
+        try{
+          // Reserve a tab during the click; PDF encoding completes asynchronously.
+          tab=root.open('about:blank','_blank');
+          if(!tab)return;
+          pendingPdfTab=tab;
+          tab.opener=null;
+          tab.document.title='PDFの準備中';
+          tab.document.documentElement.lang='ja';
+          tab.document.body.textContent='PDFを準備しています…';
+        }catch(_){
+          closePendingPdfTab();
+        }
+      }
+      function displayPdf(url){
+        var tab=pendingPdfTab;
+        try{
+          if(!tab||tab.closed||tab.location.href!=='about:blank')return false;
+          tab.location.replace(url);
+          pendingPdfTab=null;
+          return true;
+        }catch(_){return false;}
+      }
       function invalidatePdf(){
         pdfRevision++;
+        closePendingPdfTab();
         if(pdfUrl){
           var oldUrl=pdfUrl;
           root.setTimeout(function(){root.URL.revokeObjectURL(oldUrl);},60000);
@@ -983,6 +1013,7 @@
         var sheet=previewArea.firstElementChild,format=cardPdfFormats.find(function(v){return v[0]===pdfFormat.value;});
         if(!sheet||!format)return;
         invalidatePdf();
+        preparePdfTab();
         var revision=pdfRevision;
         var current=function(){return dialog.open&&revision===pdfRevision&&
           readyRevision===previewRevision&&storeId===allStores.current;};
@@ -993,10 +1024,18 @@
           var blob=await buildCardPdf(model,format,current);
           if(!blob||!current())return;
           pdfUrl=root.URL.createObjectURL(blob);
-          pdfOpen.href=pdfUrl;pdfOpen.hidden=false;pdfPrepare.hidden=true;
-          pdfStatus.textContent=Math.ceil(model.rows.length/format[5])+'ページ';
+          if(displayPdf(pdfUrl)){
+            pdfStatus.textContent=Math.ceil(model.rows.length/format[5])+'ページ';
+          }else{
+            closePendingPdfTab();
+            pdfOpen.href=pdfUrl;pdfOpen.hidden=false;pdfPrepare.hidden=true;
+            pdfStatus.textContent='PDFを自動で開けませんでした。';
+          }
         }catch(_){
-          if(current())pdfStatus.textContent='PDFを作成できません。期間を短くしてお試しください。';
+          if(current()){
+            closePendingPdfTab();
+            pdfStatus.textContent='PDFを作成できません。期間を短くしてお試しください。';
+          }
         }finally{
           if(current())pdfPrepare.disabled=false;
         }
