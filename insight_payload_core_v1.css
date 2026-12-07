@@ -2306,10 +2306,10 @@ body.ai-analysis-open #main{margin-right:0!important}
 :is(.sc-print-measure,#scPrintSheet>.sc-print-sheet).sc-print-a4-portrait.sc-print-aligned .sc-print-value{
   font-family:Arial,"Liberation Sans",sans-serif;
 }
-/* A platform font can make date and weather wider before the narrow-card
-   threshold kicks in. Keep one line where it fits; otherwise wrap safely. */
+/* Reserve room for two lines: WebKit can report only the 22px minimum
+   for this flex item inside a grid even when the wrapped content is 28px. */
 :is(.sc-print-measure,#scPrintSheet>.sc-print-sheet).sc-print-a4-portrait.sc-print-aligned .sc-print-date-weather{
-  flex-wrap:wrap;align-content:start;row-gap:0;min-height:22px;
+  flex-wrap:wrap;align-content:center;row-gap:0;min-height:30px;
 }
 :is(.sc-print-measure,#scPrintSheet>.sc-print-sheet).sc-print-a4-portrait.sc-print-aligned .sc-print-date-weather .sc-history-weather{
   margin-inline-start:auto;max-inline-size:100%;flex-wrap:wrap;justify-content:flex-end;
@@ -2331,7 +2331,8 @@ body.ai-analysis-open #main{margin-right:0!important}
 :is(.sc-print-measure,#scPrintSheet>.sc-print-sheet).sc-print-a4-portrait.sc-print-aligned .sc-print-five-rows .sc-day{
   display:grid;
   grid-template-rows:auto auto repeat(3,minmax(14px,1fr)) auto;
-  padding-block:5px;
+  /* Keep the intrinsic page height stable as the date/weather slot grows. */
+  padding-block:3px;
 }
 :is(.sc-print-measure,#scPrintSheet>.sc-print-sheet).sc-print-a4-portrait.sc-print-aligned .sc-print-five-rows .sc-day .sc-trip{
   grid-auto-rows:minmax(14px,1fr);

@@ -106,6 +106,7 @@ test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの
         return {
           last:[...node.querySelectorAll('.sc-print-row')].at(-1).getBoundingClientRect().bottom,
           rows:[...node.querySelectorAll('.sc-print-row')].map(row=>row.children.length),
+          shortestDateWeather:Math.min(...[...node.querySelectorAll('.sc-print-date-weather')].map(el=>box(el).height)),
           clip:[...node.querySelectorAll('.sc-day')].flatMap((card,index)=>
             [card,...card.children].filter(child=>box(child).bottom>box(card).bottom+1||
               child.scrollWidth>child.clientWidth+1||child.scrollHeight>child.clientHeight+1)
@@ -114,6 +115,7 @@ test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの
         };
       });
       expect(fit.rows).toEqual([5,5,5,5,5]);
+      expect(fit.shortestDateWeather).toBeGreaterThanOrEqual(30);
       expect(fit.clip,JSON.stringify({block,inline,fit})).toEqual([]);
       expect(height-fit.last).toBeGreaterThan(7);
       expect(height-fit.last).toBeLessThan(21);
