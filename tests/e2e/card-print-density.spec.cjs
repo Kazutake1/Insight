@@ -385,7 +385,12 @@ test('販売カード印刷用PDFは全6形式の用紙寸法と各段を出力�
       if(blob.type==='application/pdf')window.cardPdfBlob={href,blob};
       return href;
     };
-    const calls=new WeakMap();
+    const calls=new WeakMap(),iconPaths=new WeakMap();
+    const stroke=CanvasRenderingContext2D.prototype.stroke;
+    CanvasRenderingContext2D.prototype.stroke=function(...args){
+      if(args[0] instanceof Path2D)iconPaths.set(this.canvas,(iconPaths.get(this.canvas)||0)+1);
+      return stroke.apply(this,args);
+    };
     const fill=CanvasRenderingContext2D.prototype.fillText;
     CanvasRenderingContext2D.prototype.fillText=function(text,x,y,max){
       if(this.canvas.width>=1300){
@@ -397,7 +402,10 @@ test('販売カード印刷用PDFは全6形式の用紙寸法と各段を出力�
     };
     const encode=HTMLCanvasElement.prototype.toBlob;
     HTMLCanvasElement.prototype.toBlob=function(...args){
-      if(args[1]==='image/jpeg')window.cardPdfFixture.push({width:this.width,height:this.height,text:calls.get(this)?.splice(0)||[]});
+      if(args[1]==='image/jpeg'){
+        window.cardPdfFixture.push({width:this.width,height:this.height,iconPaths:iconPaths.get(this)||0,text:calls.get(this)?.splice(0)||[]});
+        iconPaths.delete(this);
+      }
       return encode.apply(this,args);
     };
     window.cardNativePrint=0;
@@ -454,7 +462,8 @@ test('販売カード印刷用PDFは全6形式の用紙寸法と各段を出力�
       expect(frame.width).toBe(Math.round(w*200/25.4));
       expect(frame.height).toBe(Math.round(h*200/25.4));
       expect(frame.text.some(x=>x.text==='見本店（架空）')).toBe(true);
-      expect(frame.text.some(x=>x.text==='小雨 -12°/-21°')).toBe(true);
+      expect(frame.text.some(x=>x.text==='-12°/-21°')).toBe(true);
+      expect(frame.iconPaths).toBe(2*frame.text.filter(x=>/^11\/\d+ \(/.test(x.text)).length);
       expect(frame.text.some(x=>x.text==='販売計')).toBe(true);
       for(const t of frame.text){
         const left=t.align==='right'?t.x-t.max:t.align==='center'?t.x-t.max/2:t.x;
