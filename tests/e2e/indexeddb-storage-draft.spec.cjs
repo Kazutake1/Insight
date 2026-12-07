@@ -4547,7 +4547,7 @@ httpsTest('Draft Index rehearses migration, editing and recovery at the release 
   await expect(printButton).toBeDisabled();
   await printDialog.getByLabel('開始日').fill('2026-11-25');
   await printDialog.getByLabel('終了日').fill('2026-11-25');
-  await expect(printDialog.getByRole('status')).toHaveText('選択した期間に保存済みのカードはありません。');
+  await expect(printDialog.locator('.sc-print-status').and(printDialog.getByRole('status'))).toHaveText('選択した期間に保存済みのカードはありません。');
   await page.evaluate(async()=>{
     window.releasePrintRead();
     await new Promise(resolve=>setTimeout(resolve,0));

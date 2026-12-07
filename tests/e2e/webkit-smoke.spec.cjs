@@ -453,7 +453,7 @@ test('カード印刷のカテゴリーは横一列で、キーボード操作�
   await none.click();
   await expect(dialog.getByText('0件選択',{exact:true})).toBeVisible();
   await expect(dialog.getByRole('button',{name:'印刷',exact:true})).toBeDisabled();
-  await expect(dialog.getByRole('status')).toHaveText('カテゴリーを選択してください。');
+  await expect(dialog.locator('.sc-print-status').and(dialog.getByRole('status'))).toHaveText('カテゴリーを選択してください。');
   const last=dialog.getByRole('checkbox',{name:/架空カテゴリー・8/});
   const measureChip=()=>last.evaluate(input=>{
     const chip=input.parentElement,name=chip.querySelector('.sc-print-chip-name');
@@ -477,7 +477,7 @@ test('カード印刷のカテゴリーは横一列で、キーボード操作�
   await expect(last.locator('..')).toHaveCSS('background-color','rgb(29, 78, 216)');
   await expect(last.locator('..')).toHaveCSS('color','rgb(255, 255, 255)');
   await expect(dialog.getByText('1件選択',{exact:true})).toBeVisible();
-  await expect(dialog.getByRole('status')).toHaveText('選択した期間に保存済みのカードはありません。');
+  await expect(dialog.locator('.sc-print-status').and(dialog.getByRole('status'))).toHaveText('選択した期間に保存済みのカードはありません。');
   await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
   await expect(dialog).toBeHidden();
   expect(errors).toEqual([]);
@@ -504,7 +504,8 @@ test('明細の見出しと印刷ヘッダーを分け、長い店舗名と指�
   const dialog=page.getByRole('dialog',{name:'納品・販売・廃棄カード'});
   await dialog.getByLabel('開始日').fill('2026-01-01');
   await dialog.getByLabel('終了日').fill('2026-03-31');
-  await expect(dialog.getByRole('combobox')).toHaveCount(0);
+  await expect(dialog.getByRole('combobox')).toHaveCount(1);
+  await expect(dialog.getByRole('combobox',{name:'PDFの用紙',exact:true}).locator('option')).toHaveCount(6);
   const sheet=dialog.locator('.sc-print-sheet'),printRoot=page.locator('#scPrintSheet');
   const printed=printRoot.locator(':scope > .sc-print-sheet:visible');
   await expect(sheet.locator('.sc-print-store')).toHaveText(storeName);
