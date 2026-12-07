@@ -353,3 +353,125 @@ test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの
   }
 });
 }
+
+test('販売カード印刷用PDFは全6形式の用紙寸法と各段を出力前に固定する',async({page,browserName},testInfo)=>{
+  if(browserName==='webkit')await page.route('**/Index.html*',async route=>{
+    const response=await route.fetch();
+    await route.fulfill({response,body:(await response.text()).replace(/;?\s*upgrade-insecure-requests/g,'')});
+  });
+  await page.goto('/Index.html');
+  await page.locator('#navSalesCount').waitFor();
+  const names=['おにぎり','サンドイッチ','麺類','パン','デザート'];
+  await page.evaluate(names=>{
+    const ids=names.map((_,i)=>'pdf-fixture-'+i);
+    allStores.salesCountManagement.categories=ids.map((id,i)=>({id,name:names[i],hidden:false,aliases:[],activeTrips:[true,true,true]}));
+    store.name='見本店（架空）';
+    store.salesCounts={};store.wasteCounts={};
+    for(let j=1;j<=7;j++){
+      const date='2026-11-'+(20+j);
+      Object.assign(store.data['2026']['11月'][19+j],{weather:'小雨',tempMaxC:-12,tempMinC:-21});
+      store.salesCounts[date]=Object.fromEntries(ids.map((id,i)=>[id,{trips:[0,1,2].map(n=>({delivery:4471+j+i+n,sales:4312+j+i+n}))}]));
+      store.wasteCounts[date]=Object.fromEntries(ids.map(id=>[id,{trips:[2,3,1]}]));
+    }
+    return InsightStorage.writeSnapshot(allStores);
+  },names);
+  await page.reload();
+  await page.locator('#navSalesCount').click();
+  await page.evaluate(()=>{
+    window.cardPdfFixture=[];
+    const originalCreate=URL.createObjectURL;
+    URL.createObjectURL=function(blob){
+      const href=originalCreate.call(URL,blob);
+      if(blob.type==='application/pdf')window.cardPdfBlob={href,blob};
+      return href;
+    };
+    const calls=new WeakMap();
+    const fill=CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText=function(text,x,y,max){
+      if(this.canvas.width>=1300){
+        let data=calls.get(this.canvas);
+        if(!data)calls.set(this.canvas,data=[]);
+        data.push({text,x,y,max,align:this.textAlign});
+      }
+      return fill.call(this,text,x,y,max);
+    };
+    const encode=HTMLCanvasElement.prototype.toBlob;
+    HTMLCanvasElement.prototype.toBlob=function(...args){
+      if(args[1]==='image/jpeg')window.cardPdfFixture.push({width:this.width,height:this.height,text:calls.get(this)?.splice(0)||[]});
+      return encode.apply(this,args);
+    };
+    window.cardNativePrint=0;
+    window.print=()=>{window.cardNativePrint++;};
+  });
+  await page.getByRole('button',{name:'カードを印刷'}).click();
+  const dialog=page.getByRole('dialog',{name:'納品・販売・廃棄カード'});
+  const prepare=dialog.getByRole('button',{name:'PDFを作成'});
+  const open=dialog.getByRole('link',{name:'PDFを開く'});
+  const select=dialog.getByLabel('PDFの用紙');
+  await expect(select.locator('option')).toHaveCount(6);
+  await dialog.getByLabel('開始日').fill('2026-11-21');
+  await dialog.getByRole('button',{name:'全選択',exact:true}).click();
+  for(const [format,w,h,cols,perPage] of [
+    ['a4-p',210,297,5,[5]],['a4-l',297,210,7,[4,1]],
+    ['jis-p',182,257,5,[5]],['jis-l',257,182,7,[4,1]],
+    ['iso-p',176,250,5,[5]],['iso-l',250,176,7,[4,1]]
+  ]){
+    await select.selectOption(format);
+    await dialog.getByLabel('終了日').fill('2026-11-'+(20+cols));
+    await expect(dialog.locator('.sc-print-preview .sc-day')).toHaveCount(5*cols);
+    await expect(open).toBeHidden();
+    await expect(prepare).toBeEnabled();
+    await page.evaluate(()=>{window.cardPdfFixture=[];});
+    await prepare.click();
+    await expect(open).toBeVisible();
+    await expect(open).toHaveAttribute('target','_blank');
+    const href=await open.getAttribute('href');
+    expect(href).toMatch(/^blob:/);
+    const result=await open.evaluate(async a=>{
+      const {href,blob}=window.cardPdfBlob;
+      if(href!==a.href)throw new Error('PDF link is not the generated Blob');
+      const bytes=new Uint8Array(await blob.arrayBuffer());
+      let binary='';
+      for(let i=0;i<bytes.length;i+=16384)binary+=String.fromCharCode(...bytes.subarray(i,i+16384));
+      return {binary,contentType:blob.type,drawn:window.cardPdfFixture};
+    });
+    const {binary,contentType,drawn}=result;
+    expect(contentType).toBe('application/pdf');
+    expect(binary).toMatch(/^%PDF-1\.4/);
+    const xref=Number(binary.match(/startxref\n(\d+)\n%%EOF/)?.[1]);
+    expect(binary.slice(xref,xref+5)).toBe('xref\n');
+    const boxes=[...binary.matchAll(/\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/g)];
+    expect(boxes).toHaveLength(perPage.length);
+    for(const box of boxes){
+      expect(Number(box[1])*25.4/72).toBeCloseTo(w,2);
+      expect(Number(box[2])*25.4/72).toBeCloseTo(h,2);
+    }
+    expect(drawn).toHaveLength(perPage.length);
+    expect(drawn.map(frame=>frame.text.filter(x=>/^11\/\d+ \(/.test(x.text)).length)).toEqual(perPage.map(n=>n*cols));
+    expect(drawn.map(frame=>frame.text.filter(x=>names.includes(x.text)).map(x=>x.text)))
+      .toEqual(cols===5?[names]:[names.slice(0,4),names.slice(4)]);
+    for(const frame of drawn){
+      expect(frame.width).toBe(Math.round(w*200/25.4));
+      expect(frame.height).toBe(Math.round(h*200/25.4));
+      expect(frame.text.some(x=>x.text==='見本店（架空）')).toBe(true);
+      expect(frame.text.some(x=>x.text==='小雨 -12°/-21°')).toBe(true);
+      expect(frame.text.some(x=>x.text==='販売計')).toBe(true);
+      for(const t of frame.text){
+        const left=t.align==='right'?t.x-t.max:t.align==='center'?t.x-t.max/2:t.x;
+        const right=t.align==='right'?t.x:t.align==='center'?t.x+t.max/2:t.x+t.max;
+        expect(left).toBeGreaterThanOrEqual(9.9);
+        expect(right).toBeLessThanOrEqual(w-9.9);
+        expect(t.y).toBeGreaterThan(10);
+        expect(t.y).toBeLessThan(h-10);
+      }
+    }
+    if(process.env.INSIGHT_PRINT_SAMPLE_DIR)require('node:fs').writeFileSync(
+      process.env.INSIGHT_PRINT_SAMPLE_DIR+'/販売カード-'+format+'-'+browserName+'.pdf',Buffer.from(binary,'latin1'));
+  }
+  expect(await page.evaluate(()=>window.cardNativePrint)).toBe(0);
+  await dialog.getByRole('button',{name:'印刷',exact:true}).click();
+  expect(await page.evaluate(()=>window.cardNativePrint)).toBe(1);
+  await dialog.getByRole('button',{name:'全解除',exact:true}).click();
+  await expect(prepare).toBeDisabled();
+  await expect(open).toBeHidden();
+});

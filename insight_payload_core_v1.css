@@ -1803,6 +1803,14 @@ body.ai-analysis-open #main{margin-right:0!important}
 .sc-print-actions .sc-print-submit{display:flex;align-items:center;gap:6px;background:#1d4ed8;border-color:#1d4ed8;color:#fff;font-weight:700}
 .sc-print-actions .sc-print-submit:disabled{opacity:.55}
 .sc-print-actions .sc-print-close{min-width:44px;font-size:20px;line-height:1}
+/* The PDF choice is separate from the browser's native print settings. */
+.sc-print-pdf-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin-top:14px;min-width:0}
+.sc-print-pdf-row label{display:inline-flex;align-items:center;flex-wrap:wrap;gap:8px}
+.sc-print-pdf-row :is(select,button,a){display:inline-flex;align-items:center;min-height:44px;padding:7px 10px;border:1px solid var(--border);border-radius:9px;background:var(--surface2);color:var(--text);font:inherit}
+.sc-print-pdf-row a{color:#fff;background:#1d4ed8;border-color:#1d4ed8;text-decoration:none}
+.sc-print-pdf-row a[hidden]{display:none}
+.sc-print-pdf-row button:disabled{opacity:.55}
+.sc-print-pdf-row>[role=status]{color:var(--text2)}
 .sc-print-status:not(:empty),.sc-print-preview:not(:empty){margin-top:14px}
 .sc-print-sheet{color:#1a1a1a;background:#fff;color-scheme:light;print-color-adjust:exact;-webkit-print-color-adjust:exact}
 .sc-print-sheet{--sc-print-columns:5;--sc-print-preview-width:190mm}
