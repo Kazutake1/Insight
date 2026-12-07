@@ -4559,7 +4559,8 @@ httpsTest('Draft Index rehearses migration, editing and recovery at the release 
   await printDialog.getByLabel('終了日').fill('2026-11-23');
   await expect(printDialog.getByRole('checkbox',{name:'おにぎり'})).toBeChecked();
   await printDialog.getByRole('checkbox',{name:'サンドイッチ'}).check();
-  await expect(printDialog.getByRole('combobox')).toHaveCount(0);
+  await expect(printDialog.getByRole('combobox')).toHaveCount(1);
+  await expect(printDialog.getByRole('combobox',{name:'PDFの用紙',exact:true}).locator('option')).toHaveCount(6);
   const printSheet=printDialog.locator('.sc-print-sheet');
   await expect(printSheet.locator('.sc-print-start > h2')).toHaveText(['おにぎり','サンドイッチ']);
   await expect(printSheet.locator('.sc-print-store')).toHaveText('架空店舗A');
