@@ -459,7 +459,8 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
   const noodles=dialog.getByRole('checkbox',{name:'麺類'});
   const print=dialog.getByRole('button',{name:'印刷',exact:true});
   await expect(dialog.getByRole('button',{name:'プレビュー'})).toHaveCount(0);
-  await expect(dialog.getByRole('combobox')).toHaveCount(0);
+  await expect(dialog.getByRole('combobox')).toHaveCount(1);
+  await expect(dialog.getByRole('combobox',{name:'PDFの用紙',exact:true}).locator('option')).toHaveCount(6);
   await expect(onigiri).toBeChecked();
   await expect(sandwich).not.toBeChecked();
   await expect(onigiri.locator('..')).toHaveCSS('background-color','rgb(29, 78, 216)');
@@ -475,7 +476,7 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
   await onigiri.check();
   await from.fill('2026-01-31');
   await to.fill('2026-01-30');
-  await expect(dialog.getByRole('status')).toHaveText('期間を確認してください。');
+  await expect(dialog.locator('.sc-print-status').and(dialog.getByRole('status'))).toHaveText('期間を確認してください。');
   await expect(print).toBeDisabled();
 
   await to.fill('2026-02-05');
@@ -792,11 +793,11 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
   await to.fill('2026-02-01');
   await noodles.check();
   await expect(sections.locator('h2')).toHaveText(['おにぎり','サンドイッチ']);
-  await expect(dialog.getByRole('status')).toHaveText('保存済みのカードのみ表示');
+  await expect(dialog.locator('.sc-print-status').and(dialog.getByRole('status'))).toHaveText('保存済みのカードのみ表示');
   await from.fill('2026-05-01');
   await to.fill('2026-05-01');
   await expect(print).toBeDisabled();
-  await expect(dialog.getByRole('status')).toHaveText('選択した期間に保存済みのカードはありません。');
+  await expect(dialog.locator('.sc-print-status').and(dialog.getByRole('status'))).toHaveText('選択した期間に保存済みのカードはありません。');
   await from.fill('');
   await dialog.getByRole('button',{name:'閉じる'}).click();
   await expect(draft).toHaveValue('99');
@@ -807,7 +808,8 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
   await page.reload();
   await page.locator('#navSalesCount').click();
   await page.getByRole('button',{name:'カードを印刷'}).click();
-  await expect(dialog.getByRole('combobox')).toHaveCount(0);
+  await expect(dialog.getByRole('combobox')).toHaveCount(1);
+  await expect(dialog.getByRole('combobox',{name:'PDFの用紙',exact:true}).locator('option')).toHaveCount(6);
   await dialog.getByRole('button',{name:'閉じる'}).click();
 
   // An old app-side setting is neither read nor overwritten.
@@ -829,7 +831,8 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
     };
   },{settingsKey,legacy});
   await page.getByRole('button',{name:'カードを印刷'}).click();
-  await expect(dialog.getByRole('combobox')).toHaveCount(0);
+  await expect(dialog.getByRole('combobox')).toHaveCount(1);
+  await expect(dialog.getByRole('combobox',{name:'PDFの用紙',exact:true}).locator('option')).toHaveCount(6);
   await from.fill('2026-01-31');
   await to.fill('2026-01-31');
   await expect(print).toBeEnabled();
