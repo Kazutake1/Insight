@@ -14,9 +14,9 @@ test('販売カード印刷用PDFは唯一の印刷経路で全6形式の用紙�
     allStores.salesCountManagement.categories=ids.map((id,i)=>({id,name:names[i],hidden:false,aliases:[],activeTrips:[true,true,true]}));
     store.name='見本店（架空）';
     store.salesCounts={};store.wasteCounts={};
-    for(let j=1;j<=7;j++){
-      const date='2026-11-'+(20+j);
-      Object.assign(store.data['2026']['11月'][19+j],{weather:'小雨',tempMaxC:-12,tempMinC:-21});
+    for(let j=1;j<=29;j++){
+      const date='2026-11-'+String(j).padStart(2,'0');
+      Object.assign(store.data['2026']['11月'][j-1],{weather:'小雨',tempMaxC:-12,tempMinC:-21});
       store.salesCounts[date]=Object.fromEntries(ids.map((id,i)=>[id,{trips:[0,1,2].map(n=>({delivery:4471+j+i+n,sales:4312+j+i+n}))}]));
       store.wasteCounts[date]=Object.fromEntries(ids.map(id=>[id,{trips:[2,3,1]}]));
     }
@@ -125,6 +125,23 @@ test('販売カード印刷用PDFは唯一の印刷経路で全6形式の用紙�
     }
     if(process.env.INSIGHT_PRINT_SAMPLE_DIR)require('node:fs').writeFileSync(
       process.env.INSIGHT_PRINT_SAMPLE_DIR+'/販売カード-'+format+'-'+browserName+'.pdf',Buffer.from(binary,'latin1'));
+  }
+  await dialog.getByRole('button',{name:'全解除',exact:true}).click();
+  await dialog.getByRole('checkbox',{name:names[0],exact:true}).check();
+  for(const [format,days,count] of [['a4-p',26,25],['jis-l',29,28]]){
+    await select.selectOption(format);
+    await dialog.getByLabel('開始日').fill('2026-11-01');
+    await dialog.getByLabel('終了日').fill('2026-11-'+days);
+    await expect(dialog.locator('.sc-print-preview .sc-day')).toHaveCount(days);
+    await expect(prepare).toBeEnabled();
+    await page.evaluate(()=>{window.cardPdfFixture=[];});
+    await prepare.click();
+    await expect(open).toBeVisible();
+    const frames=await page.evaluate(()=>window.cardPdfFixture);
+    const dates=frame=>frame.text.filter(x=>/^11\/\d+ \(/.test(x.text));
+    const titles=frame=>frame.text.filter(x=>names.includes(x.text)).map(x=>x.text);
+    expect(frames.map(frame=>dates(frame).length)).toEqual([count,1]);
+    expect(frames.map(titles)).toEqual([[names[0]],[]]);
   }
   expect(await page.evaluate(()=>window.cardNativePrint)).toBe(0);
   await expect(page.locator('#scPrintSheet')).toHaveCount(0);
