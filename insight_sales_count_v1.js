@@ -998,7 +998,8 @@
         });
       }
 
-      function paginatePrintSheet(sheet,landscape,a4Landscape){
+      function paginatePrintSheet(sheet,landscape,a4Landscape,a4Portrait){
+        if(a4Portrait)sheet.classList.add('sc-print-a4-portrait');
         if(landscape){
           sheet.classList.add('sc-print-landscape');
           if(a4Landscape)sheet.classList.add('sc-print-landscape-a4');
@@ -1018,7 +1019,9 @@
         // Measure A4 independently so B5 cannot force an early break on A4.
         // With 17mm margins A4 has 263×176mm; JIS B5 has 223×148mm.
         // Keep a width/height reserve on B5 for print-driver and font differences.
-        var limit=(landscape?(a4Landscape?173:145):217)*96/25.4;
+        // Measure the tall portrait variant at its narrowest supported width
+        // and reserve space below the last card in its shortest print area.
+        var limit=(landscape?(a4Landscape?173:145):a4Portrait?234:217)*96/25.4;
         measure.setAttribute('aria-hidden','true');
         measure.inert=true;
         doc.body.append(measure);
@@ -1033,8 +1036,7 @@
           }
           // Check the expanded portrait layout at A4 width without changing the
           // compact B5 measurements that determine which rows go on each page.
-          if(!landscape&&pageRows===maxRows){
-            page.classList.add("sc-print-five-rows");
+          if(!landscape&&!a4Portrait&&pageRows===maxRows){
             measure.classList.add('sc-print-measure-a4');
             page.classList.add('sc-print-a4-roomy');
             if(page.getBoundingClientRect().height>262*96/25.4)page.classList.remove('sc-print-a4-roomy');
@@ -1078,7 +1080,9 @@
             for(var group of Array.from(category.children)){
               if(pageRows===maxRows)beginPage();
               appendRow(group,category);
+              if(a4Portrait&&pageRows===maxRows-1)page.classList.add('sc-print-five-rows');
               if(!pageFits()){
+                page.classList.remove('sc-print-five-rows');
                 group.remove();
                 if(!section.firstElementChild)section.remove();
                 if(!pageRows||!pageFits())return false;
@@ -1110,7 +1114,7 @@
         clearPrintSheet();
         try{
           var sheet=el('div');
-          var portrait=previewSheet.cloneNode(true);
+          var portrait=previewSheet.cloneNode(true),a4Portrait=previewSheet.cloneNode(true);
           var b5Landscape=previewSheet.cloneNode(true),a4Landscape=previewSheet.cloneNode(true);
           if(!paginatePrintSheet(portrait,false)||
              !paginatePrintSheet(b5Landscape,true,false)||!paginatePrintSheet(a4Landscape,true,true)){
@@ -1119,6 +1123,7 @@
           }
           sheet.id='scPrintSheet';
           sheet.append(portrait,b5Landscape,a4Landscape);
+          if(paginatePrintSheet(a4Portrait,false,false,true))sheet.append(a4Portrait);
           doc.body.append(sheet);
           doc.body.classList.add('sc-printing-cards');
           root.print();

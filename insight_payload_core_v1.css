@@ -2296,29 +2296,40 @@ body.ai-analysis-open #main{margin-right:0!important}
 #aiManagementWorkspace .imw-badge{display:inline-block;margin-inline-end:.35rem;padding:.08rem .35rem;border:1px solid var(--border);border-radius:.3rem;background:var(--surface2);font-weight:650}
 #aiManagementWorkspace .imw-badge-confirmed{border-inline-start:3px solid #31825f}
 
-/* Fill tall portrait pages with five rows without stretching short final pages.
-   The media height is the native printable area; B5 with the app's 11 mm
-   margins is at most 235 mm tall. Preserve landscape and compact B5 portrait. */
+/* Keep an independent A4 portrait variant: the narrower B5 measurement
+   must not move the fifth row to another sheet on A4. Its minimum height
+   is measured using exactly the same grid, before stretching to fill. */
+.sc-print-measure.sc-print-a4-portrait{--sc-print-preview-width:164mm}
+#scPrintSheet>.sc-print-a4-portrait{display:none}
+/* Match the totals' numeric face so a wide platform fallback cannot wrap
+   ordinary four-digit counts in the narrowest supported print columns. */
+:is(.sc-print-measure,#scPrintSheet>.sc-print-sheet).sc-print-a4-portrait.sc-print-aligned .sc-print-value{
+  font-family:Arial,"Liberation Sans",sans-serif;
+}
+:is(.sc-print-measure,#scPrintSheet>.sc-print-sheet).sc-print-a4-portrait.sc-print-aligned .sc-print-five-rows{
+  display:grid;
+  grid-template-rows:max-content repeat(5,minmax(min-content,1fr));
+  row-gap:2.5mm;
+}
+:is(.sc-print-measure,#scPrintSheet>.sc-print-sheet).sc-print-a4-portrait .sc-print-five-rows>.sc-print-document-header{margin-bottom:0}
+:is(.sc-print-measure,#scPrintSheet>.sc-print-sheet).sc-print-a4-portrait .sc-print-five-rows>.sc-print-category{display:contents}
+:is(.sc-print-measure,#scPrintSheet>.sc-print-sheet).sc-print-a4-portrait .sc-print-five-rows .sc-print-start{display:flex;flex-direction:column;min-width:0}
+:is(.sc-print-measure,#scPrintSheet>.sc-print-sheet).sc-print-a4-portrait .sc-print-five-rows .sc-print-start h2{margin-block:0 2px}
+:is(.sc-print-measure,#scPrintSheet>.sc-print-sheet).sc-print-a4-portrait.sc-print-aligned .sc-print-five-rows .sc-print-row{margin-top:2px;flex:1}
+:is(.sc-print-measure,#scPrintSheet>.sc-print-sheet).sc-print-a4-portrait.sc-print-aligned .sc-print-five-rows .sc-day{
+  display:grid;
+  grid-template-rows:auto auto repeat(3,minmax(14px,1fr)) auto;
+  padding-block:5px;
+}
+:is(.sc-print-measure,#scPrintSheet>.sc-print-sheet).sc-print-a4-portrait.sc-print-aligned .sc-print-five-rows .sc-day .sc-trip{
+  grid-auto-rows:minmax(14px,1fr);
+}
 @media print and (orientation:portrait) and (min-height:238mm){
   @container sc-card-paper (min-width:164mm) and (width < 214mm){
-    #scPrintSheet>.sc-print-sheet:not(.sc-print-landscape).sc-print-aligned .sc-print-five-rows{
-      display:grid;
-      grid-template-rows:max-content repeat(5,minmax(min-content,1fr));
-      row-gap:2.5mm;
-      block-size:calc(100vh - 3mm);
-    }
-    #scPrintSheet .sc-print-five-rows>.sc-print-document-header{margin-bottom:0}
-    #scPrintSheet .sc-print-five-rows>.sc-print-category{display:contents}
-    #scPrintSheet .sc-print-five-rows .sc-print-start{display:flex;flex-direction:column;min-width:0}
-    #scPrintSheet .sc-print-five-rows .sc-print-start h2{margin-block:0 2px}
-    #scPrintSheet>.sc-print-sheet:not(.sc-print-landscape).sc-print-aligned .sc-print-five-rows .sc-print-row{margin-top:2px;flex:1}
-    #scPrintSheet>.sc-print-sheet:not(.sc-print-landscape).sc-print-aligned .sc-print-five-rows .sc-day{
-      display:grid;
-      grid-template-rows:auto auto repeat(3,minmax(14px,1fr)) auto;
-      padding-block:5px;
-    }
-    #scPrintSheet>.sc-print-sheet:not(.sc-print-landscape).sc-print-aligned .sc-print-five-rows .sc-day .sc-trip{
-      grid-auto-rows:minmax(14px,1fr);
-    }
+    /* The browser's printable height excludes its native margins.
+       JIS B5 at the original 11 mm margins is only 235 mm tall. */
+    #scPrintSheet:has(>.sc-print-a4-portrait)>.sc-print-sheet:not(.sc-print-landscape):not(.sc-print-a4-portrait){display:none}
+    #scPrintSheet>.sc-print-a4-portrait{display:block}
+    #scPrintSheet>.sc-print-a4-portrait .sc-print-five-rows{block-size:calc(100vh - 3mm)}
   }
 }

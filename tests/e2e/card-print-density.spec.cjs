@@ -65,6 +65,12 @@ test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの
     };
     window.fixtureRestorePrintGeometry=()=>{Element.prototype.getBoundingClientRect=original;};
   });
+  if(fill)await page.evaluate(()=>{
+    // Reproduce a compact portrait measurement that breaks at four rows
+    // (as observed with the CI WebKit font metrics). A4 must not inherit it.
+    const css=[...document.styleSheets].find(s=>s.href?.includes('/insight_payload_core_v1.css?'));
+    css.insertRule('.sc-print-measure:not(.sc-print-landscape):not(.sc-print-a4-portrait) .sc-day{min-height:160px!important}',css.cssRules.length);
+  });
   await dialog.getByRole('button',{name:'印刷',exact:true}).click();
   {
     const sizes=await page.evaluate(()=>{
@@ -76,8 +82,9 @@ test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの
   }
   const visible=page.locator('#scPrintSheet > .sc-print-sheet:visible');
   if(fill){
+    await expect(page.locator('#scPrintSheet>.sc-print-sheet:not(.sc-print-landscape):not(.sc-print-a4-portrait) .sc-print-page')).toHaveCount(2);
     if(browserName==='chromium')await page.evaluate(()=>{
-      document.querySelectorAll('#scPrintSheet>.sc-print-sheet:not(.sc-print-landscape) .sc-day').forEach((card,i)=>{
+      document.querySelectorAll('#scPrintSheet>.sc-print-a4-portrait .sc-day').forEach((card,i)=>{
         const anchor=document.createElement('a'),date=card.querySelector('.sc-day-num');
         anchor.href='https://example.invalid/insight-a4/card-'+i;
         anchor.style.cssText='color:inherit;text-decoration:none';
@@ -90,6 +97,7 @@ test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの
       await page.setViewportSize({width,height});
       await page.emulateMedia({media:'print'});
       const printPage=visible.locator('.sc-print-page');
+      await expect(visible).toHaveClass(/sc-print-a4-portrait/);
       await expect(printPage).toHaveCount(1);
       await expect(printPage.locator('h2')).toHaveText(names);
       await expect(printPage.locator('.sc-day')).toHaveCount(25);
