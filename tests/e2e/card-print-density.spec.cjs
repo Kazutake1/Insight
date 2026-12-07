@@ -65,6 +65,29 @@ test('販売カード印刷用PDFは唯一の印刷経路で全6形式の用紙�
   const open=dialog.getByRole('link',{name:'作成済みPDFを開く'});
   const select=dialog.getByLabel('PDFの用紙');
   await expect(select.locator('option')).toHaveCount(6);
+  const viewport=page.viewportSize();
+  for(const [width,height] of [[1194,834],[834,1194],[390,844]]){
+    await page.setViewportSize({width,height});
+    for(const dark of [false,true]){
+      await page.evaluate(d=>document.documentElement.classList.toggle('dark',d),dark);
+      const layout=await dialog.evaluate(d=>{
+        const toolbar=d.querySelector('.sc-print-toolbar');
+        const [start,end,paper,open]=Array.from(toolbar.querySelectorAll('input,select,button'),el=>el.getBoundingClientRect());
+        const group=d.querySelector('.sc-print-categories').getBoundingClientRect();
+        const area=toolbar.getBoundingClientRect();
+        return {oneRow:Math.max(start.bottom,end.bottom,paper.bottom,open.bottom)-Math.min(start.bottom,end.bottom,paper.bottom,open.bottom)<3,
+          ordered:start.right+4<=end.left&&end.right+4<=paper.left&&paper.right+4<=open.left,
+          inBounds:[start,end,paper,open].every(r=>r.left>=area.left-1&&r.right<=area.right+1&&r.height>=43),
+          wrapped:paper.top>=end.bottom+4, roomBelow:group.top>=area.bottom+8};
+      });
+      expect(layout.inBounds).toBe(true);
+      expect(layout.roomBelow).toBe(true);
+      if(width>=834)expect(layout).toMatchObject({oneRow:true,ordered:true});
+      else expect(layout.wrapped).toBe(true);
+    }
+  }
+  await page.evaluate(()=>document.documentElement.classList.remove('dark'));
+  await page.setViewportSize(viewport);
   await expect(dialog.getByRole('button',{name:'印刷',exact:true})).toHaveCount(0);
   await dialog.getByLabel('開始日').fill('2026-11-21');
   await dialog.getByRole('button',{name:'全選択',exact:true}).click();
