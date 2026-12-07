@@ -1,8 +1,8 @@
 const {test,expect}=require('@playwright/test');
 require('./helpers/verified-chart.cjs')(test);
 
-for(const {landscape,stress,five} of [{landscape:false,stress:false},{landscape:true,stress:false},{landscape:true,stress:true},{landscape:true,stress:true,five:true}]){
-test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの各段が1ページに収まる${five?'（B5の5カテゴリー・短い印刷範囲）':stress?'（長い店名と5桁の合計）':''}`,async({page,browserName},testInfo)=>{
+for(const {landscape,stress,five,fill} of [{landscape:false,stress:false},{landscape:false,stress:true,fill:true},{landscape:true,stress:false},{landscape:true,stress:true},{landscape:true,stress:true,five:true}]){
+test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの各段が1ページに収まる${fill?'（A4の印刷可能範囲まで均等に拡張）':five?'（B5の5カテゴリー・短い印刷範囲）':stress?'（長い店名と5桁の合計）':''}`,async({page,browserName},testInfo)=>{
   if(browserName==='webkit')await page.route('**/Index.html*',async route=>{
     const response=await route.fetch();
     await route.fulfill({response,body:(await response.text()).replace(/;?\s*upgrade-insecure-requests/g,'')});
@@ -75,6 +75,58 @@ test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの
     require('node:fs').writeFileSync(testInfo.outputPath('print-layout.json'),JSON.stringify(sizes));
   }
   const visible=page.locator('#scPrintSheet > .sc-print-sheet:visible');
+  if(fill){
+    if(browserName==='chromium')await page.evaluate(()=>{
+      document.querySelectorAll('#scPrintSheet>.sc-print-sheet:not(.sc-print-landscape) .sc-day').forEach((card,i)=>{
+        const anchor=document.createElement('a'),date=card.querySelector('.sc-day-num');
+        anchor.href='https://example.invalid/insight-a4/card-'+i;
+        anchor.style.cssText='color:inherit;text-decoration:none';
+        anchor.append(...date.childNodes);
+        date.append(anchor);
+      });
+    });
+    for(const [block,inline] of [[11,11],[17,17],[20,20],[15,22],[26,12]]){
+      const width=Math.round((210-inline*2)*96/25.4),height=Math.round((297-block*2)*96/25.4);
+      await page.setViewportSize({width,height});
+      await page.emulateMedia({media:'print'});
+      const printPage=visible.locator('.sc-print-page');
+      await expect(printPage).toHaveCount(1);
+      await expect(printPage.locator('h2')).toHaveText(names);
+      await expect(printPage.locator('.sc-day')).toHaveCount(25);
+      const fit=await printPage.evaluate(node=>{
+        const box=el=>el.getBoundingClientRect();
+        return {
+          last:[...node.querySelectorAll('.sc-print-row')].at(-1).getBoundingClientRect().bottom,
+          rows:[...node.querySelectorAll('.sc-print-row')].map(row=>row.children.length),
+          clip:[...node.querySelectorAll('.sc-day')].some(card=>
+            [...card.children].some(child=>box(child).bottom>box(card).bottom+1||child.scrollWidth>child.clientWidth+1)||
+            card.scrollWidth>card.clientWidth+1||card.scrollHeight>card.clientHeight+1)
+        };
+      });
+      expect(fit.rows).toEqual([5,5,5,5,5]);
+      expect(fit.clip,JSON.stringify(fit)).toBe(false);
+      expect(height-fit.last).toBeGreaterThan(7);
+      expect(height-fit.last).toBeLessThan(21);
+      if(browserName==='chromium'){
+        const rule=await page.evaluate(({block,inline})=>{
+          const css=[...document.styleSheets].find(s=>s.href?.includes('/insight_payload_core_v1.css?'));
+          return css.insertRule('@page insightSalesCards{size:auto;margin:'+block+'mm '+inline+'mm}',css.cssRules.length);
+        },{block,inline});
+        try{
+          const pdf=await page.pdf({width:'210mm',height:'297mm',preferCSSPageSize:true,printBackground:true});
+          const bytes=pdf.toString('latin1');
+          expect(bytes.match(/\/Type\s*\/Page\b/g),`A4 portrait margins ${block}/${inline}`).toHaveLength(1);
+          expect([...new Set([...bytes.matchAll(/example\.invalid\/insight-a4\/card-(\d+)/g)].map(m=>Number(m[1])))].sort((a,b)=>a-b))
+            .toEqual(Array.from({length:25},(_,i)=>i));
+          if(process.env.INSIGHT_PRINT_SAMPLE_DIR)require('node:fs').writeFileSync(
+            process.env.INSIGHT_PRINT_SAMPLE_DIR+`/A4-portrait-fill-${block}-${inline}.pdf`,pdf);
+        }finally{
+          await page.evaluate(i=>[...document.styleSheets].find(s=>s.href?.includes('/insight_payload_core_v1.css?')).deleteRule(i),rule);
+        }
+      }
+    }
+    return;
+  }
   if(five){
     const cases=[
       {name:'ISO B5',mm:[250,176],block:20,inline:20},
@@ -185,7 +237,7 @@ test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの
     expect(layout.perRow).toEqual(names.map(()=>columns));
     const expectedGaps=landscape?
       (i===0?{card:9,category:7,row:4}:{card:8,category:3,row:3}):
-      (i===0?{card:7,category:3.3*96/25.4,row:8}:constrained?{card:7,category:4,row:5}:{card:9,category:8,row:7});
+      (i===0?{card:7,category:3.3*96/25.4,row:2}:constrained?{card:7,category:4,row:5}:{card:9,category:8,row:7});
     expect(layout.cardGap).toBeCloseTo(expectedGaps.card,1);
     expect(layout.categoryGap).toBeCloseTo(expectedGaps.category,1);
     expect(layout.rowGap).toBeCloseTo(expectedGaps.row,1);
@@ -193,8 +245,8 @@ test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの
     expect(layout.clip).toBe(false);
     expect(layout.bottom,JSON.stringify(layout)).toBeLessThan(height);
     if(!landscape&&i===0){
-      expect(layout.bottom).toBeGreaterThan(950);
-      expect(layout.bottom).toBeLessThan(1020);
+      expect(layout.bottom).toBeGreaterThan(1020);
+      expect(layout.bottom).toBeLessThan(1033);
     }
     if(browserName==='chromium'&&!constrained){
       const [mmWidth,mmHeight]=mm;
@@ -285,7 +337,7 @@ test(`A4とJIS B5の${landscape?'横':'縦'}向きで異なるカテゴリーの
     await page.setViewportSize({width:711,height:1039});
     await page.emulateMedia({media:'print'});
     await expect(visible.locator('.sc-print-row')).toHaveCount(1);
-    await expect(visible.locator('.sc-print-a4-roomy')).toHaveCount(0);
+    await expect(visible.locator('.sc-print-a4-roomy,.sc-print-five-rows')).toHaveCount(0);
   }
 });
 }

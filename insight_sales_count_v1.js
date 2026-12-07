@@ -1034,6 +1034,7 @@
           // Check the expanded portrait layout at A4 width without changing the
           // compact B5 measurements that determine which rows go on each page.
           if(!landscape&&pageRows===maxRows){
+            page.classList.add("sc-print-five-rows");
             measure.classList.add('sc-print-measure-a4');
             page.classList.add('sc-print-a4-roomy');
             if(page.getBoundingClientRect().height>262*96/25.4)page.classList.remove('sc-print-a4-roomy');
