@@ -452,7 +452,7 @@ test('カード印刷のカテゴリーは横一列で、キーボード操作�
   await expect(dialog.getByRole('checkbox',{checked:false})).toHaveCount(0);
   await none.click();
   await expect(dialog.getByText('0件選択',{exact:true})).toBeVisible();
-  await expect(dialog.getByRole('button',{name:'印刷',exact:true})).toBeDisabled();
+  await expect(dialog.getByRole('button',{name:'PDFを作成',exact:true})).toBeDisabled();
   await expect(dialog.locator('.sc-print-status').and(dialog.getByRole('status'))).toHaveText('カテゴリーを選択してください。');
   const last=dialog.getByRole('checkbox',{name:/架空カテゴリー・8/});
   const measureChip=()=>last.evaluate(input=>{
@@ -506,58 +506,31 @@ test('明細の見出しと印刷ヘッダーを分け、長い店舗名と指�
   await dialog.getByLabel('終了日').fill('2026-03-31');
   await expect(dialog.getByRole('combobox')).toHaveCount(1);
   await expect(dialog.getByRole('combobox',{name:'PDFの用紙',exact:true}).locator('option')).toHaveCount(6);
-  const sheet=dialog.locator('.sc-print-sheet'),printRoot=page.locator('#scPrintSheet');
-  const printed=printRoot.locator(':scope > .sc-print-sheet:visible');
+  const sheet=dialog.locator('.sc-print-sheet');
   await expect(sheet.locator('.sc-print-store')).toHaveText(storeName);
   await expect(sheet.locator('.sc-print-period')).toHaveText('2026/01/01 ～ 2026/03/31');
   await expect(sheet.locator('h2')).toHaveText('おにぎり');
   await expect(sheet.locator('.sc-day-num').first()).toHaveText(/^1\/7/);
   await expect(sheet.locator('.sc-day-num')).toHaveCount(62);
-  await page.evaluate(()=>{window.print=()=>{};});
-  await dialog.getByRole('button',{name:'印刷',exact:true}).click();
-  const formats=[[605,5],[888,7],[711,5],[1039,7]];
-  for(const [i,[width,columns]] of formats.entries()){
-    // Native print may build a fresh preview after an earlier render's afterprint.
-    // No second click on the app's Print button during orientation changes.
-    if(i>0){
-      await page.emulateMedia({media:'screen'});
-      await page.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
-    }
-    await page.setViewportSize({width,height:972});
-    await page.emulateMedia({media:'print'});
-    await expect(printed).toHaveCount(1);
-    await expect(page.locator('#app')).toBeHidden();
-    await expect(printed.locator('.sc-day')).toHaveCount(62);
-    const layout=await printed.locator('.sc-print-page').evaluateAll(pages=>pages.map(page=>{
-      const name=page.querySelector('.sc-print-store');
-      const period=page.querySelector('.sc-print-period');
-      const header=page.querySelector('.sc-print-document-header').getBoundingClientRect();
-      const row=page.querySelector('.sc-print-row');
-      return {name:name.textContent,period:period.textContent,
-        columns:getComputedStyle(row).gridTemplateColumns.split(' ').length,
-        rows:page.querySelectorAll('.sc-print-row').length,
-        noOverlap:name.getBoundingClientRect().right<period.getBoundingClientRect().left&&header.bottom<row.getBoundingClientRect().top,
-        breakBefore:getComputedStyle(page).breakBefore};
-    }));
-    expect(layout.length).toBeGreaterThan(1);
-    const maxRows=columns===7?4:5;
-    expect(Math.max(...layout.map(item=>item.rows))).toBe(maxRows);
-    expect(layout.every(item=>item.rows>0&&item.rows<=maxRows)).toBe(true);
-    layout.forEach((item,index)=>expect(item).toMatchObject({
-      name:storeName,period:'2026/01/01 ～ 2026/03/31',columns,noOverlap:true,breakBefore:index?'page':'auto'
-    }));
-  }
-  await page.emulateMedia({media:'screen'});
-  await page.setViewportSize({width:1194,height:834});
-  await expect(printRoot).toBeHidden();
-  await expect(dialog).toBeVisible();
+  const separated=()=>sheet.locator('.sc-print-document-header').evaluate(header=>{
+    const [name,period]=Array.from(header.children,el=>el.getBoundingClientRect());
+    const row=header.parentElement.querySelector('.sc-print-row').getBoundingClientRect();
+    return name.right<period.left&&header.getBoundingClientRect().bottom<row.top;
+  });
+  expect(await separated()).toBe(true);
+  const create=dialog.getByRole('button',{name:'PDFを作成'});
+  const open=dialog.getByRole('link',{name:'PDFを開く'});
+  await create.click();
+  await expect(open).toBeVisible();
+  await expect(dialog.getByRole('status').filter({hasText:'3ページ'})).toBeVisible();
   await dialog.getByLabel('終了日').fill('2026-01-31');
-  await expect(printRoot).toHaveCount(0);
+  await expect(open).toBeHidden();
   await expect(sheet.locator('.sc-print-period')).toHaveText('2026/01/01 ～ 2026/01/31');
-  await dialog.getByRole('button',{name:'印刷',exact:true}).click();
-  await expect(printRoot).toHaveCount(1);
+  expect(await separated()).toBe(true);
+  await create.click();
+  await expect(open).toBeVisible();
+  await expect(dialog.getByRole('status').filter({hasText:'1ページ'})).toBeVisible();
   await dialog.getByRole('button',{name:'閉じる'}).click();
-  await expect(printRoot).toHaveCount(0);
-  await expect(page.locator('body')).not.toHaveClass(/sc-printing-cards/);
+  await expect(page.locator('#scPrintSheet')).toHaveCount(0);
   expect(errors).toEqual([]);
 });

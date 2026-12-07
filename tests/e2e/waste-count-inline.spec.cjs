@@ -1,5 +1,4 @@
 const {test,expect}=require('@playwright/test');
-const {inflateSync}=require('node:zlib');
 require('./helpers/verified-chart.cjs')(test);
 
 test('販売数入力の納品・販売・廃棄欄は先頭のゼロを除去し保存後も数値を維持する',async({page})=>{
@@ -457,7 +456,7 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
   const onigiri=dialog.getByRole('checkbox',{name:'おにぎり'});
   const sandwich=dialog.getByRole('checkbox',{name:'サンドイッチ'});
   const noodles=dialog.getByRole('checkbox',{name:'麺類'});
-  const print=dialog.getByRole('button',{name:'印刷',exact:true});
+  const print=dialog.getByRole('button',{name:'PDFを作成',exact:true});
   await expect(dialog.getByRole('button',{name:'プレビュー'})).toHaveCount(0);
   await expect(dialog.getByRole('combobox')).toHaveCount(1);
   await expect(dialog.getByRole('combobox',{name:'PDFの用紙',exact:true}).locator('option')).toHaveCount(6);
@@ -509,11 +508,8 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
   await expect(sections.nth(1).locator('.sc-delivery-row .sc-print-value').first()).toHaveText('77');
   await expect(sections.nth(1)).not.toContainText('1234');
 
-  await page.evaluate(()=>{window.print=()=>{window.fixturePrintCalled=true;};});
   const originalViewport=page.viewportSize();
-  const printRoot=page.locator('#scPrintSheet');
-  const printed=printRoot.locator(':scope > .sc-print-sheet:visible');
-  async function checkPrintPalette(container,compactLandscape=false){
+  async function checkPrintPalette(container){
     const first=container.locator('.sc-day').first();
     const wasteZero=first.locator('.sc-waste-row .sc-print-value').first();
     const delivery=first.locator('.sc-delivery-row .sc-print-value').first();
@@ -534,7 +530,7 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
       await expect(first.locator('.sc-total-sales')).toHaveCSS('font-size',totalFont);
       await expect(first.locator('.sc-total-waste')).toHaveCSS('font-size',totalFont);
     }
-    expect(printHeight).toBeGreaterThanOrEqual(compactLandscape?13:15);
+    expect(printHeight).toBeGreaterThanOrEqual(15);
     expect(printHeight).toBeLessThan(20);
     const lineHeight=parseFloat(await delivery.evaluate(node=>getComputedStyle(node).lineHeight));
     expect(printHeight).toBeGreaterThanOrEqual(lineHeight);
@@ -579,204 +575,26 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
   }
   const blue='rgb(29, 78, 216)',red='rgb(185, 28, 28)';
   const shortColors=[['2026/1/31',blue,blue],['2026/2/1',red,red],['2026/2/2','rgb(17, 17, 17)','rgb(170, 170, 170)']];
-  async function checkPDFPages(paperSize,pageCount){
-    // Link annotations locate the actual printed positions without depending on font encoding.
-    // These markers are added to the isolated print copy only.
-    const expected=await printed.evaluate(sheet=>{
-      function mark(node,key){
-        const link=document.createElement('a');
-        link.href='https://example.invalid/insight-print/'+key;
-        link.style.color='inherit'; // PDF markers must not replace the text colour under test.
-        link.append(...node.childNodes);
-        node.append(link);
-      }
-      const rows=[...sheet.querySelectorAll('.sc-print-row')];
-      rows.forEach((row,index)=>{
-        mark(row.querySelector('.sc-day-num'),'row-'+index+'-start');
-        mark(row.querySelector('.sc-day:last-child .sc-total-waste span'),'row-'+index+'-end');
-      });
-      const printedPages=[...sheet.querySelectorAll(':scope > .sc-print-page')];
-      printedPages.forEach((page,index)=>{
-        mark(page.querySelector('.sc-print-store'),'header-store-'+index);
-        mark(page.querySelector('.sc-print-period'),'header-period-'+index);
-      });
-      const starts=[...sheet.querySelectorAll('.sc-print-start')];
-      starts.forEach((start,index)=>mark(start.querySelector('h2'),'category-'+index));
-      return {pageCount:printedPages.length,rowCount:rows.length,firstRows:starts.map(start=>rows.indexOf(start.querySelector('.sc-print-row')))};
-    });
-    const pdf=(await page.pdf({width:paperSize[0]+'mm',height:paperSize[1]+'mm',preferCSSPageSize:true})).toString('latin1');
-    const objects=new Map([...pdf.matchAll(/\b(\d+) 0 obj\s+([\s\S]*?)\s+endobj/g)].map(match=>[match[1],match[2]]));
-    const pages=[...objects.values()].filter(object=>/\/Type\s*\/Page\b/.test(object));
-    for(const object of pages){
-      const mediaBox=object.match(/\/MediaBox\s*\[0\s+0\s+([\d.]+)\s+([\d.]+)\]/);
-      expect(mediaBox).not.toBeNull();
-      for(let axis=0;axis<2;axis++)expect(Math.abs(Number(mediaBox[axis+1])-paperSize[axis]*72/25.4)).toBeLessThan(1.5);
-    }
-    const inks=new Set();
-    for(const object of objects.values()){
-      const stream=object.match(/^<<([^]*?)>>\s*stream\r?\n/);
-      if(!stream||!/\/Filter\s*\/FlateDecode\b/.test(stream[1]))continue;
-      const length=Number(stream[1].match(/\/Length\s+(\d+)\s*(?:\/|$)/)?.[1]);
-      if(!Number.isFinite(length))continue;
-      const bytes=object.slice(stream[0].length,stream[0].length+length);
-      const operators=inflateSync(Buffer.from(bytes,'latin1')).toString('latin1');
-      for(const [,r,g,b] of operators.matchAll(/([\d.]+) ([\d.]+) ([\d.]+) (?:rg|RG)\b/g)){
-        inks.add([r,g,b].map(channel=>Math.round(Number(channel)*255)).join(','));
-      }
-    }
-    const palette=['29,78,216','185,28,28','237,237,237'];
-    expect([...inks]).toEqual(expect.arrayContaining(palette));
-    if(pageCount===1)expect(pages).toHaveLength(1);
-    else expect(pages.length).toBeGreaterThan(1);
-    expect(pages).toHaveLength(expected.pageCount);
-    const markerPages=new Map();
-    const marksByPage=pages.map(()=>[]);
-    pages.forEach((pageObject,index)=>{
-      const refs=pageObject.match(/\/Annots\s*\[([^\]]*)\]/)?.[1]??'';
-      for(const [,id] of refs.matchAll(/(\d+) 0 R/g)){
-        const annotation=objects.get(id);
-        const marker=annotation?.match(/example\.invalid\/insight-print\/([a-z0-9-]+)/)?.[1];
-        if(marker){
-          markerPages.set(marker,index);
-          const rect=annotation.match(/\/Rect\s*\[([^\]]+)\]/)?.[1].trim().split(/\s+/).map(Number);
-          expect(rect,marker).toHaveLength(4);
-          marksByPage[index].push({marker,rect});
-        }
-      }
-    });
-    marksByPage.forEach((marks,index)=>{
-      const store=marks.find(mark=>mark.marker==='header-store-'+index);
-      const period=marks.find(mark=>mark.marker==='header-period-'+index);
-      const rows=marks.filter(mark=>/^row-\d+-start$/.test(mark.marker));
-      expect(store,'店舗名 page '+(index+1)).toBeDefined();
-      expect(period,'期間 page '+(index+1)).toBeDefined();
-      expect(rows.length,'カードのない余白ページ').toBeGreaterThan(0);
-      expect(store.rect[2]).toBeLessThan(period.rect[0]);
-      const rowTop=Math.max(...rows.map(({rect})=>rect[3]));
-      expect(Math.min(store.rect[1],period.rect[1])).toBeGreaterThan(rowTop);
-    });
-    const pageOf=marker=>{
-      const result=markerPages.get(marker);
-      expect(result,marker).toBeDefined();
-      return result;
-    };
-    for(let row=0;row<expected.rowCount;row++){
-      expect(pageOf('row-'+row+'-start')).toBe(pageOf('row-'+row+'-end'));
-    }
-    expected.firstRows.forEach((row,index)=>expect(pageOf('category-'+index)).toBe(pageOf('row-'+row+'-start')));
+  for(const dark of [false,true]){
+    await page.evaluate(value=>document.documentElement.classList.toggle('dark',value),dark);
+    await checkCardColors(sheet,shortColors);
+    await checkPrintPalette(sheet);
   }
-  const layouts=[
-    {width:711,mm:[210,297],columns:5},
-    {width:605,mm:[182,257],columns:5},
-    {width:1039,mm:[297,210],columns:7},
-    {width:888,mm:[257,182],columns:7}
-  ];
-  for(const {width,mm,columns} of layouts){
-    await expect(print).toBeEnabled();
-    await expect(cards).toHaveCount(7);
-    await expect(rows.first().locator('.sc-day')).toHaveCount(5);
-    for(const dark of [false,true]){
-      await page.evaluate(value=>document.documentElement.classList.toggle('dark',value),dark);
-      await checkCardColors(sheet,shortColors);
-      await checkPrintPalette(sheet);
-    }
-    await page.evaluate(()=>document.documentElement.classList.remove('dark'));
-    await print.click();
-    expect(await page.evaluate(()=>window.fixturePrintCalled)).toBe(true);
-    // A4 and JIS B5 with 11mm side margins, in CSS pixels.
-    await page.setViewportSize({width,height:1046});
-    await page.emulateMedia({media:'print'});
-    await expect(printed.locator('.sc-day')).toHaveCount(7);
-    await expect(printed).toBeVisible();
-    await expect(printed).toHaveCount(1);
-    const printLayout=await printed.evaluate(sheet=>{
-      const rows=[...sheet.querySelectorAll('.sc-print-row')];
-      const sections=[...sheet.querySelectorAll('.sc-print-category')];
-      const name=getComputedStyle(sheet.parentElement).getPropertyValue('page');
-      const style=[...document.styleSheets].find(item=>item.href?.includes('/insight_payload_core_v1.css?'));
-      const pageRule=[...style.cssRules].find(rule=>rule.type===CSSRule.PAGE_RULE&&rule.selectorText===name);
-      const headers=[...sheet.querySelector('.sc-col-head').children];
-      const values=[...sheet.querySelector('.sc-delivery-row').querySelectorAll('.sc-print-value')];
-      const number=sheet.querySelector('.sc-delivery-row .sc-print-value');
-      const digitRange=document.createRange();
-      digitRange.selectNodeContents(number);
-      return {
-        name,size:pageRule?.style.getPropertyValue('size'),margin:pageRule?.style.getPropertyValue('margin'),
-        columns:getComputedStyle(rows[0]).gridTemplateColumns.split(' ').length,
-        tripLabels:headers.map(header=>header.textContent),
-        aligned:headers.length===values.length&&headers.every((header,index)=>
-          Math.abs(header.getBoundingClientRect().left-values[index].getBoundingClientRect().left)<1),
-        categoryStarts:sections.map(section=>getComputedStyle(section).breakBefore),
-        keepRows:rows.every(row=>getComputedStyle(row).breakInside==='avoid'),
-        keepHeadings:[...sheet.querySelectorAll('.sc-print-start')].every(group=>
-          getComputedStyle(group).breakInside==='avoid'&&group.querySelector('h2 + .sc-print-row')),
-        wrapped:digitRange.getClientRects().length!==1,
-        fits:sheet.scrollWidth<=sheet.clientWidth
-      };
-    });
-    expect(printLayout).toMatchObject({
-      name:'insightSalesCards',size:'auto',margin:'11mm',columns,categoryStarts:['auto','auto'],keepRows:true,keepHeadings:true,
-      tripLabels:['1便','2便','3便'],aligned:true,wrapped:false,fits:true
-    });
-    await expect(page.locator('#app')).toBeHidden();
-    await checkCardColors(printed,shortColors);
-    await checkPrintPalette(printed,columns===7&&mm[0]===257);
-    await checkPDFPages(mm,1);
-    await page.evaluate(()=>{window.fixturePrintCalled=false;window.dispatchEvent(new Event('afterprint'));});
-    await expect(printRoot).toHaveCount(1);
-    await expect(printed).toHaveCount(1);
-    await expect(page.locator('#app')).toBeHidden();
-    await page.emulateMedia({media:'screen'});
-    await expect(printRoot).toBeHidden();
-    await page.setViewportSize(originalViewport);
-  }
-
+  await page.evaluate(()=>document.documentElement.classList.remove('dark'));
   await from.fill('2021-03-20');
-  await expect(printRoot).toHaveCount(0);
   await to.fill('2026-04-20');
   await page.setViewportSize({width:1194,height:834});
   await expect(cards.locator('.sc-day-num').first()).toHaveText(/^2021\/3\/20/);
-  const recordedOrder=await cards.locator('.sc-day-num').allTextContents();
-  for(const {width,mm,columns} of layouts){
-    await expect(cards.locator('.sc-day-num')).toHaveText(recordedOrder);
-    for(const dark of [false,true]){
-      await page.evaluate(value=>document.documentElement.classList.toggle('dark',value),dark);
-      await checkHolidayAlignment(sheet,5);
-    }
-    await page.evaluate(()=>document.documentElement.classList.remove('dark'));
-    await print.click();
-    await page.setViewportSize({width,height:1046});
-    await page.emulateMedia({media:'print'});
-    await expect(printed).toBeVisible();
-    const maxRows=columns===7?4:5;
-    const rowsPerPage=await printed.locator('.sc-print-page').evaluateAll(
-      pages=>pages.map(printPage=>printPage.querySelectorAll('.sc-print-row').length));
-    expect(Math.max(...rowsPerPage)).toBe(maxRows);
-    expect(rowsPerPage.every(count=>count>=1&&count<=maxRows)).toBe(true);
-    await expect(printed.locator('.sc-day-num')).toHaveText(recordedOrder);
-    await checkCardColors(printed,[['2021/3/20',red,red],['2026/2/11',red,red]]);
-    await checkHolidayAlignment(printed,columns);
-    const longHeadingFits=await printed.locator('h2').last().evaluate(heading=>{
-      // Probe wrapping without invalidating the already measured print copy.
-      const extra=document.createTextNode(' 長いカテゴリー名'.repeat(10));
-      heading.append(extra);
-      try{
-        const range=document.createRange();
-        range.selectNodeContents(heading);
-        const box=heading.getBoundingClientRect(),lines=[...range.getClientRects()];
-        return lines.length>1&&lines.every(line=>line.left>=box.left&&line.right<=box.right+1);
-      }finally{extra.remove();}
-    });
-    expect(longHeadingFits).toBe(true);
-    await checkPDFPages(mm);
-    await page.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
-    await expect(printRoot).toHaveCount(1);
-    await expect(printed).toHaveCount(1);
-    await expect(page.locator('#app')).toBeHidden();
-    await page.emulateMedia({media:'screen'});
-    await expect(printRoot).toBeHidden();
-    await page.setViewportSize({width:1194,height:834});
+  for(const dark of [false,true]){
+    await page.evaluate(value=>document.documentElement.classList.toggle('dark',value),dark);
+    await checkHolidayAlignment(sheet,5);
   }
+  await page.evaluate(()=>document.documentElement.classList.remove('dark'));
+  await print.click();
+  const pdf=dialog.getByRole('link',{name:'PDFを開く'});
+  await expect(pdf).toBeVisible();
+  await expect(pdf).toHaveAttribute('href',/^blob:/);
+  await expect(page.locator('#scPrintSheet')).toHaveCount(0);
   await page.setViewportSize({width:600,height:834});
   const narrowPreview=dialog.locator('.sc-print-preview');
   await expect.poll(()=>narrowPreview.evaluate(node=>node.scrollWidth>node.clientWidth)).toBe(true);
