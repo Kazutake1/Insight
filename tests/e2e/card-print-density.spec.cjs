@@ -25,6 +25,7 @@ test('販売カード印刷用PDFは唯一の印刷経路で全6形式の用紙�
   await page.reload();
   await page.locator('#navSalesCount').click();
   await page.evaluate(()=>{
+    window.open=()=>null;
     window.cardPdfFixture=[];
     const originalCreate=URL.createObjectURL;
     URL.createObjectURL=function(blob){
@@ -60,8 +61,8 @@ test('販売カード印刷用PDFは唯一の印刷経路で全6形式の用紙�
   });
   await page.getByRole('button',{name:'カードを印刷'}).click();
   const dialog=page.getByRole('dialog',{name:'納品・販売・廃棄カード'});
-  const prepare=dialog.getByRole('button',{name:'PDFを作成'});
-  const open=dialog.getByRole('link',{name:'PDFを開く'});
+  const prepare=dialog.getByRole('button',{name:'PDFを開く',exact:true});
+  const open=dialog.getByRole('link',{name:'作成済みPDFを開く'});
   const select=dialog.getByLabel('PDFの用紙');
   await expect(select.locator('option')).toHaveCount(6);
   await expect(dialog.getByRole('button',{name:'印刷',exact:true})).toHaveCount(0);

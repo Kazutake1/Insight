@@ -452,7 +452,7 @@ test('カード印刷のカテゴリーは横一列で、キーボード操作�
   await expect(dialog.getByRole('checkbox',{checked:false})).toHaveCount(0);
   await none.click();
   await expect(dialog.getByText('0件選択',{exact:true})).toBeVisible();
-  await expect(dialog.getByRole('button',{name:'PDFを作成',exact:true})).toBeDisabled();
+  await expect(dialog.getByRole('button',{name:'PDFを開く',exact:true})).toBeDisabled();
   await expect(dialog.locator('.sc-print-status').and(dialog.getByRole('status'))).toHaveText('カテゴリーを選択してください。');
   const last=dialog.getByRole('checkbox',{name:/架空カテゴリー・8/});
   const measureChip=()=>last.evaluate(input=>{
@@ -518,18 +518,52 @@ test('明細の見出しと印刷ヘッダーを分け、長い店舗名と指�
     return name.right<period.left&&header.getBoundingClientRect().bottom<row.top;
   });
   expect(await separated()).toBe(true);
-  const create=dialog.getByRole('button',{name:'PDFを作成'});
-  const open=dialog.getByRole('link',{name:'PDFを開く'});
-  await create.click();
-  await expect(open).toBeVisible();
+  const create=dialog.getByRole('button',{name:'PDFを開く',exact:true});
+  const open=dialog.getByRole('link',{name:'作成済みPDFを開く'});
+  await page.context().route('**/fictional-pdf-handoff-214',route=>route.fulfill({
+    contentType:'text/plain; charset=utf-8',body:'PDFハンドオフ検証'
+  }));
+  await page.evaluate(()=>{
+    const createObjectURL=URL.createObjectURL;
+    URL.createObjectURL=function(blob){
+      if(blob.type!=='application/pdf')return createObjectURL.call(this,blob);
+      window.testPdfBlob=blob;
+      return new URL('./fictional-pdf-handoff-214',location.href).href;
+    };
+    const toBlob=HTMLCanvasElement.prototype.toBlob;
+    HTMLCanvasElement.prototype.toBlob=function(callback,...args){
+      if(args[0]==='image/jpeg'&&!window.continuePdfEncoding){
+        const canvas=this;
+        window.continuePdfEncoding=()=>toBlob.call(canvas,callback,...args);
+        return;
+      }
+      return toBlob.call(this,callback,...args);
+    };
+  });
+  const [popup]=await Promise.all([page.waitForEvent('popup'),create.click()]);
+  await expect(popup.locator('body')).toHaveText('PDFを準備しています…');
+  expect(await popup.evaluate(()=>window.opener)).toBeNull();
+  await expect(create).toBeDisabled();
+  await page.evaluate(()=>window.continuePdfEncoding());
+  await expect(popup.locator('body')).toHaveText('PDFハンドオフ検証');
+  await expect(open).toBeHidden();
   await expect(dialog.getByRole('status').filter({hasText:'3ページ'})).toBeVisible();
-  await dialog.getByLabel('終了日').fill('2026-01-31');
+  expect(await page.evaluate(async()=>new TextDecoder().decode((await window.testPdfBlob.arrayBuffer()).slice(0,8)))).toBe('%PDF-1.4');
+  await popup.close();
+  await page.evaluate(()=>{window.continuePdfEncoding=null;window.testPdfBlob=null;});
+  const [cancelled]=await Promise.all([page.waitForEvent('popup'),create.click()]);
+  await expect(cancelled.locator('body')).toHaveText('PDFを準備しています…');
+  await page.waitForFunction(()=>typeof window.continuePdfEncoding==='function');
+  await Promise.all([cancelled.waitForEvent('close'),dialog.getByLabel('終了日').fill('2026-01-31')]);
+  await page.evaluate(()=>window.continuePdfEncoding());
+  expect(await page.evaluate(()=>window.testPdfBlob)).toBeNull();
   await expect(open).toBeHidden();
   await expect(sheet.locator('.sc-print-period')).toHaveText('2026/01/01 ～ 2026/01/31');
   expect(await separated()).toBe(true);
+  await page.evaluate(()=>{window.open=()=>null;});
   await create.click();
   await expect(open).toBeVisible();
-  await expect(dialog.getByRole('status').filter({hasText:'1ページ'})).toBeVisible();
+  await expect(dialog.getByRole('status').filter({hasText:'PDFを自動で開けませんでした。'})).toBeVisible();
   await dialog.getByRole('button',{name:'閉じる'}).click();
   await expect(page.locator('#scPrintSheet')).toHaveCount(0);
   expect(errors).toEqual([]);
