@@ -8,8 +8,8 @@
   const recordKey='current';
   const storeName='snapshots';
   // Pin the version exercised by the Draft migration. It must be updated with the release that enables it.
-  const migrationBuild='20261207-sales-card-pdf-only-build-212';
-  const migrationFeatures='fd8f532c';
+  const migrationBuild='20261207-sales-card-pdf-category-once-build-213';
+  const migrationFeatures='ca1fb204';
 
   function parse(raw){
     const snapshot=JSON.parse(raw);

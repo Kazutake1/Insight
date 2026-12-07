@@ -765,7 +765,7 @@
             totals:Array.from(node.querySelectorAll('.sc-print-total-value'),function(field){return field.textContent.trim()||'—';})
           };
         });
-        for(var i=0;i<cards.length;i+=columns)rows.push({title:title,cards:cards.slice(i,i+columns)});
+        for(var i=0;i<cards.length;i+=columns)rows.push({title:i===0?title:null,cards:cards.slice(i,i+columns)});
       });
       return {store:value(sheet,'.sc-print-store'),period:value(sheet,'.sc-print-period'),rows:rows};
     }
@@ -837,8 +837,10 @@
       label(model.period,width-margin,margin+2.35,inner*.48,2.5,'#111',550,'right');
       rows.forEach(function(row,index){
         var y=margin+head+index*pitch;
-        line(margin+.35,y+.1,margin+.35,y+3.0,'#527493',.65);
-        label(row.title,margin+2,y+1.6,inner-2,2.95,'#183753',750);
+        if(row.title){
+          line(margin+.35,y+.1,margin+.35,y+3.0,'#527493',.65);
+          label(row.title,margin+2,y+1.6,inner-2,2.95,'#183753',750);
+        }
         row.cards.forEach(function(c,j){card(c,margin+j*(cardW+sideGap),y+titleHeight);});
       });
     }
