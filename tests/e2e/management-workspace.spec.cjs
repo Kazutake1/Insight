@@ -8,6 +8,12 @@ test('FICTIONAL management workspace uses committed data and follows the selecte
     const response=await route.fetch();
     await route.fulfill({response,body:(await response.text()).replace(/;?\s*upgrade-insecure-requests/g,'')});
   });
+  await page.addInitScript(()=>{
+    Object.defineProperty(navigator,'clipboard',{configurable:true,value:{async writeText(text){
+      if(window.rejectManagementClipboard)throw Error('fixture blocked');
+      window.copiedManagementText=text;
+    }}});
+  });
   await page.goto('/Index.html');
   await page.waitForFunction(()=>window.InsightManagementWorkspace&&document.getElementById('aiManagementWorkspace'));
   await page.evaluate(()=>{
@@ -38,8 +44,8 @@ test('FICTIONAL management workspace uses committed data and follows the selecte
   await expect(card.getByRole('heading',{name:'経営の傾向・見通し'})).toBeVisible();
   await expect(card.getByText(/選択中の店舗の保存済み実績/)).toBeVisible();
   await analyze.click();
-  await expect(card.getByRole('status')).toHaveText('分析を更新しました。');
-  await expect(card.getByRole('status')).toBeVisible();
+  await expect(card.locator('.imw-status')).toHaveText('分析を更新しました。');
+  await expect(card.locator('.imw-status')).toBeVisible();
   await expect(card.getByText(/曜日別の参考見込みです/)).toBeVisible();
   const sales=card.locator('[data-metric="salesYen"]');
   await expect(card.locator('.imw-metric')).toHaveCount(3);
@@ -60,20 +66,42 @@ test('FICTIONAL management workspace uses committed data and follows the selecte
   await expect(card.locator('[data-metric="wasteYen"] .imw-metric-value')).toHaveText('46,500円');
   await expect(card.locator('.imw-notice')).toHaveCount(0);
   await expect(card.getByText(/3,999,000円/)).toHaveCount(0);
+  const copy=card.getByRole('button',{name:'Chat用の集計をコピー'});
+  const copyState=card.getByRole('status',{name:'コピー状況'});
+  await copy.click();
+  await expect(copyState).toHaveText('コピーしました。Chatに貼り付けられます。');
+  expect(await page.evaluate(()=>window.copiedManagementText)).toBe([
+    '廃棄の月末見通し（Insight）','対象月：2026-05','実績の締め日：2026-05-14',
+    '予算：100％','月末見込み：15.0％','参考幅：15.0％〜15.0％',
+    '参考幅は曜日別の実績に基づく目安で、確率ではありません。',
+  ].join('\n'));
+  await page.setViewportSize({width:768,height:834});
+  expect(await copy.evaluate(e=>e.getBoundingClientRect().height>=44&&e.parentElement.scrollWidth<=e.parentElement.clientWidth+1)).toBe(true);
+  await page.setViewportSize({width:1194,height:834});
   const unchanged=await page.evaluate(()=>localStorage.getItem('insight_v11')===window.managementBefore);
   expect(unchanged).toBe(true);
 
   await page.locator('#storeSel').selectOption('fictionalManagementPeer');
   await expect(card.getByText(/3,100,000円/)).toHaveCount(0);
+  await expect(copy).toHaveCount(0);
   await analyze.click();
   const peerSalesValue=sales.locator('.imw-metric-value');
   await expect(peerSalesValue).toBeVisible();
   await expect(peerSalesValue).toHaveText('2,480,000円');
   await expect(card.getByText(/廃棄予算超過のおそれ/)).toBeVisible();
   await expect(card.locator('.imw-notice')).toContainText('31,000円');
+  await page.evaluate(()=>{window.rejectManagementClipboard=true});
+  await copy.click();
+  const manual=card.getByRole('textbox',{name:'手動でコピーするChat用集計'});
+  await expect(manual).toBeVisible();
+  await expect(manual).toBeFocused();
+  await expect(manual).toHaveValue(/月末見込み：150\.0％/);
+  const fallback=await manual.inputValue();
+  expect(fallback).not.toMatch(/架空店舗B|fictionalManagementPeer|31,000|46,500|2,480,000/);
   expect(await card.locator('.imw-notice').evaluate(n=>Boolean(n.compareDocumentPosition(
     n.parentElement.querySelector('.imw-metrics')) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
   await page.locator('.ai-workspace-close').click();
   await expect(card.locator('.imw-metric')).toHaveCount(0);
+  await expect(manual).toHaveCount(0);
   await expect(card.locator('.imw-status')).toBeEmpty();
 });

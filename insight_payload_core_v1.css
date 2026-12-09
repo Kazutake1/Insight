@@ -2295,6 +2295,12 @@ body.ai-analysis-open #main{margin-right:0!important}
 #aiManagementWorkspace .imw-notice{margin:.55rem 0;padding:.6rem .7rem;background:var(--surface2);border:1px solid var(--border);border-radius:.65rem;color:var(--text)}
 #aiManagementWorkspace .imw-notice-warning{border-inline-start:4px solid #c47b18}
 #aiManagementWorkspace .imw-notice p{margin:.2rem 0 0;line-height:1.5}
+#aiManagementWorkspace .imw-chat-copy{margin:.75rem 0;padding:.65rem .7rem;border:1px solid var(--border);border-radius:.65rem}
+#aiManagementWorkspace .imw-chat-copy-btn{max-width:100%;min-height:44px;padding:.45rem .75rem;border:1px solid var(--border);border-radius:9px;background:var(--surface2);color:var(--text);font:inherit;font-weight:700;cursor:pointer}
+#aiManagementWorkspace .imw-chat-copy-btn:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+#aiManagementWorkspace .imw-chat-copy-status:empty{display:none}
+#aiManagementWorkspace .imw-chat-copy-fallback{box-sizing:border-box;width:100%;max-width:100%;min-height:8rem;padding:.5rem;border:1px solid var(--border);border-radius:8px;background:var(--surface2);color:var(--text);font:inherit}
+#aiManagementWorkspace .imw-chat-copy-fallback[hidden]{display:none}
 #aiManagementWorkspace .imw-detail{margin-top:.45rem;border:1px solid var(--border);border-radius:.55rem}
 #aiManagementWorkspace .imw-detail summary{cursor:pointer;padding:.52rem .6rem;color:var(--text);font-weight:650}
 #aiManagementWorkspace .imw-detail summary:focus-visible{outline:2px solid currentColor;outline-offset:2px}
