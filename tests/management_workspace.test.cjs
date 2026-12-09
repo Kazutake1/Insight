@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {analyze,calendarFor,readConfirmed}=require('../insight_management_workspace_v1.js');
+const {analyze,calendarFor,readConfirmed,wasteChatSummary}=require('../insight_management_workspace_v1.js');
 const now=Date.parse('2026-05-15T00:00:00+09:00');
 const dates=id=>[id,'2026-05-01','2026-05-03'];
 const eventsApi=entries=>({validate(){},list(){return entries;}});
@@ -118,4 +118,23 @@ test('IndexedDB reader never falls back to legacy, even when adoption is unresol
   assert.equal(await readConfirmed(env),s);
   env.InsightIndexedDBSalesInputPreviewV1.readCommittedView=async()=>{throw Error('changed');};
   await assert.rejects(readConfirmed(env),/changed/);
+});
+
+test('Chat copy contains only selected Outlook aggregates and rounds the band outward',()=>{
+  const m={unit:'yen',status:'estimated',monthEnd:{low:10001,estimate:10349,high:11301},alert:{target:10000}};
+  const outlook={status:'evaluated',rangeKind:'observedWeekdayScenario',month:'2026-12',throughDate:'2026-12-14',
+    stores:[{id:'private-id',name:'非共有の店舗',metrics:{wasteYen:m,salesYen:{actualTotal:123456789}}}]};
+  assert.equal(wasteChatSummary(outlook),[
+    '廃棄の月末見通し（Insight）','対象月：2026-12','実績の締め日：2026-12-14',
+    '予算：100％','月末見込み：103.5％','参考幅：100.0％〜113.1％',
+    '参考幅は曜日別の実績に基づく目安で、確率ではありません。',
+  ].join('\n'));
+  assert.equal(wasteChatSummary({...outlook,stores:[outlook.stores[0],outlook.stores[0]]}),'');
+  assert.equal(wasteChatSummary({...outlook,month:'2026-12\n店舗名'}),'');
+  m.alert.target=0;
+  assert.match(wasteChatSummary(outlook),/予算比：算出不可/);
+  assert.doesNotMatch(wasteChatSummary(outlook),/円|10349|103\.5|11301/);
+  m.status='insufficientData';
+  assert.match(wasteChatSummary(outlook),/見通し：データ不足/);
+  assert.doesNotMatch(wasteChatSummary(outlook),/100％|参考幅：/);
 });

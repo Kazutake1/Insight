@@ -155,6 +155,33 @@ function label(c) {
   }
 }
 
+// Explicit allowlist: never serialize the snapshot, store, names or yen amounts.
+function wasteChatSummary(outlook) {
+  if (outlook?.status!=='evaluated'||outlook.rangeKind!=='observedWeekdayScenario'||
+    !/^\d{4}-(0[1-9]|1[0-2])$/.test(outlook.month)||
+    !/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(outlook.throughDate)||
+    !Array.isArray(outlook.stores)||outlook.stores.length!==1) return '';
+  const waste = outlook.stores[0]?.metrics?.wasteYen;
+  if (waste?.unit!=='yen') return '';
+  const lines = ['廃棄の月末見通し（Insight）','対象月：'+outlook.month,'実績の締め日：'+outlook.throughDate];
+  if(waste.status==='insufficientData') lines.push('見通し：データ不足');
+  else if(waste.status==='estimated') {
+    const budget=waste.alert?.target;
+    if(!Number.isSafeInteger(budget)||budget<=0) lines.push('予算比：算出不可（有効な予算設定なし）');
+    else {
+      const {low,estimate,high}=waste.monthEnd??{};
+      if(![low,estimate,high].every(n=>Number.isSafeInteger(n)&&n>=0)||low>estimate||estimate>high)return '';
+      // Round the endpoints outward so the displayed band cannot overstate certainty.
+      const b=BigInt(budget), scaled=n=>BigInt(n)*1000n;
+      const percent=n=>String(n/10n)+'.'+String(n%10n)+'％';
+      lines.push('予算：100％','月末見込み：'+percent((2n*scaled(estimate)+b)/(2n*b)),
+        '参考幅：'+percent(scaled(low)/b)+'〜'+percent((scaled(high)+b-1n)/b),
+        '参考幅は曜日別の実績に基づく目安で、確率ではありません。');
+    }
+  } else return '';
+  return lines.join('\n');
+}
+
 function mount(container,panel) {
   if (!container || !panel || container.querySelector('#aiManagementWorkspace')) return;
   const doc = container.ownerDocument;
@@ -214,6 +241,47 @@ function mount(container,panel) {
     }
     body.append(part);
   }
+  function appendChatCopy(text) {
+    if(!text)return;
+    const token=request, id=chooser?.value;
+    const area=make('div',undefined,'imw-chat-copy');
+    const control=make('button','Chat用の集計をコピー','imw-chat-copy-btn');
+    control.type='button';
+    const message=make('p','','imw-note imw-chat-copy-status');
+    message.setAttribute('role','status');
+    message.setAttribute('aria-label','コピー状況');
+    const manual=make('textarea',undefined,'imw-chat-copy-fallback');
+    manual.setAttribute('aria-label','手動でコピーするChat用集計');
+    manual.readOnly=true;
+    manual.rows=6;
+    manual.hidden=true;
+    const current=()=>token===request && chooser?.value===id && area.isConnected &&
+      panel.getAttribute('aria-hidden')!=='true';
+    area.append(control,make('p','廃棄の予算比だけ。店名・金額・明細は含めず、自動送信しません。','imw-note'),message,manual);
+    body.append(area);
+    control.addEventListener('click',async()=>{
+      if(control.disabled||!current())return;
+      control.disabled=true;
+      manual.hidden=true;
+      message.textContent='';
+      try {
+        if(typeof root.navigator?.clipboard?.writeText!=='function')throw Error('clipboard unavailable');
+        await root.navigator.clipboard.writeText(text);
+        if(current())message.textContent='コピーしました。Chatに貼り付けられます。';
+      } catch(_) {
+        if(current()){
+          manual.value=text;
+          manual.hidden=false;
+          message.textContent='自動でコピーできなかったため、下のテキストを手動でコピーできます。';
+          manual.focus();
+          manual.select();
+        }
+      } finally {
+        if(current())control.disabled=false;
+      }
+    });
+  }
+
   function render(data) {
     const outlook = data.outlook, projected = outlook?.stores?.[0]?.metrics ?? {};
     const title = make('h4','今月の月末見込み','imw-section-title');
@@ -261,6 +329,7 @@ function mount(container,panel) {
     body.append(forecast);
     if(outlook?.throughDate) body.append(make('p','実績は '+outlook.throughDate+
       ' まで。曜日別の参考見込みです。天気・祝日・催事は含みません。','imw-note'));
+    appendChatCopy(wasteChatSummary(outlook));
 
     const metrics = data.kpi?.stores?.[0]?.metrics ?? {};
     const comparisons = Object.keys(KPI).filter(key=>key!=='categorySales').map(key=>{
@@ -323,7 +392,7 @@ function mount(container,panel) {
     }
   });
 }
-const api = Object.freeze({mount,analyze,readConfirmed,calendarFor});
+const api = Object.freeze({mount,analyze,readConfirmed,calendarFor,wasteChatSummary});
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 else root.InsightManagementWorkspace=api;
 })(globalThis);
