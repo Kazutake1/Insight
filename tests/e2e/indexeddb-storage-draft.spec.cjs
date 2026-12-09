@@ -6,7 +6,7 @@ test.beforeEach(async({page})=>{
     if(!location.pathname.endsWith('-fixture'))return;
     window.__INSIGHT_SHELL_VERSION__=build;
     window.__INSIGHT_FEATURE_SIGNATURE__=features;
-  },{build:'20261209-management-chat-copy-build-216',features:'c832587c'});
+  },{build:'20261209-dashboard-save-status-build-217',features:'c832587c'});
   await page.route(/https:\/\/(www\.jma\.go\.jp|[^/]*api\.open-meteo\.com)\//,route=>route.abort());
 });
 // The fixture server uses HTTP; keep the rest of the shell's CSP in effect.
@@ -2459,7 +2459,8 @@ test('monthly KPIs and waste budget update only the selected store and scope',as
   expect(await committedInput(page)).toEqual({revision:0,snapshot:expected});
   await page.evaluate(()=>{window.prompt=()=>'42,000';});
   await labor.click();
-  await expect(status).toHaveText('保存しました。');
+  await expect(labor).toContainText('42');
+  await expect(status).toBeEmpty();
   const ops=expected.stores[seed.active].monthlyOps;
   ops[year]??={};
   ops[year][month]={laborCostYen:42000,grossMarginRate:0,...ops[year][month]};
@@ -2468,6 +2469,7 @@ test('monthly KPIs and waste budget update only the selected store and scope',as
   await page.evaluate(()=>{window.prompt=()=>'19.5';});
   await grossMargin.click();
   await expect(grossMargin).toContainText('19.5');
+  await expect(status).toBeEmpty();
   ops[year][month].grossMarginRate=19.5;
   expect(await committedInput(page)).toEqual({revision:2,snapshot:expected});
 
@@ -3556,7 +3558,7 @@ test('a fully restarted browser keeps the adopted revision and holds the legacy 
       const page=context.pages()[0]??await context.newPage();
       await page.goto(url);
       await page.evaluate(()=>{
-        window.__INSIGHT_SHELL_VERSION__='20261209-management-chat-copy-build-216';
+        window.__INSIGHT_SHELL_VERSION__='20261209-dashboard-save-status-build-217';
         window.__INSIGHT_FEATURE_SIGNATURE__='c832587c';
       });
       await page.addScriptTag({url:new URL('/insight_indexeddb_storage_v1.js',url).href});
@@ -3593,7 +3595,7 @@ async function openLegacyPwaFixture(page){
     contentType:'text/html',body:'<!doctype html><title>Fictional online migration page</title>'
   }));
   await page.route('**/tests/e2e/fixtures/Index.html?insight_migration_probe=*',route=>route.fulfill({
-    contentType:'text/html',body:'<!doctype html><meta name="insight-shell-version" content="20261209-management-chat-copy-build-216">'
+    contentType:'text/html',body:'<!doctype html><meta name="insight-shell-version" content="20261209-dashboard-save-status-build-217">'
   }));
   await page.goto(legacyPwaFixture);
   await page.addScriptTag({url:'/insight_indexeddb_storage_v1.js'});
@@ -3819,7 +3821,7 @@ test('cached legacy shell runs with its origin unavailable and adopted startup s
 });
 
 test('migration enforces the pinned environment before and after backup confirmation',async({page})=>{
-  const fixture='/forced-migration-gate-fixture',build='20261209-management-chat-copy-build-216';
+  const fixture='/forced-migration-gate-fixture',build='20261209-dashboard-save-status-build-217';
   await page.route('**'+fixture,route=>route.fulfill({
     contentType:'text/html',body:'<!doctype html><title>Fictional forced migration fixture</title>'
   }));
