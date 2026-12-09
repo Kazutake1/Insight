@@ -39,7 +39,7 @@
       await Promise.all([
         loadScript('./insight_indexeddb_quick_input_preview_v1.js','20261127-quick-future-date-1'),
         loadScript('./insight_indexeddb_recovery_preview_v1.js','20261204-backup-dialog-close-1'),
-        loadScript('./insight_indexeddb_sales_input_preview_v1.js','20261202-monthly-save-1')
+        loadScript('./insight_indexeddb_sales_input_preview_v1.js','20261209-dashboard-save-status-1')
       ]);
       stage='storage-connection';
       await root.InsightIndexedDBSalesInputPreviewV1.connect('sales',{

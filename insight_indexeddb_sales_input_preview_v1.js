@@ -680,7 +680,7 @@
         });
       }
 
-      async function runManagement(scope,create,render,message=storeStatus,stillValid=()=>true){
+      async function runManagement(scope,create,render,message=storeStatus,stillValid=()=>true,successMessage='保存しました。'){
         if(blocked())return false;
         const baseline=state.committed;
         const unchanged=()=>!state.held&&state.committed===baseline&&allStores.current===state.storeId&&
@@ -705,7 +705,7 @@
           render(action);
           if(root.InsightStorage.serialize(allStores)!==root.InsightStorage.serialize(result.snapshot))
             throw new Error('Management rendering changed the committed snapshot');
-          message.textContent='保存しました。';
+          message.textContent=successMessage;
           return true;
         }catch(_){
           state.held=true;
@@ -793,7 +793,7 @@
         root.InsightMonthlyOps.connectIndexedDBPreview((year,month,edit,render)=>{
           if(currentNav!==1||blocked()||!store.years.some(value=>String(value)===year)||!MONTHS.includes(month))return false;
           return runManagement(managementScope(),candidate=>edit(candidate.stores[state.storeId]),render,monthlyOpsStatus,
-            ()=>String(baseYear)===year&&selMonth===month);
+            ()=>String(baseYear)===year&&selMonth===month,'');
         });
         const budgetStatus=doc.createElement('p');
         budgetStatus.setAttribute('role','status');
