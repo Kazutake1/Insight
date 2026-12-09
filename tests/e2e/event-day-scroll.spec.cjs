@@ -16,7 +16,7 @@ for(const count of [3,7,10,14])test(`日付カードのスクロール保持 ${c
       id:title,type:'nearby',scope:'store',startDate:'2026-09-01',endDate:`2026-09-${String(count).padStart(2,'0')}`,
       snapshot:{version:1,title,location:'スクロール会場',resultCategoryIds:[]}
     });
-    for(let day=1;day<=count;day++)st.hourlyCustomers[`2026-09-${String(day).padStart(2,'0')}`]=Array(24).fill(day);
+    for(let day=1;day<=count;day++)st.hourlyCustomers[`2026-09-${String(day).padStart(2,'0')}`]=Array(24).fill(day===1?0:day);
     InsightEventResults.render();
   },count);
   const saved=await page.evaluate(()=>localStorage.getItem('insight_v11'));
@@ -26,6 +26,22 @@ for(const count of [3,7,10,14])test(`日付カードのスクロール保持 ${c
   await page.locator('.er-occurrence').first().click();
   const tabs=page.locator('.er-day-tabs');
   await expect(tabs.locator('.er-day-tab')).toHaveCount(count);
+  const summary=page.locator('.er-hourly-section .er-hour-figures');
+  await expect(summary.locator('.er-peak')).toHaveText('ピーク 0時台 0人');
+  await expect(summary.locator('.er-hour-total')).toHaveText('合計 0人');
+  for(const dark of [false,true]){
+    await page.evaluate(dark=>document.documentElement.classList.toggle('dark',dark),dark);
+    const boxes=await summary.evaluate(node=>{
+      const peak=node.querySelector('.er-peak').getBoundingClientRect();
+      const total=node.querySelector('.er-hour-total').getBoundingClientRect();
+      const chart=node.closest('.er-hourly-section').querySelector('.er-hour-scroll').getBoundingClientRect();
+      return {gap:total.top-peak.bottom,rightDifference:Math.abs(peak.right-total.right),beforeChart:total.bottom<=chart.top};
+    });
+    expect(boxes.gap).toBeGreaterThan(0);
+    expect(boxes.rightDifference).toBeLessThan(1);
+    expect(boxes.beforeChart).toBe(true);
+  }
+  await page.evaluate(()=>document.documentElement.classList.remove('dark'));
   for(const day of count>=7?[7,...(count>=8?[8]:[]),count]:[2,3]){
     const button=tabs.locator('.er-day-tab').nth(day-1);
     // Scroll first so Playwright's click cannot hide a reset by auto-scrolling.
@@ -41,10 +57,13 @@ for(const count of [3,7,10,14])test(`日付カードのスクロール保持 ${c
     expect(Math.abs(after.left-before)).toBeLessThanOrEqual(1);
     expect(after.visible).toBe(true);
     await expect(page.locator('.er-hour-plot').first()).toHaveAttribute('aria-label',`0時台 ${day}人`);
+    await expect(summary.locator('.er-peak')).toHaveText(`ピーク 0時台 ${day}人`);
+    await expect(summary.locator('.er-hour-total')).toHaveText(`合計 ${day*24}人`);
   }
   await page.locator('#erEvent').selectOption({label:'切替先'});
   await page.locator('.er-occurrence').first().click();
   expect(await tabs.evaluate(el=>el.scrollLeft)).toBe(0);
+  await expect(summary.locator('.er-hour-total')).toHaveText('合計 0人');
   await expect(tabs.locator('.active')).toHaveAttribute('data-date','2026-09-01');
   expect(await page.evaluate(()=>localStorage.getItem('insight_v11'))).toBe(saved);
   expect(errors).toEqual([]);
