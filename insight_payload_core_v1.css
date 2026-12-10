@@ -2039,11 +2039,6 @@ body.ai-analysis-open #main{margin-right:0!important}
 :is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-print-total-value.sc-print-total-long{
  white-space:normal;overflow-wrap:anywhere;
 }
-:is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned.sc-print-cross-year .sc-print-date-weather{
- flex-wrap:wrap;row-gap:1px;
-}
-:is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned.sc-print-cross-year .sc-day-num{font-size:9px}
-
 /* Let genuinely narrow cards adapt to the printable width, regardless of the
    paper name or the printer/browser's effective margins. Keep wide cards unchanged. */
 @container (width < 112px){

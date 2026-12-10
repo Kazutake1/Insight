@@ -537,7 +537,6 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
     expect(parseFloat(await delivery.evaluate(node=>getComputedStyle(node).fontSize))).toBeGreaterThanOrEqual(9);
   }
   async function checkCardColors(container,expected){
-    const short=!(await container.evaluate(node=>node.classList.contains('sc-print-cross-year')));
     const days=await container.locator('.sc-day').evaluateAll(cards=>Object.fromEntries(cards.map(card=>{
       const title=card.querySelector('.sc-day-num');
       const style=getComputedStyle(card);
@@ -548,12 +547,12 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
     })));
     for(const [date,ink] of expected){
       const edge='rgb(174, 189, 202)';
-      const key=short?date.replace(/^\d{4}\//,''):date;
+      const key=date.replace(/^\d{4}\//,'');
       expect(days[key],date).toEqual([ink,edge,edge,edge,edge,'rgb(255, 255, 255)','rgb(35, 55, 76)']);
     }
   }
   async function checkHolidayAlignment(container,columns){
-    for(const date of ['2021/3/20','2026/2/11']){
+    for(const date of ['3/20','2/11']){
       const row=container.locator('.sc-print-row').filter({has:page.locator('.sc-day-num').filter({hasText:date})});
       await expect(row.locator('.sc-day')).toHaveCount(columns);
       await expect(row.locator('.sc-day-title small')).toHaveCount(0);
@@ -584,7 +583,7 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
   await from.fill('2021-03-20');
   await to.fill('2026-04-20');
   await page.setViewportSize({width:1194,height:834});
-  await expect(cards.locator('.sc-day-num').first()).toHaveText(/^2021\/3\/20/);
+  await expect(cards.locator('.sc-day-num').first()).toHaveText(/^3\/20/);
   for(const dark of [false,true]){
     await page.evaluate(value=>document.documentElement.classList.toggle('dark',value),dark);
     await checkHolidayAlignment(sheet,5);

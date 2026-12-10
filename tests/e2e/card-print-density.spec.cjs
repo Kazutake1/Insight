@@ -21,6 +21,9 @@ async function setupPdf({page,browserName}){
       store.salesCounts[date]=Object.fromEntries(ids.map((id,i)=>[id,{trips:[0,1,2].map(n=>({delivery:4471+j+i+n,sales:4312+j+i+n}))}]));
       store.wasteCounts[date]=Object.fromEntries(ids.map(id=>[id,{trips:[2,3,1]}]));
     }
+    for(const date of ['2025-12-29','2025-12-30','2025-12-31','2026-01-01','2026-01-02','2026-01-03','2026-01-04','2026-01-05']){
+      store.salesCounts[date]={[ids[0]]:{trips:[{delivery:25,sales:20},{delivery:10,sales:8},{delivery:5,sales:3}]}};
+    }
     return InsightStorage.writeSnapshot(allStores);
   },names);
   await page.reload();
@@ -187,6 +190,29 @@ for(const [format,days,count] of [['a4-p',26,25],['jis-l',29,28]]){
     await assertPdfOnly({page,dialog,open,prepare});
   });
 }
+
+test('年をまたいでもカードは月日と曜日、用紙右上は年を含む期間',async({page,browserName})=>{
+  const {dialog,prepare,open,select}=await setupPdf({page,browserName});
+  await dialog.getByRole('button',{name:'全解除',exact:true}).click();
+  await dialog.getByRole('checkbox',{name:names[0],exact:true}).check();
+  await dialog.getByLabel('開始日').fill('2025-12-29');
+  await dialog.getByLabel('終了日').fill('2026-01-05');
+  const period='2025/12/29 ～ 2026/01/05';
+  const dates=['12/29 (月)','12/30 (火)','12/31 (水)','1/1 (木)','1/2 (金)','1/3 (土)','1/4 (日)','1/5 (月)'];
+  await expect(dialog.locator('.sc-print-period')).toHaveText(period);
+  await expect(dialog.locator('.sc-print-preview .sc-day-num')).toHaveText(dates);
+  for(const format of ['a4-p','jis-l']){
+    await select.selectOption(format);
+    await expect(prepare).toBeEnabled();
+    await page.evaluate(()=>{window.cardPdfFixture=[];});
+    await prepare.click();
+    await expect(open).toBeVisible({timeout:15000});
+    const frames=await page.evaluate(()=>window.cardPdfFixture);
+    expect(frames).toHaveLength(1);
+    expect(frames[0].text.filter(x=>/^(?:[0-9]{4}\/)?[0-9]+\/[0-9]+[ (（]/.test(x.text)).map(x=>x.text)).toEqual(dates);
+    expect(frames[0].text.find(x=>x.text===period)).toMatchObject({align:'right'});
+  }
+});
 
 async function assertPdfOnly({page,dialog,open,prepare}){
   expect(await page.evaluate(()=>window.cardNativePrint)).toBe(0);

@@ -9,7 +9,7 @@
   const storeName='snapshots';
   // Pin the version exercised by the Draft migration. It must be updated with the release that enables it.
   const migrationBuild='20261210-print-control-height-build-219';
-  const migrationFeatures='5d3b34c2';
+  const migrationFeatures='d0859003';
 
   function parse(raw){
     const snapshot=JSON.parse(raw);
