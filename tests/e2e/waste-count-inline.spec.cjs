@@ -545,8 +545,7 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
         style.backgroundColor,getComputedStyle(card.querySelector('.sc-print-value')).color
       ]];
     })));
-    for(const [date,ink] of expected){
-      const edge='rgb(174, 189, 202)';
+    for(const [date,ink,edge] of expected){
       const key=date.replace(/^\d{4}\//,'');
       expect(days[key],date).toEqual([ink,edge,edge,edge,edge,'rgb(255, 255, 255)','rgb(35, 55, 76)']);
     }
@@ -562,18 +561,20 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
         dateRange.selectNodeContents(title);
         const rect=heading.getBoundingClientRect(),text=dateRange.getBoundingClientRect();
         return {
+          holidayColors:getComputedStyle(title).color==='rgb(185, 28, 28)'&&
+            getComputedStyle(card).borderTopColor==='rgb(220, 129, 129)',
           dateFits:dateRange.getClientRects().length===1&&text.right<=rect.right+1,
           overflow:card.scrollWidth>card.clientWidth+1,
           tops:[heading,...card.querySelectorAll('.sc-col-head,.sc-trip,.sc-totals')].map(node=>node.getBoundingClientRect().top)
         };
       }));
-      expect(layout.every(item=>item.dateFits&&!item.overflow&&
+      expect(layout.every(item=>item.holidayColors&&item.dateFits&&!item.overflow&&
         item.tops.every((top,index)=>Math.abs(top-layout[0].tops[index])<1)),
         `Date and numeric-row alignment for ${date}, ${columns} columns: ${JSON.stringify(layout)}`).toBe(true);
     }
   }
   const blue='rgb(29, 78, 216)',red='rgb(185, 28, 28)';
-  const shortColors=[['2026/1/31',blue,blue],['2026/2/1',red,red],['2026/2/2','rgb(17, 17, 17)','rgb(170, 170, 170)']];
+  const shortColors=[['2026/1/31',blue,'rgb(120, 152, 239)'],['2026/2/1',red,'rgb(220, 129, 129)'],['2026/2/2','rgb(17, 17, 17)','rgb(174, 189, 202)']];
   for(const dark of [false,true]){
     await page.evaluate(value=>document.documentElement.classList.toggle('dark',value),dark);
     await checkCardColors(sheet,shortColors);

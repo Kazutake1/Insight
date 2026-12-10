@@ -4570,7 +4570,7 @@ httpsTest('Draft Index rehearses migration, editing and recovery at the release 
   await expect(printSheet.locator('.sc-print-period')).toHaveText('2026/11/23 ～ 2026/11/23');
   await expect(printSheet.locator('.sc-day-num')).toHaveText([/^11\/23/,/^11\/23/]);
   await expect(printSheet.locator('.sc-day-num').first()).toHaveCSS('color','rgb(185, 28, 28)');
-  await expect(printSheet.locator('.sc-day').first()).toHaveCSS('border-top-color','rgb(174, 189, 202)');
+  await expect(printSheet.locator('.sc-day').first()).toHaveCSS('border-top-color','rgb(220, 129, 129)');
   await expect(printSheet.locator('.sc-day-title small')).toHaveCount(0);
   await expect(printSheet.locator('.sc-col-head').first().locator('span')).toHaveText(['1便','2便','3便']);
   expect(await printSheet.locator('.sc-col-head span').first().evaluate(span=>getComputedStyle(span).gridColumnStart)).toBe('2');
