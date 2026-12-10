@@ -303,7 +303,10 @@
       if(!hourly.complete)return null;
       var max=Math.max.apply(null,hourly.hours),peakHour=hourly.hours.indexOf(max);
       var section=el('section',undefined,'er-section er-hourly-section'),head=el('div',undefined,'er-section-head');
-      head.append(el('h2','時間帯別客数'),el('strong','ピーク '+peakHour+'時台 '+people(max),'er-peak'));
+      var figures=el('div',undefined,'er-hour-figures');
+      figures.append(el('strong','ピーク '+peakHour+'時台 '+people(max),'er-peak'),
+        el('strong','合計 '+people(hourly.total),'er-hour-total'));
+      head.append(el('h2','時間帯別客数'),figures);
       section.append(head);
       var scroll=el('div',undefined,'er-hour-scroll'),chart=el('div',undefined,'er-hour-chart');
       hourly.hours.forEach(function(value,hour){

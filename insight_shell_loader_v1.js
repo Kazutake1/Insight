@@ -79,7 +79,7 @@ var orderedFeatureLoads=[
   './insight_event_impact_v1.js?v=20261003-event-impact-1',
   './insight_seasonality_analysis_v1.js?v=20261003-seasonality-1',
   './insight_anomaly_explanation_v1.js?v=20261003-anomaly-context-1',
-  './insight_event_results_v1.js?v=20261128-analysis-wording-1',
+  './insight_event_results_v1.js?v=20261209-event-hourly-total-1',
   './insight_daily_anomaly_v1.js?v=20261003-anomaly-context-1',
   './insight_weekly_review_v1.js?v=20261001-step4',
   './insight_monthly_review_v1.js?v=20261001-step5',
@@ -108,7 +108,7 @@ function featureSignature(entries){
 var currentFeatureSignature=featureSignature(orderedFeatureLoads);
 window.__INSIGHT_FEATURE_SIGNATURE__=currentFeatureSignature;
 function loadShell(){
-return fetch('./insight_payload_source_v1.html?v=20261209-management-chat-copy-1',{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('Insight payload の取得に失敗しました ('+r.status+')');return r.text();}).then(function(html){
+return fetch('./insight_payload_source_v1.html?v=20261209-event-hourly-total-1',{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('Insight payload の取得に失敗しました ('+r.status+')');return r.text();}).then(function(html){
 if(html.indexOf('<!DOCTYPE html>')!==0&&html.indexOf('<!doctype html>')!==0)throw new Error('HTMLデータの検証に失敗しました');
 // STEP5 complete: payload source is self-contained; feature modules are inserted before document.write().
 
@@ -151,7 +151,7 @@ async function start(){
   if(!workers||workers.controller||await workers.getRegistration(location.href))
     throw new Error('旧版のキャッシュ状態を確認できないため、起動と保存を停止しています。');
   await Promise.all([
-    import('./insight_indexeddb_storage_v1.js?v=20261209-dashboard-save-status-1'),
+    import('./insight_indexeddb_storage_v1.js?v=20261209-event-hourly-total-1'),
     import('./insight_indexeddb_migration_preview_v1.js?v=20261129-first-start-161'),
     import('./draft/insight_indexeddb_candidate_v1.js?v=20261209-dashboard-save-status-1')
   ]);
