@@ -1785,7 +1785,8 @@ body.ai-analysis-open #main{margin-right:0!important}
 .sc-print-dialog>form,.sc-print-status,.sc-print-preview{margin-inline:20px}
 .sc-print-controls{border:0;min-width:0;margin:16px 0 0;padding:0}
 .sc-print-toolbar,.sc-print-fields{display:flex;align-items:flex-end;flex-wrap:wrap;gap:12px;min-width:0}
-.sc-print-toolbar{gap:10px 16px}
+.sc-print-toolbar{--sc-print-control-height:44px;gap:10px 16px}
+.sc-print-toolbar :is(input,select,button,a){box-sizing:border-box;height:var(--sc-print-control-height);min-height:var(--sc-print-control-height)}
 .sc-print-fields label,.sc-print-pdf-row label{display:grid;gap:5px;min-width:0;font-size:13px}
 .sc-print-fields input,.sc-print-actions button{min-height:44px;border:1px solid var(--border);border-radius:9px;background:var(--surface2);color:var(--text);padding:7px 10px;font:inherit}
 .sc-print-categories{min-width:0;margin:14px 0 0;padding:0;border:0}
@@ -2038,11 +2039,6 @@ body.ai-analysis-open #main{margin-right:0!important}
 :is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-print-total-value.sc-print-total-long{
  white-space:normal;overflow-wrap:anywhere;
 }
-:is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned.sc-print-cross-year .sc-print-date-weather{
- flex-wrap:wrap;row-gap:1px;
-}
-:is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned.sc-print-cross-year .sc-day-num{font-size:9px}
-
 /* Let genuinely narrow cards adapt to the printable width, regardless of the
    paper name or the printer/browser's effective margins. Keep wide cards unchanged. */
 @container (width < 112px){

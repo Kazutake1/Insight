@@ -21,6 +21,9 @@ async function setupPdf({page,browserName}){
       store.salesCounts[date]=Object.fromEntries(ids.map((id,i)=>[id,{trips:[0,1,2].map(n=>({delivery:4471+j+i+n,sales:4312+j+i+n}))}]));
       store.wasteCounts[date]=Object.fromEntries(ids.map(id=>[id,{trips:[2,3,1]}]));
     }
+    for(const date of ['2025-12-29','2025-12-30','2025-12-31','2026-01-01','2026-01-02','2026-01-03','2026-01-04','2026-01-05']){
+      store.salesCounts[date]={[ids[0]]:{trips:[{delivery:25,sales:20},{delivery:10,sales:8},{delivery:5,sales:3}]}};
+    }
     return InsightStorage.writeSnapshot(allStores);
   },names);
   await page.reload();
@@ -81,11 +84,13 @@ test('販売カード印刷の期間とPDF操作は幅に応じて並ぶ',async(
         const [start,end,paper,open]=Array.from(toolbar.querySelectorAll('input,select,button'),el=>el.getBoundingClientRect());
         const group=d.querySelector('.sc-print-categories').getBoundingClientRect();
         const area=toolbar.getBoundingClientRect();
-        return {oneRow:Math.max(start.bottom,end.bottom,paper.bottom,open.bottom)-Math.min(start.bottom,end.bottom,paper.bottom,open.bottom)<3,
+        const heights=[start,end,paper,open].map(r=>r.height);
+        return {heights,oneRow:Math.max(start.bottom,end.bottom,paper.bottom,open.bottom)-Math.min(start.bottom,end.bottom,paper.bottom,open.bottom)<3,
           ordered:start.right+4<=end.left&&end.right+4<=paper.left&&paper.right+4<=open.left,
           inBounds:[start,end,paper,open].every(r=>r.left>=area.left-1&&r.right<=area.right+1&&r.height>=43),
           wrapped:paper.top>=end.bottom+4, roomBelow:group.top>=area.bottom+8};
       });
+      expect(layout.heights).toEqual([44,44,44,44]);
       expect(layout.inBounds).toBe(true);
       expect(layout.roomBelow).toBe(true);
       if(width>=834)expect(layout).toMatchObject({oneRow:true,ordered:true});
@@ -115,6 +120,7 @@ for(const [format,w,h,cols,perPage] of [
     await prepare.click();
     await expect(open).toBeVisible({timeout:15000});
     await expect(prepare).toBeHidden();
+    expect(await open.evaluate(a=>a.getBoundingClientRect().height)).toBe(44);
     await expect(open).toHaveAttribute('target','_blank');
     const href=await open.getAttribute('href');
     expect(href).toMatch(/^blob:/);
@@ -184,6 +190,29 @@ for(const [format,days,count] of [['a4-p',26,25],['jis-l',29,28]]){
     await assertPdfOnly({page,dialog,open,prepare});
   });
 }
+
+test('年をまたいでもカードは月日と曜日、用紙右上は年を含む期間',async({page,browserName})=>{
+  const {dialog,prepare,open,select}=await setupPdf({page,browserName});
+  await dialog.getByRole('button',{name:'全解除',exact:true}).click();
+  await dialog.getByRole('checkbox',{name:names[0],exact:true}).check();
+  await dialog.getByLabel('開始日').fill('2025-12-29');
+  await dialog.getByLabel('終了日').fill('2026-01-05');
+  const period='2025/12/29 ～ 2026/01/05';
+  const dates=['12/29 (月)','12/30 (火)','12/31 (水)','1/1 (木)','1/2 (金)','1/3 (土)','1/4 (日)','1/5 (月)'];
+  await expect(dialog.locator('.sc-print-period')).toHaveText(period);
+  await expect(dialog.locator('.sc-print-preview .sc-day-num')).toHaveText(dates);
+  for(const format of ['a4-p','jis-l']){
+    await select.selectOption(format);
+    await expect(prepare).toBeEnabled();
+    await page.evaluate(()=>{window.cardPdfFixture=[];});
+    await prepare.click();
+    await expect(open).toBeVisible({timeout:15000});
+    const frames=await page.evaluate(()=>window.cardPdfFixture);
+    expect(frames).toHaveLength(1);
+    expect(frames[0].text.filter(x=>/^(?:[0-9]{4}\/)?[0-9]+\/[0-9]+(?: \([日月火水木金土]\)|（[日月火水木金土]）)$/.test(x.text)).map(x=>x.text)).toEqual(dates);
+    expect(frames[0].text.find(x=>x.text===period)).toMatchObject({align:'right'});
+  }
+});
 
 async function assertPdfOnly({page,dialog,open,prepare}){
   expect(await page.evaluate(()=>window.cardNativePrint)).toBe(0);

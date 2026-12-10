@@ -1119,8 +1119,6 @@
       function printableCard(snapshot,item,date,counts,waste,monthCache){
         var decision=root.InsightTripHistoryResolver.resolveDate(snapshot,storeId,item.id,date,{monthCache:monthCache});
         var card=createReadOnlyDayCard(date,counts,item,waste,decision.mask,{snapshot:snapshot,storeId:storeId,forPrint:true});
-        var day=card.querySelector('.sc-day-num');
-        day.textContent=date.slice(0,4)+'/'+day.textContent;
         card.querySelectorAll('.sc-trip').forEach(function(row,index){
           row.prepend(el('span',metrics[index],'sc-print-label'));
           row.querySelectorAll('input').forEach(function(input){
@@ -1208,7 +1206,7 @@
           printHeader.append(el('strong',source.name,'sc-print-store'),
             el('span',from.replace(/-/g,'/')+' ～ '+to.replace(/-/g,'/'),'sc-print-period'));
           sheet.prepend(printHeader);
-          alignPrintCards(sheet,from.slice(0,4)===to.slice(0,4));
+          alignPrintCards(sheet);
           previewArea.append(sheet);
           readyRevision=revision;
           pdfPrepare.disabled=false;
@@ -1217,16 +1215,13 @@
         }
       }
 
-      function alignPrintCards(sheet,singleYear){
+      function alignPrintCards(sheet){
         sheet.classList.add('sc-print-aligned');
-        if(!singleYear)sheet.classList.add('sc-print-cross-year');
         sheet.querySelectorAll('.sc-day').forEach(function(card){
           var title=card.querySelector('.sc-day-title'),weather=card.querySelector('.sc-history-weather');
           var line=el('div',undefined,'sc-print-date-weather');
-          if(singleYear){
-            var date=title.querySelector('.sc-day-num');
-            date.textContent=date.textContent.replace(/^\d{4}\//,'').replace('（',' (').replace('）',')');
-          }
+          var date=title.querySelector('.sc-day-num');
+          date.textContent=date.textContent.replace('（',' (').replace('）',')');
           card.prepend(line);
           line.append(title,weather);
           card.querySelectorAll('.sc-totals b').forEach(function(total){
