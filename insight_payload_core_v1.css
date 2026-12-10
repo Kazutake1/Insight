@@ -2032,7 +2032,7 @@ body.ai-analysis-open #main{margin-right:0!important}
 :is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-day .sc-total-delivery{grid-column:2}
 :is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-day .sc-total-sales{grid-column:3}
 :is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-day .sc-total-waste{grid-column:4}
-:is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-day .sc-print-total-caption{font-size:8.5px;line-height:10px;white-space:nowrap}
+:is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-day .sc-print-total-caption{color:#263747;font-size:8.5px;line-height:10px;white-space:nowrap}
 :is(#scPrintSheet .sc-print-sheet,.sc-print-measure,.sc-print-preview .sc-print-sheet).sc-print-aligned .sc-print-total-value{
  display:block;align-self:stretch;min-width:0;min-height:14px;line-height:14px;text-align:center;white-space:nowrap;
 }

@@ -41,7 +41,7 @@ async function setupPdf({page,browserName}){
     const captureBorder=ctx=>{
       // Record the card frames separately from the horizontal dividers.
       const frames=borders.get(ctx.canvas)||[];
-      frames.push({color:ctx.strokeStyle,width:ctx.lineWidth});
+      frames.push({color:ctx.strokeStyle,width:Number(ctx.lineWidth.toFixed(2))});
       borders.set(ctx.canvas,frames);
     };
     const rounded=new WeakSet();
