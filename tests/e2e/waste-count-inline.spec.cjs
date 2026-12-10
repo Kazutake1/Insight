@@ -555,20 +555,22 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
       const row=container.locator('.sc-print-row').filter({has:page.getByText(date,{exact:true})});
       await expect(row.locator('.sc-day')).toHaveCount(columns);
       await expect(row.locator('.sc-day-title small')).toHaveCount(0);
+      const holiday=row.locator('.sc-day').filter({has:page.getByText(date,{exact:true})});
+      await expect(holiday).toHaveCount(1);
+      await expect(holiday.locator('.sc-day-num')).toHaveCSS('color','rgb(185, 28, 28)');
+      await expect(holiday).toHaveCSS('border-top-color','rgb(220, 129, 129)');
       const layout=await row.locator('.sc-day').evaluateAll(cards=>cards.map(card=>{
         const heading=card.querySelector('.sc-day-title'),title=heading.querySelector('.sc-day-num');
         const dateRange=document.createRange();
         dateRange.selectNodeContents(title);
         const rect=heading.getBoundingClientRect(),text=dateRange.getBoundingClientRect();
         return {
-          holidayColors:getComputedStyle(title).color==='rgb(185, 28, 28)'&&
-            getComputedStyle(card).borderTopColor==='rgb(220, 129, 129)',
           dateFits:dateRange.getClientRects().length===1&&text.right<=rect.right+1,
           overflow:card.scrollWidth>card.clientWidth+1,
           tops:[heading,...card.querySelectorAll('.sc-col-head,.sc-trip,.sc-totals')].map(node=>node.getBoundingClientRect().top)
         };
       }));
-      expect(layout.every(item=>item.holidayColors&&item.dateFits&&!item.overflow&&
+      expect(layout.every(item=>item.dateFits&&!item.overflow&&
         item.tops.every((top,index)=>Math.abs(top-layout[0].tops[index])<1)),
         `Date and numeric-row alignment for ${date}, ${columns} columns: ${JSON.stringify(layout)}`).toBe(true);
     }
