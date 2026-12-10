@@ -37,9 +37,27 @@ async function setupPdf({page,browserName}){
       if(blob.type==='application/pdf')window.cardPdfBlob={href,blob};
       return href;
     };
-    const calls=new WeakMap(),iconPaths=new WeakMap();
+    const calls=new WeakMap(),iconPaths=new WeakMap(),borders=new WeakMap();
+    const captureBorder=ctx=>{
+      // Record the card frames separately from the horizontal dividers.
+      const frames=borders.get(ctx.canvas)||[];
+      frames.push(ctx.strokeStyle);
+      borders.set(ctx.canvas,frames);
+    };
+    const rounded=new WeakSet();
+    const roundRect=CanvasRenderingContext2D.prototype.roundRect;
+    if(roundRect)CanvasRenderingContext2D.prototype.roundRect=function(...args){
+      rounded.add(this);
+      return roundRect.apply(this,args);
+    };
+    const strokeRect=CanvasRenderingContext2D.prototype.strokeRect;
+    CanvasRenderingContext2D.prototype.strokeRect=function(...args){
+      captureBorder(this);
+      return strokeRect.apply(this,args);
+    };
     const stroke=CanvasRenderingContext2D.prototype.stroke;
     CanvasRenderingContext2D.prototype.stroke=function(...args){
+      if(rounded.delete(this))captureBorder(this);
       if(args[0] instanceof Path2D)iconPaths.set(this.canvas,(iconPaths.get(this.canvas)||0)+1);
       return stroke.apply(this,args);
     };
@@ -48,14 +66,14 @@ async function setupPdf({page,browserName}){
       if(this.canvas.width>=1300){
         let data=calls.get(this.canvas);
         if(!data)calls.set(this.canvas,data=[]);
-        data.push({text,x,y,max,align:this.textAlign});
+        data.push({text,x,y,max,align:this.textAlign,color:this.fillStyle});
       }
       return fill.call(this,text,x,y,max);
     };
     const encode=HTMLCanvasElement.prototype.toBlob;
     HTMLCanvasElement.prototype.toBlob=function(...args){
       if(args[1]==='image/jpeg'){
-        window.cardPdfFixture.push({width:this.width,height:this.height,iconPaths:iconPaths.get(this)||0,text:calls.get(this)?.splice(0)||[]});
+        window.cardPdfFixture.push({width:this.width,height:this.height,iconPaths:iconPaths.get(this)||0,text:calls.get(this)?.splice(0)||[],borders:borders.get(this)?.splice(0)||[]});
         iconPaths.delete(this);
       }
       return encode.apply(this,args);
@@ -130,6 +148,17 @@ for(const [format,w,h,cols,perPage] of [
     await select.selectOption(format);
     await dialog.getByLabel('終了日').fill('2026-11-'+(20+cols));
     await expect(dialog.locator('.sc-print-preview .sc-day')).toHaveCount(5*cols);
+    // 11/21 is Saturday, 11/22 Sunday, and 11/23 a Monday holiday.
+    // Only the outer border gets a lighter hue; date and paper stay unchanged.
+    const preview=await dialog.locator('.sc-print-preview .sc-day').evaluateAll(cards=>cards.slice(0,4).map(card=>[
+      getComputedStyle(card).borderTopColor,getComputedStyle(card.querySelector('.sc-day-num')).color,getComputedStyle(card).backgroundColor
+    ]));
+    expect(preview).toEqual([
+      ['rgb(120, 152, 239)','rgb(29, 78, 216)','rgb(255, 255, 255)'],
+      ['rgb(220, 129, 129)','rgb(185, 28, 28)','rgb(255, 255, 255)'],
+      ['rgb(220, 129, 129)','rgb(185, 28, 28)','rgb(255, 255, 255)'],
+      ['rgb(174, 189, 202)','rgb(17, 17, 17)','rgb(255, 255, 255)']
+    ]);
     await expect(open).toBeHidden();
     await expect(prepare).toBeEnabled();
     await page.evaluate(()=>{window.cardPdfFixture=[];});
@@ -160,6 +189,10 @@ for(const [format,w,h,cols,perPage] of [
       expect(Number(box[2])*25.4/72).toBeCloseTo(h,2);
     }
     expect(drawn).toHaveLength(perPage.length);
+    const rowBorders=['#7898ef','#dc8181','#dc8181',...Array(cols-3).fill('#aebdca')];
+    expect(drawn.map(frame=>frame.borders)).toEqual(perPage.map(count=>Array.from({length:count},()=>rowBorders).flat()));
+    expect(drawn[0].text.filter(x=>/^11\/\d+ \(/.test(x.text)).slice(0,4).map(x=>x.color))
+      .toEqual(['#1d4ed8','#b91c1c','#b91c1c','#183753']);
     expect(drawn.map(frame=>frame.text.filter(x=>/^11\/\d+ \(/.test(x.text)).length)).toEqual(perPage.map(n=>n*cols));
     expect(drawn.map(frame=>frame.text.filter(x=>names.includes(x.text)).map(x=>x.text)))
       .toEqual(cols===5?[names]:[names.slice(0,4),names.slice(4)]);
