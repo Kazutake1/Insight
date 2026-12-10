@@ -41,7 +41,7 @@ async function setupPdf({page,browserName}){
     const captureBorder=ctx=>{
       // Record the card frames separately from the horizontal dividers.
       const frames=borders.get(ctx.canvas)||[];
-      frames.push(ctx.strokeStyle);
+      frames.push({color:ctx.strokeStyle,width:Number(ctx.lineWidth.toFixed(2))});
       borders.set(ctx.canvas,frames);
     };
     const rounded=new WeakSet();
@@ -154,11 +154,15 @@ for(const [format,w,h,cols,perPage] of [
       getComputedStyle(card).borderTopColor,getComputedStyle(card.querySelector('.sc-day-num')).color,getComputedStyle(card).backgroundColor
     ]));
     expect(preview).toEqual([
-      ['rgb(120, 152, 239)','rgb(29, 78, 216)','rgb(255, 255, 255)'],
-      ['rgb(220, 129, 129)','rgb(185, 28, 28)','rgb(255, 255, 255)'],
-      ['rgb(220, 129, 129)','rgb(185, 28, 28)','rgb(255, 255, 255)'],
-      ['rgb(174, 189, 202)','rgb(17, 17, 17)','rgb(255, 255, 255)']
+      ['rgb(79, 115, 180)','rgb(29, 78, 216)','rgb(255, 255, 255)'],
+      ['rgb(184, 89, 89)','rgb(185, 28, 28)','rgb(255, 255, 255)'],
+      ['rgb(184, 89, 89)','rgb(185, 28, 28)','rgb(255, 255, 255)'],
+      ['rgb(119, 131, 145)','rgb(17, 17, 17)','rgb(255, 255, 255)']
     ]);
+    const firstCard=dialog.locator('.sc-print-preview .sc-day').first();
+    await expect(firstCard.locator('.sc-col-head')).toHaveCSS('border-bottom-color','rgb(135, 148, 161)');
+    await expect(firstCard.locator('.sc-totals')).toHaveCSS('border-top-color','rgb(104, 119, 134)');
+    await expect(firstCard.locator('.sc-delivery-row .sc-print-value').first()).toHaveCSS('color','rgb(20, 28, 37)');
     await expect(open).toBeHidden();
     await expect(prepare).toBeEnabled();
     await page.evaluate(()=>{window.cardPdfFixture=[];});
@@ -189,8 +193,8 @@ for(const [format,w,h,cols,perPage] of [
       expect(Number(box[2])*25.4/72).toBeCloseTo(h,2);
     }
     expect(drawn).toHaveLength(perPage.length);
-    const rowBorders=['#7898ef','#dc8181','#dc8181',...Array(cols-3).fill('#aebdca')];
-    expect(drawn.map(frame=>frame.borders)).toEqual(perPage.map(count=>Array.from({length:count},()=>rowBorders).flat()));
+    const rowBorders=['#4f73b4','#b85959','#b85959',...Array(cols-3).fill('#778391')];
+    expect(drawn.map(frame=>frame.borders)).toEqual(perPage.map(count=>Array.from({length:count},()=>rowBorders.map(color=>({color,width:.34}))).flat()));
     expect(drawn[0].text.filter(x=>/^11\/\d+ \(/.test(x.text)).slice(0,4).map(x=>x.color))
       .toEqual(['#1d4ed8','#b91c1c','#b91c1c','#183753']);
     expect(drawn.map(frame=>frame.text.filter(x=>/^11\/\d+ \(/.test(x.text)).length)).toEqual(perPage.map(n=>n*cols));
@@ -203,6 +207,8 @@ for(const [format,w,h,cols,perPage] of [
       expect(frame.text.some(x=>x.text==='-12°/-21°')).toBe(true);
       expect(frame.iconPaths).toBe(2*frame.text.filter(x=>/^11\/\d+ \(/.test(x.text)).length);
       expect(frame.text.some(x=>x.text==='販売計')).toBe(true);
+      expect(frame.text.find(x=>x.text==='販売計').color).toBe('#263747');
+      expect(frame.text.find(x=>x.text==='納品').color).toBe('#141c25');
       for(const t of frame.text){
         const left=t.align==='right'?t.x-t.max:t.align==='center'?t.x-t.max/2:t.x;
         const right=t.align==='right'?t.x:t.align==='center'?t.x+t.max/2:t.x+t.max;

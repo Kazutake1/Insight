@@ -525,7 +525,7 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
       await expect(first.locator('.sc-sales-row')).toHaveCSS('background-color','rgb(237, 237, 237)');
       await expect(first.locator('.sc-total-sales')).toHaveCSS('background-color','rgb(237, 237, 237)');
       await expect(delivery).toHaveCSS('border-top-width','0px');
-      await expect(first.locator('.sc-total-sales')).toHaveCSS('color','rgb(17, 59, 97)');
+      await expect(first.locator('.sc-total-sales')).toHaveCSS('color','rgb(16, 44, 71)');
       const totalFont=await first.locator('.sc-total-delivery').evaluate(node=>getComputedStyle(node).fontSize);
       await expect(first.locator('.sc-total-sales')).toHaveCSS('font-size',totalFont);
       await expect(first.locator('.sc-total-waste')).toHaveCSS('font-size',totalFont);
@@ -547,7 +547,7 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
     })));
     for(const [date,ink,edge] of expected){
       const key=date.replace(/^\d{4}\//,'');
-      expect(days[key],date).toEqual([ink,edge,edge,edge,edge,'rgb(255, 255, 255)','rgb(35, 55, 76)']);
+      expect(days[key],date).toEqual([ink,edge,edge,edge,edge,'rgb(255, 255, 255)','rgb(20, 28, 37)']);
     }
   }
   async function checkHolidayAlignment(container,columns){
@@ -558,7 +558,7 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
       const holiday=row.locator('.sc-day').filter({has:page.getByText(date,{exact:true})});
       await expect(holiday).toHaveCount(1);
       await expect(holiday.locator('.sc-day-num')).toHaveCSS('color','rgb(185, 28, 28)');
-      await expect(holiday).toHaveCSS('border-top-color','rgb(220, 129, 129)');
+      await expect(holiday).toHaveCSS('border-top-color','rgb(184, 89, 89)');
       const layout=await row.locator('.sc-day').evaluateAll(cards=>cards.map(card=>{
         const heading=card.querySelector('.sc-day-title'),title=heading.querySelector('.sc-day-num');
         const dateRange=document.createRange();
@@ -576,7 +576,7 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
     }
   }
   const blue='rgb(29, 78, 216)',red='rgb(185, 28, 28)';
-  const shortColors=[['2026/1/31',blue,'rgb(120, 152, 239)'],['2026/2/1',red,'rgb(220, 129, 129)'],['2026/2/2','rgb(17, 17, 17)','rgb(174, 189, 202)']];
+  const shortColors=[['2026/1/31',blue,'rgb(79, 115, 180)'],['2026/2/1',red,'rgb(184, 89, 89)'],['2026/2/2','rgb(17, 17, 17)','rgb(119, 131, 145)']];
   for(const dark of [false,true]){
     await page.evaluate(value=>document.documentElement.classList.toggle('dark',value),dark);
     await checkCardColors(sheet,shortColors);

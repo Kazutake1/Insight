@@ -759,7 +759,7 @@
             date:value(node,'.sc-day-num'),weatherName:weatherLabel.replace(/^天気\s*/,'').split('、')[0],
             high:value(node,'.sc-history-high'),low:value(node,'.sc-history-low'),icon:icon,
             color:node.classList.contains('sun-card')?'#b91c1c':node.classList.contains('sat-card')?'#1d4ed8':'#183753',
-            borderColor:node.classList.contains('sun-card')?'#dc8181':node.classList.contains('sat-card')?'#7898ef':'#aebdca',
+            borderColor:node.classList.contains('sun-card')?'#b85959':node.classList.contains('sat-card')?'#4f73b4':'#778391',
             trips:Array.from(node.querySelectorAll('.sc-trip'),function(line){
               return Array.from(line.querySelectorAll('.sc-print-value'),function(field){return field.textContent.trim();});
             }),
@@ -790,23 +790,23 @@
       }
       function card(c,x,y){
         var p=1.2,l=x+p,r=x+cardW-p,inside=r-l;
-        ctx.strokeStyle=c.borderColor;ctx.lineWidth=.23;
+        ctx.strokeStyle=c.borderColor;ctx.lineWidth=.34;
         if(typeof ctx.roundRect==='function'){
-          ctx.beginPath();ctx.roundRect(x+.12,y+.12,cardW-.24,cardH-.24,1.15);ctx.stroke();
-        }else ctx.strokeRect(x+.12,y+.12,cardW-.24,cardH-.24);
+          ctx.beginPath();ctx.roundRect(x+.17,y+.17,cardW-.34,cardH-.34,1.15);ctx.stroke();
+        }else ctx.strokeRect(x+.17,y+.17,cardW-.34,cardH-.34);
         var dateHeight=4.5,colHeight=3.5,totalHeight=7.5,captionHeight=3.35;
         var valueTop=y+p+dateHeight+colHeight;
         var tripHeight=(cardH-2*p-dateHeight-colHeight-totalHeight)/3;
         var labelW=5.0, colW=(inside-labelW)/3;
         var dateW=inside*.43;
-        label(c.date,l,y+p+2.25,dateW,2.55,c.color,700);
+        label(c.date,l,y+p+2.25,dateW,2.55,c.color,800);
         var temperature=c.high&&c.low?c.high+'/'+c.low:c.high||c.low, weatherW=inside-dateW-.7;
         if(c.icon.length&&typeof root.Path2D==='function'){
           var size=2.8,top=y+p+.85;
-          label(temperature,r,y+p+2.25,weatherW-size-.45,2.25,'#526579',500,'right');
+          label(temperature,r,y+p+2.25,weatherW-size-.45,2.25,'#263747',650,'right');
           var tw=Math.min(weatherW-size-.45,ctx.measureText(temperature).width);
           ctx.save();ctx.translate(r-tw-size-.45,top);ctx.scale(size/40,size/40);
-          ctx.strokeStyle='#526579';ctx.lineWidth=2.25;ctx.lineCap='round';ctx.lineJoin='round';
+          ctx.strokeStyle='#263747';ctx.lineWidth=2.75;ctx.lineCap='round';ctx.lineJoin='round';
           c.icon.forEach(function(shape){
             if(shape.path)ctx.stroke(new root.Path2D(shape.path));
             else{ctx.beginPath();ctx.arc(shape.x,shape.y,shape.r,0,Math.PI*2);ctx.stroke();}
@@ -814,28 +814,28 @@
           ctx.restore();
         }else{
           var weather=[c.weatherName,temperature].filter(Boolean).join(' ');
-          if(weather)label(weather,r,y+p+2.25,weatherW,2.25,'#526579',500,'right');
+          if(weather)label(weather,r,y+p+2.25,weatherW,2.25,'#263747',650,'right');
         }
-        for(var j=0;j<3;j++)label((j+1)+'便',l+labelW+colW*(j+.5),valueTop-colHeight/2,colW-.3,2.25,'#4b6176',650,'center');
-        line(l,valueTop,r,valueTop,'#dce3e9',.19);
+        for(var j=0;j<3;j++)label((j+1)+'便',l+labelW+colW*(j+.5),valueTop-colHeight/2,colW-.3,2.25,'#263747',650,'center');
+        line(l,valueTop,r,valueTop,'#8794a1',.29);
         ['納品','販売','廃棄'].forEach(function(name,k){
           var yy=valueTop+k*tripHeight;
           if(k===1)fill(l,yy,inside,tripHeight,'#ededed');
-          label(name,l+labelW/2,yy+tripHeight/2,labelW-.5,2.25,'#23374c',650,'center');
-          for(var j=0;j<3;j++)label(c.trips[k]?.[j]||'—',l+labelW+colW*(j+.5),yy+tripHeight/2,colW-.5,2.7,k===1?'#133c63':'#23374c',k===1?750:550,'center');
+          label(name,l+labelW/2,yy+tripHeight/2,labelW-.5,2.25,'#141c25',700,'center');
+          for(var j=0;j<3;j++)label(c.trips[k]?.[j]||'—',l+labelW+colW*(j+.5),yy+tripHeight/2,colW-.5,2.7,k===1?'#102c47':'#141c25',k===1?800:700,'center');
         });
         var totalTop=y+cardH-p-totalHeight;
-        line(l,totalTop,r,totalTop,'#c6d2dd',.23);
+        line(l,totalTop,r,totalTop,'#687786',.32);
         ['納品計','販売計','廃棄計'].forEach(function(name,j){
           var left=l+labelW+colW*j;
           if(j===1)fill(left,totalTop+.3,colW,totalHeight-.3,'#ededed');
-          label(name,left+colW/2,totalTop+2.15,colW-.35,2.12,'#254d72',650,'center');
-          label(c.totals[j]||'—',left+colW/2,totalTop+captionHeight+(totalHeight-captionHeight)/2,colW-.45,2.75,'#23374c',750,'center');
+          label(name,left+colW/2,totalTop+2.15,colW-.35,2.12,'#263747',700,'center');
+          label(c.totals[j]||'—',left+colW/2,totalTop+captionHeight+(totalHeight-captionHeight)/2,colW-.45,2.75,'#141c25',800,'center');
         });
       }
       fill(0,0,width,height,'#fff');
       label(model.store,margin,margin+2.35,inner*.50,2.8,'#111',750);
-      label(model.period,width-margin,margin+2.35,inner*.48,2.5,'#111',550,'right');
+      label(model.period,width-margin,margin+2.35,inner*.48,2.5,'#111',700,'right');
       rows.forEach(function(row,index){
         var y=margin+head+index*pitch;
         if(row.title){
