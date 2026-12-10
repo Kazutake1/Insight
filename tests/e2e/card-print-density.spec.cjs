@@ -81,11 +81,13 @@ test('販売カード印刷の期間とPDF操作は幅に応じて並ぶ',async(
         const [start,end,paper,open]=Array.from(toolbar.querySelectorAll('input,select,button'),el=>el.getBoundingClientRect());
         const group=d.querySelector('.sc-print-categories').getBoundingClientRect();
         const area=toolbar.getBoundingClientRect();
-        return {oneRow:Math.max(start.bottom,end.bottom,paper.bottom,open.bottom)-Math.min(start.bottom,end.bottom,paper.bottom,open.bottom)<3,
+        const heights=[start,end,paper,open].map(r=>r.height);
+        return {heights,oneRow:Math.max(start.bottom,end.bottom,paper.bottom,open.bottom)-Math.min(start.bottom,end.bottom,paper.bottom,open.bottom)<3,
           ordered:start.right+4<=end.left&&end.right+4<=paper.left&&paper.right+4<=open.left,
           inBounds:[start,end,paper,open].every(r=>r.left>=area.left-1&&r.right<=area.right+1&&r.height>=43),
           wrapped:paper.top>=end.bottom+4, roomBelow:group.top>=area.bottom+8};
       });
+      expect(layout.heights).toEqual([44,44,44,44]);
       expect(layout.inBounds).toBe(true);
       expect(layout.roomBelow).toBe(true);
       if(width>=834)expect(layout).toMatchObject({oneRow:true,ordered:true});
@@ -115,6 +117,7 @@ for(const [format,w,h,cols,perPage] of [
     await prepare.click();
     await expect(open).toBeVisible({timeout:15000});
     await expect(prepare).toBeHidden();
+    expect(await open.evaluate(a=>a.getBoundingClientRect().height)).toBe(44);
     await expect(open).toHaveAttribute('target','_blank');
     const href=await open.getAttribute('href');
     expect(href).toMatch(/^blob:/);

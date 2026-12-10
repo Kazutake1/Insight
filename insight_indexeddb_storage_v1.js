@@ -8,7 +8,7 @@
   const recordKey='current';
   const storeName='snapshots';
   // Pin the version exercised by the Draft migration. It must be updated with the release that enables it.
-  const migrationBuild='20261209-event-hourly-total-build-218';
+  const migrationBuild='20261210-print-control-height-build-219';
   const migrationFeatures='5d3b34c2';
 
   function parse(raw){
