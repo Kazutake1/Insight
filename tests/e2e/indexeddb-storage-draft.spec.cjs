@@ -6,7 +6,7 @@ test.beforeEach(async({page})=>{
     if(!location.pathname.endsWith('-fixture'))return;
     window.__INSIGHT_SHELL_VERSION__=build;
     window.__INSIGHT_FEATURE_SIGNATURE__=features;
-  },{build:'20261210-print-date-frame-build-220',features:'52ca8360'});
+  },{build:'20261210-print-weekday-frame-build-221',features:'17fb6b66'});
   await page.route(/https:\/\/(www\.jma\.go\.jp|[^/]*api\.open-meteo\.com)\//,route=>route.abort());
 });
 // The fixture server uses HTTP; keep the rest of the shell's CSP in effect.
@@ -3558,8 +3558,8 @@ test('a fully restarted browser keeps the adopted revision and holds the legacy 
       const page=context.pages()[0]??await context.newPage();
       await page.goto(url);
       await page.evaluate(()=>{
-        window.__INSIGHT_SHELL_VERSION__='20261210-print-date-frame-build-220';
-        window.__INSIGHT_FEATURE_SIGNATURE__='52ca8360';
+        window.__INSIGHT_SHELL_VERSION__='20261210-print-weekday-frame-build-221';
+        window.__INSIGHT_FEATURE_SIGNATURE__='17fb6b66';
       });
       await page.addScriptTag({url:new URL('/insight_indexeddb_storage_v1.js',url).href});
       return {context,page};
@@ -3595,7 +3595,7 @@ async function openLegacyPwaFixture(page){
     contentType:'text/html',body:'<!doctype html><title>Fictional online migration page</title>'
   }));
   await page.route('**/tests/e2e/fixtures/Index.html?insight_migration_probe=*',route=>route.fulfill({
-    contentType:'text/html',body:'<!doctype html><meta name="insight-shell-version" content="20261210-print-date-frame-build-220">'
+    contentType:'text/html',body:'<!doctype html><meta name="insight-shell-version" content="20261210-print-weekday-frame-build-221">'
   }));
   await page.goto(legacyPwaFixture);
   await page.addScriptTag({url:'/insight_indexeddb_storage_v1.js'});
@@ -3821,7 +3821,7 @@ test('cached legacy shell runs with its origin unavailable and adopted startup s
 });
 
 test('migration enforces the pinned environment before and after backup confirmation',async({page})=>{
-  const fixture='/forced-migration-gate-fixture',build='20261210-print-date-frame-build-220';
+  const fixture='/forced-migration-gate-fixture',build='20261210-print-weekday-frame-build-221';
   await page.route('**'+fixture,route=>route.fulfill({
     contentType:'text/html',body:'<!doctype html><title>Fictional forced migration fixture</title>'
   }));
@@ -4570,7 +4570,7 @@ httpsTest('Draft Index rehearses migration, editing and recovery at the release 
   await expect(printSheet.locator('.sc-print-period')).toHaveText('2026/11/23 ～ 2026/11/23');
   await expect(printSheet.locator('.sc-day-num')).toHaveText([/^11\/23/,/^11\/23/]);
   await expect(printSheet.locator('.sc-day-num').first()).toHaveCSS('color','rgb(185, 28, 28)');
-  await expect(printSheet.locator('.sc-day').first()).toHaveCSS('border-top-color','rgb(174, 189, 202)');
+  await expect(printSheet.locator('.sc-day').first()).toHaveCSS('border-top-color','rgb(220, 129, 129)');
   await expect(printSheet.locator('.sc-day-title small')).toHaveCount(0);
   await expect(printSheet.locator('.sc-col-head').first().locator('span')).toHaveText(['1便','2便','3便']);
   expect(await printSheet.locator('.sc-col-head span').first().evaluate(span=>getComputedStyle(span).gridColumnStart)).toBe('2');

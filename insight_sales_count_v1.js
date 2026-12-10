@@ -759,6 +759,7 @@
             date:value(node,'.sc-day-num'),weatherName:weatherLabel.replace(/^天気\s*/,'').split('、')[0],
             high:value(node,'.sc-history-high'),low:value(node,'.sc-history-low'),icon:icon,
             color:node.classList.contains('sun-card')?'#b91c1c':node.classList.contains('sat-card')?'#1d4ed8':'#183753',
+            borderColor:node.classList.contains('sun-card')?'#dc8181':node.classList.contains('sat-card')?'#7898ef':'#aebdca',
             trips:Array.from(node.querySelectorAll('.sc-trip'),function(line){
               return Array.from(line.querySelectorAll('.sc-print-value'),function(field){return field.textContent.trim();});
             }),
@@ -789,7 +790,7 @@
       }
       function card(c,x,y){
         var p=1.2,l=x+p,r=x+cardW-p,inside=r-l;
-        ctx.strokeStyle='#aebdca';ctx.lineWidth=.23;
+        ctx.strokeStyle=c.borderColor;ctx.lineWidth=.23;
         if(typeof ctx.roundRect==='function'){
           ctx.beginPath();ctx.roundRect(x+.12,y+.12,cardW-.24,cardH-.24,1.15);ctx.stroke();
         }else ctx.strokeRect(x+.12,y+.12,cardW-.24,cardH-.24);

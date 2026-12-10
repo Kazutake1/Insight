@@ -545,8 +545,7 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
         style.backgroundColor,getComputedStyle(card.querySelector('.sc-print-value')).color
       ]];
     })));
-    for(const [date,ink] of expected){
-      const edge='rgb(174, 189, 202)';
+    for(const [date,ink,edge] of expected){
       const key=date.replace(/^\d{4}\//,'');
       expect(days[key],date).toEqual([ink,edge,edge,edge,edge,'rgb(255, 255, 255)','rgb(35, 55, 76)']);
     }
@@ -556,6 +555,10 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
       const row=container.locator('.sc-print-row').filter({has:page.getByText(date,{exact:true})});
       await expect(row.locator('.sc-day')).toHaveCount(columns);
       await expect(row.locator('.sc-day-title small')).toHaveCount(0);
+      const holiday=row.locator('.sc-day').filter({has:page.getByText(date,{exact:true})});
+      await expect(holiday).toHaveCount(1);
+      await expect(holiday.locator('.sc-day-num')).toHaveCSS('color','rgb(185, 28, 28)');
+      await expect(holiday).toHaveCSS('border-top-color','rgb(220, 129, 129)');
       const layout=await row.locator('.sc-day').evaluateAll(cards=>cards.map(card=>{
         const heading=card.querySelector('.sc-day-title'),title=heading.querySelector('.sc-day-num');
         const dateRange=document.createRange();
@@ -573,7 +576,7 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
     }
   }
   const blue='rgb(29, 78, 216)',red='rgb(185, 28, 28)';
-  const shortColors=[['2026/1/31',blue,blue],['2026/2/1',red,red],['2026/2/2','rgb(17, 17, 17)','rgb(170, 170, 170)']];
+  const shortColors=[['2026/1/31',blue,'rgb(120, 152, 239)'],['2026/2/1',red,'rgb(220, 129, 129)'],['2026/2/2','rgb(17, 17, 17)','rgb(174, 189, 202)']];
   for(const dark of [false,true]){
     await page.evaluate(value=>document.documentElement.classList.toggle('dark',value),dark);
     await checkCardColors(sheet,shortColors);
