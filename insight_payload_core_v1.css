@@ -1788,7 +1788,14 @@ body.ai-analysis-open #main{margin-right:0!important}
 .sc-print-toolbar{--sc-print-control-height:44px;gap:10px 16px}
 .sc-print-toolbar :is(input,select,button,a){box-sizing:border-box;height:var(--sc-print-control-height);min-height:var(--sc-print-control-height)}
 .sc-print-fields label,.sc-print-pdf-row label{display:grid;gap:5px;min-width:0;font-size:13px}
-.sc-print-fields input,.sc-print-actions button{min-height:44px;border:1px solid var(--border);border-radius:9px;background:var(--surface2);color:var(--text);padding:7px 10px;font:inherit}
+/* Paint the date field on an ordinary element instead of letting a native date
+   widget's intrinsic padding or appearance set the visible outer size. */
+.sc-print-date-frame{display:grid;grid-template-rows:minmax(0,1fr);align-items:center;box-sizing:border-box;height:var(--sc-print-control-height);overflow:hidden;border:1px solid var(--border);border-radius:9px;background:var(--surface2);color:var(--text)}
+.dark .sc-print-date-frame{background:var(--input-bg);border-color:var(--input-border)}
+.sc-print-date-frame:focus-within{outline:2px solid var(--accent,#2563eb);outline-offset:2px}
+.sc-print-date-frame input[type=date]{display:block;-webkit-appearance:none;appearance:none;box-sizing:border-box;height:auto;min-height:0;max-height:100%;min-width:0;margin:0;padding:0 9px;border:0;border-radius:0;outline:0;box-shadow:none;background:transparent!important;color:inherit;font:inherit}
+.sc-print-date-frame input::-webkit-date-and-time-value{min-width:0;text-align:center}
+.sc-print-actions button{min-height:44px;border:1px solid var(--border);border-radius:9px;background:var(--surface2);color:var(--text);padding:7px 10px;font:inherit}
 .sc-print-categories{min-width:0;margin:14px 0 0;padding:0;border:0}
 .sc-print-categories legend{padding:0;font-weight:700}
 .sc-print-categories legend span{margin-inline-start:8px;color:var(--text2);font-weight:500}
