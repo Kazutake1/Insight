@@ -81,15 +81,25 @@ test('販売カード印刷の期間とPDF操作は幅に応じて並ぶ',async(
       await page.evaluate(d=>document.documentElement.classList.toggle('dark',d),dark);
       const layout=await dialog.evaluate(d=>{
         const toolbar=d.querySelector('.sc-print-toolbar');
-        const [start,end,paper,open]=Array.from(toolbar.querySelectorAll('input,select,button'),el=>el.getBoundingClientRect());
+        const frames=[...toolbar.querySelectorAll('.sc-print-date-frame')];
+        const [start,end,paper,open]=Array.from(toolbar.querySelectorAll('.sc-print-date-frame,select,button'),el=>el.getBoundingClientRect());
+        const normalized=frames.map(f=>{
+          const i=f.querySelector('input[type=date]'),b=i.getBoundingClientRect(),r=f.getBoundingClientRect();
+          const input=getComputedStyle(i),frame=getComputedStyle(f);
+          return input.appearance==='none'&&input.paddingTop==='0px'&&input.paddingBottom==='0px'&&
+            input.backgroundColor==='rgba(0, 0, 0, 0)'&&input.borderTopWidth==='0px'&&
+            frame.borderTopWidth==='1px'&&frame.overflow==='hidden'&&
+            b.top>=r.top&&b.bottom<=r.bottom&&b.height>=40;
+        });
         const group=d.querySelector('.sc-print-categories').getBoundingClientRect();
         const area=toolbar.getBoundingClientRect();
         const heights=[start,end,paper,open].map(r=>r.height);
-        return {heights,oneRow:Math.max(start.bottom,end.bottom,paper.bottom,open.bottom)-Math.min(start.bottom,end.bottom,paper.bottom,open.bottom)<3,
+        return {heights,normalized,oneRow:Math.max(start.bottom,end.bottom,paper.bottom,open.bottom)-Math.min(start.bottom,end.bottom,paper.bottom,open.bottom)<3,
           ordered:start.right+4<=end.left&&end.right+4<=paper.left&&paper.right+4<=open.left,
           inBounds:[start,end,paper,open].every(r=>r.left>=area.left-1&&r.right<=area.right+1&&r.height>=43),
           wrapped:paper.top>=end.bottom+4, roomBelow:group.top>=area.bottom+8};
       });
+      expect(layout.normalized).toEqual([true,true]);
       expect(layout.heights).toEqual([44,44,44,44]);
       expect(layout.inBounds).toBe(true);
       expect(layout.roomBelow).toBe(true);
@@ -100,6 +110,10 @@ test('販売カード印刷の期間とPDF操作は幅に応じて並ぶ',async(
   await page.evaluate(()=>document.documentElement.classList.remove('dark'));
   await page.setViewportSize(viewport);
   await expect(dialog.getByRole('button',{name:'印刷',exact:true})).toHaveCount(0);
+  await dialog.getByLabel('開始日').focus();
+  await expect(dialog.getByLabel('開始日')).toBeFocused();
+  await expect(dialog.locator('.sc-print-date-frame').first()).toHaveCSS('outline-style','solid');
+  if(process.env.INSIGHT_TOOLBAR_SAMPLE)await dialog.screenshot({path:process.env.INSIGHT_TOOLBAR_SAMPLE,animations:'disabled'});
 });
 
 for(const [format,w,h,cols,perPage] of [

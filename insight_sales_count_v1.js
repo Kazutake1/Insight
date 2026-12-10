@@ -917,8 +917,9 @@
       start.type=end.type='date';
       start.required=end.required=true;
       function field(label,control){
-        var wrapper=el('label',label);
-        wrapper.append(control);
+        var wrapper=el('label',label),frame=el('span',undefined,'sc-print-date-frame');
+        frame.append(control);
+        wrapper.append(frame);
         fields.append(wrapper);
       }
       field('開始日',start);
