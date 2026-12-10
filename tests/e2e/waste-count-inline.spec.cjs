@@ -552,8 +552,8 @@ test('カード印刷は店舗と期間とカテゴリーを絞り込み保存�
     }
   }
   async function checkHolidayAlignment(container,columns){
-    for(const date of ['3/20','2/11']){
-      const row=container.locator('.sc-print-row').filter({has:page.locator('.sc-day-num').filter({hasText:date})});
+    for(const date of ['3/20 (土)','2/11 (水)']){
+      const row=container.locator('.sc-print-row').filter({has:page.getByText(date,{exact:true})});
       await expect(row.locator('.sc-day')).toHaveCount(columns);
       await expect(row.locator('.sc-day-title small')).toHaveCount(0);
       const layout=await row.locator('.sc-day').evaluateAll(cards=>cards.map(card=>{

@@ -209,7 +209,7 @@ test('年をまたいでもカードは月日と曜日、用紙右上は年を�
     await expect(open).toBeVisible({timeout:15000});
     const frames=await page.evaluate(()=>window.cardPdfFixture);
     expect(frames).toHaveLength(1);
-    expect(frames[0].text.filter(x=>/^(?:[0-9]{4}\/)?[0-9]+\/[0-9]+[ (（]/.test(x.text)).map(x=>x.text)).toEqual(dates);
+    expect(frames[0].text.filter(x=>/^(?:[0-9]{4}\/)?[0-9]+\/[0-9]+(?: \([日月火水木金土]\)|（[日月火水木金土]）)$/.test(x.text)).map(x=>x.text)).toEqual(dates);
     expect(frames[0].text.find(x=>x.text===period)).toMatchObject({align:'right'});
   }
 });
