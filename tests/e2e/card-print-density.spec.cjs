@@ -110,9 +110,11 @@ test('販売カード印刷の期間とPDF操作は幅に応じて並ぶ',async(
   await page.evaluate(()=>document.documentElement.classList.remove('dark'));
   await page.setViewportSize(viewport);
   await expect(dialog.getByRole('button',{name:'印刷',exact:true})).toHaveCount(0);
-  await dialog.getByLabel('開始日').focus();
+  const dateFrame=dialog.locator('.sc-print-date-frame').first();
+  // Click inside the visible frame but above the centered native date editor.
+  await dateFrame.click({position:{x:10,y:5}});
   await expect(dialog.getByLabel('開始日')).toBeFocused();
-  await expect(dialog.locator('.sc-print-date-frame').first()).toHaveCSS('outline-style','solid');
+  await expect(dateFrame).toHaveCSS('outline-style','solid');
   if(process.env.INSIGHT_TOOLBAR_SAMPLE)await dialog.screenshot({path:process.env.INSIGHT_TOOLBAR_SAMPLE,animations:'disabled'});
 });
 

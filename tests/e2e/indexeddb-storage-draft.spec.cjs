@@ -4500,7 +4500,8 @@ httpsTest('Draft Index rehearses migration, editing and recovery at the release 
         const actions=dialog.querySelector('.sc-print-actions'),style=getComputedStyle(dialog);
         const categories=dialog.querySelector('.sc-print-categories');
         const labels=Array.from(fields.querySelectorAll('label'),node=>node.getBoundingClientRect());
-        const controls=[...dialog.querySelectorAll('.sc-print-fields input,select,button,.sc-print-category-options label')];
+        // The date frame is inside the input's label and is the clickable 44px target.
+        const controls=[...dialog.querySelectorAll('.sc-print-date-frame,select,button,.sc-print-category-options label')];
         const header=dialog.querySelector('.sc-print-header');
         const chips=Array.from(categories.querySelectorAll('.sc-print-category-options label'));
         const centered=chips.length>0&&chips.every(chip=>{
