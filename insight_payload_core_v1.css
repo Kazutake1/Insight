@@ -1790,10 +1790,10 @@ body.ai-analysis-open #main{margin-right:0!important}
 .sc-print-fields label,.sc-print-pdf-row label{display:grid;gap:5px;min-width:0;font-size:13px}
 /* Paint the date field on an ordinary element instead of letting a native date
    widget's intrinsic padding or appearance set the visible outer size. */
-.sc-print-date-frame{display:grid;grid-template-rows:minmax(0,1fr);align-items:stretch;box-sizing:border-box;height:var(--sc-print-control-height);overflow:hidden;border:1px solid var(--border);border-radius:9px;background:var(--surface2);color:var(--text)}
+.sc-print-date-frame{display:grid;grid-template-rows:minmax(0,1fr);align-items:center;box-sizing:border-box;height:var(--sc-print-control-height);overflow:hidden;border:1px solid var(--border);border-radius:9px;background:var(--surface2);color:var(--text)}
 .dark .sc-print-date-frame{background:var(--input-bg);border-color:var(--input-border)}
 .sc-print-date-frame:focus-within{outline:2px solid var(--accent,#2563eb);outline-offset:2px}
-.sc-print-date-frame input[type=date]{display:block;-webkit-appearance:none;appearance:none;box-sizing:border-box;height:100%;min-height:0;max-height:100%;min-width:0;margin:0;padding:0 9px;border:0;border-radius:0;outline:0;box-shadow:none;background:transparent!important;color:inherit;font:inherit}
+.sc-print-date-frame input[type=date]{display:block;-webkit-appearance:none;appearance:none;box-sizing:border-box;height:auto;min-height:0;max-height:100%;min-width:0;margin:0;padding:0 9px;border:0;border-radius:0;outline:0;box-shadow:none;background:transparent!important;color:inherit;font:inherit}
 .sc-print-date-frame input::-webkit-date-and-time-value{min-width:0;text-align:center}
 .sc-print-actions button{min-height:44px;border:1px solid var(--border);border-radius:9px;background:var(--surface2);color:var(--text);padding:7px 10px;font:inherit}
 .sc-print-categories{min-width:0;margin:14px 0 0;padding:0;border:0}

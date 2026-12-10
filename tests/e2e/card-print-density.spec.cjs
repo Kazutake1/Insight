@@ -89,7 +89,7 @@ test('販売カード印刷の期間とPDF操作は幅に応じて並ぶ',async(
           return input.appearance==='none'&&input.paddingTop==='0px'&&input.paddingBottom==='0px'&&
             input.backgroundColor==='rgba(0, 0, 0, 0)'&&input.borderTopWidth==='0px'&&
             frame.borderTopWidth==='1px'&&frame.overflow==='hidden'&&
-            b.top>=r.top&&b.bottom<=r.bottom&&b.height>=40;
+            b.top>=r.top&&b.bottom<=r.bottom&&b.height>=16&&Math.abs(b.top+b.bottom-r.top-r.bottom)<1;
         });
         const group=d.querySelector('.sc-print-categories').getBoundingClientRect();
         const area=toolbar.getBoundingClientRect();
