@@ -1,6 +1,6 @@
 /* Insight shell loader v1: canonical HTML payload loader and feature manifest owner. */
 (function(){
-function fail(e){
+function fail(e,canRetry){
   var box=document.createElement('div');
   box.className='insight-load-failure';
   box.setAttribute('role','status');
@@ -9,9 +9,16 @@ function fail(e){
   var small=document.createElement('small');
   small.textContent=String(e&&e.message?e.message:e);
   box.appendChild(small);
+  if(canRetry===true){
+    var retry=document.createElement('button');
+    retry.type='button';
+    retry.textContent='再読み込み';
+    retry.addEventListener('click',function(){location.reload();});
+    box.appendChild(retry);
+  }
   document.body.replaceChildren(box);
 }
-if(typeof Chart==='undefined'){fail(new Error('グラフライブラリを読み込めませんでした'));return;}
+if(typeof Chart==='undefined'){fail(new Error('グラフライブラリを読み込めませんでした'),true);return;}
 var entryConfig=document.currentScript?.dataset;
 var previewHost=entryConfig?.indexeddbPreviewHost;
 var orderedFeatureLoads=[
@@ -42,7 +49,7 @@ var orderedFeatureLoads=[
   './insight_dashboard_kpi_sync_v1.js?v=20261007-step3-kpi-value-state-2',
   './insight_kpi_order_v1.js?v=20260930-hooks1',
   './insight_annual_summary_v1.js?v=20261006-csp-style-annual-1',
-  './insight_management_workspace_v1.js?v=20261209-management-chat-copy-1',
+  './insight_management_workspace_v1.js?v=20261212-analysis-1',
   './insight_ai_presentation_v1.js?v=20261205-ai-checks-title-1',
   './insight_ai_visual_v1.js?v=20261205-ai-checks-title-1',
   './insight_events_v1.js?v=20261124-indexeddb-preview-7',
@@ -151,7 +158,7 @@ async function start(){
   if(!workers||workers.controller||await workers.getRegistration(location.href))
     throw new Error('旧版のキャッシュ状態を確認できないため、起動と保存を停止しています。');
   await Promise.all([
-    import('./insight_indexeddb_storage_v1.js?v=20261210-print-contrast-1'),
+    import('./insight_indexeddb_storage_v1.js?v=20261212-recovery-1'),
     import('./insight_indexeddb_migration_preview_v1.js?v=20261129-first-start-161'),
     import('./draft/insight_indexeddb_candidate_v1.js?v=20261209-dashboard-save-status-1')
   ]);

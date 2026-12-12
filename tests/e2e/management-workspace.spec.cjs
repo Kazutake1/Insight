@@ -105,3 +105,18 @@ test('FICTIONAL management workspace uses committed data and follows the selecte
   await expect(manual).toHaveCount(0);
   await expect(card.locator('.imw-status')).toBeEmpty();
 });
+
+test('Chart loading failure allows manual retry without starting the app prematurely',async({page,browserName})=>{
+  if(browserName==='webkit')await page.route('**/Index.html*',async route=>{
+    const response=await route.fetch();
+    await route.fulfill({response,body:(await response.text()).replace(/;?\s*upgrade-insecure-requests/g,'')});
+  });
+  await page.route('**/chart.umd.min.js*',route=>route.abort(),{times:1});
+  await page.goto('/Index.html');
+  const retry=page.getByRole('button',{name:'再読み込み',exact:true});
+  await expect(retry).toBeVisible();
+  await expect(page.locator('#aiManagementWorkspace')).toHaveCount(0);
+  await retry.click();
+  await expect(page.locator('#aiManagementWorkspace')).toHaveCount(1);
+  await expect(retry).toHaveCount(0);
+});

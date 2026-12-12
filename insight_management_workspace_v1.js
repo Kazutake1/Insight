@@ -105,7 +105,16 @@ function analyze(snapshot,id,nowMs,api) {
   const businessDate = new Date(nowMs+JST);
   const month = iso(businessDate).slice(0,7), budget = savedMonthlyWasteBudget(shop,businessDate);
   // Evaluate parts independently. A missing category registry cannot suppress the KPI forecast.
-  const safe = fn => {try{return fn()??null;}catch(_){return null;}};
+  let failed = 0, attempted = 0;
+  const safe = fn => {
+    attempted++;
+    try {
+      const result = fn();
+      if (result != null && result.status !== 'unavailableDependency') return result;
+    } catch (_) { /* Keep the other independent results available. */ }
+    failed++;
+    return null;
+  };
   return {
     kpi:safe(()=>api.kpi.compare({...input,...condition})),
     category:ids.length?safe(()=>api.category.compare({...input,...condition})):null,
@@ -113,6 +122,7 @@ function analyze(snapshot,id,nowMs,api) {
     reliability:ids.length?safe(()=>api.reliability.evaluate(input)):null,
     outlook:safe(()=>api.outlook.project({...input,
       targets:budget===null?{}:{[id]:{[month]:{wasteBudgetYen:budget}}}})),
+    analysisState:failed===0?'complete':failed===attempted?'failed':'partial',
     names:Object.fromEntries(master.filter(c=>typeof c?.id==='string').map(c=>[c.id,c.name])),
   };
 }
@@ -161,6 +171,10 @@ function wasteChatSummary(outlook) {
     !/^\d{4}-(0[1-9]|1[0-2])$/.test(outlook.month)||
     !/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(outlook.throughDate)||
     !Array.isArray(outlook.stores)||outlook.stores.length!==1) return '';
+  const cutoff = Date.parse(outlook.throughDate);
+  // On the first of the month yesterday is the previous month's last day.
+  if (!Number.isFinite(cutoff) || iso(cutoff)!==outlook.throughDate ||
+      iso(cutoff+DAY).slice(0,7)!==outlook.month) return '';
   const waste = outlook.stores[0]?.metrics?.wasteYen;
   if (waste?.unit!=='yen') return '';
   const lines = ['廃棄の月末見通し（Insight）','対象月：'+outlook.month,'実績の締め日：'+outlook.throughDate];
@@ -367,6 +381,7 @@ function mount(container,panel) {
     body.replaceChildren();
     status.textContent = '保存済みデータを確認中…';
     const current = () => token===request && chooser?.value===id && panel.getAttribute('aria-hidden')!=='true';
+    let message = '保存状態を確認できません。店舗と保存状態を確認してから、再度お試しください。';
     try {
       // Let the browser paint the status before the on-demand computations.
       await new Promise(resolve=>root.setTimeout(resolve,0));
@@ -374,18 +389,23 @@ function mount(container,panel) {
       const snapshot = await readConfirmed(root);
       if (!current()) return;
       if (!id || snapshot.current!==id || !own(snapshot.stores,id)) throw Error('analysis_store');
+      message = '分析できませんでした。もう一度お試しください。';
       const data = analyze(snapshot,id,Date.now(),{
         events:root.InsightEvents,kpi:root.InsightKpiConditionComparison,
         category:root.InsightCategoryConditionComparison,discovery:root.InsightTrendDiscovery,
         reliability:root.InsightTrendReliability,outlook:root.InsightManagementOutlook,
       });
       if (!current()) return;
+      if (data.analysisState==='failed') { status.textContent = message; return; }
+      message = '分析結果を表示できませんでした。もう一度お試しください。';
       render(data);
-      status.textContent = '分析を更新しました。';
+      status.textContent = data.analysisState==='partial'
+        ? '一部の分析ができませんでした。もう一度お試しください。'
+        : '分析を更新しました。';
     } catch (_) {
       if (current()){
         body.replaceChildren();
-        status.textContent = '保存状態を確認できません。店舗と保存状態を確認してから、再度お試しください。';
+        status.textContent = message;
       }
     } finally {
       if (token===request) button.disabled = false;
