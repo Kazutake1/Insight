@@ -110,7 +110,7 @@ function analyze(snapshot,id,nowMs,api) {
     attempted++;
     try {
       const result = fn();
-      if (result != null && result.status !== 'unavailableDependency') return result;
+      if (result != null && result.status !== 'unavailableDependency' && result.status !== 'unavailableSnapshot') return result;
     } catch (_) { /* Keep the other independent results available. */ }
     failed++;
     return null;

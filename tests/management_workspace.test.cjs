@@ -157,3 +157,27 @@ test('analysis distinguishes total failure from an ordinary lack of data',()=>{
   const insufficient=()=>({status:'insufficientData'});
   assert.equal(analyze(s,'a',now,{...api,kpi:{compare:insufficient},outlook:{project:insufficient}}).analysisState,'complete');
 });
+
+test('unavailable snapshots fail only the affected analyses and permit retry',()=>{
+  const snapshot=make();
+  const unavailable=()=>({status:'unavailableSnapshot'});
+  const modules={kpi:'compare',category:'compare',discovery:'discover',reliability:'evaluate',outlook:'project'};
+  const api={events:eventsApi([])};
+  for(const [name,method] of Object.entries(modules))api[name]={[method]:unavailable};
+  assert.equal(analyze(snapshot,'a',now,api).analysisState,'failed');
+  for(const [name,method] of Object.entries(modules)) {
+    const ok={status:name==='outlook'?'evaluated':'descriptive',stores:[]};
+    api[name][method]=()=>ok;
+    const partial=analyze(snapshot,'a',now,api);
+    assert.equal(partial.analysisState,'partial');
+    assert.equal(partial[name],ok);
+    api[name][method]=unavailable;
+  }
+  snapshot.salesCountManagement.categories=[];
+  api.kpi.compare=()=>({status:'descriptive',stores:[]});
+  api.outlook.project=()=>({status:'evaluated',stores:[{metrics:{salesYen:{status:'insufficientData'}}}]});
+  const retry=analyze(snapshot,'a',now,api);
+  assert.equal(retry.analysisState,'complete');
+  assert.equal(retry.hasCategories,false);
+  assert.equal(retry.category,null);
+});
