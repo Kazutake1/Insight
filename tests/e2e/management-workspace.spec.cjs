@@ -100,6 +100,12 @@ test('FICTIONAL management workspace uses committed data and follows the selecte
   expect(fallback).not.toMatch(/架空店舗B|fictionalManagementPeer|31,000|46,500|2,480,000/);
   expect(await card.locator('.imw-notice').evaluate(n=>Boolean(n.compareDocumentPosition(
     n.parentElement.querySelector('.imw-metrics')) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+  // A failed forecast must not be mistaken for missing input.
+  await page.evaluate(()=>{window.InsightManagementOutlook={project(){throw Error('fixture');}};});
+  await analyze.click();
+  await expect(card.locator('.imw-status')).toContainText('一部の分析ができませんでした');
+  await expect(card.locator('.imw-metric-value')).toHaveText(Array(3).fill('分析できませんでした'));
+  await expect(copy).toHaveCount(0);
   await page.locator('.ai-workspace-close').click();
   await expect(card.locator('.imw-metric')).toHaveCount(0);
   await expect(manual).toHaveCount(0);

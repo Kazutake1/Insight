@@ -122,6 +122,7 @@ function analyze(snapshot,id,nowMs,api) {
     reliability:ids.length?safe(()=>api.reliability.evaluate(input)):null,
     outlook:safe(()=>api.outlook.project({...input,
       targets:budget===null?{}:{[id]:{[month]:{wasteBudgetYen:budget}}}})),
+    hasCategories:ids.length>0,
     analysisState:failed===0?'complete':failed===attempted?'failed':'partial',
     names:Object.fromEntries(master.filter(c=>typeof c?.id==='string').map(c=>[c.id,c.name])),
   };
@@ -297,6 +298,7 @@ function mount(container,panel) {
   }
 
   function render(data) {
+    const failedText = '分析できませんでした';
     const outlook = data.outlook, projected = outlook?.stores?.[0]?.metrics ?? {};
     const title = make('h4','今月の月末見込み','imw-section-title');
     body.append(title);
@@ -332,7 +334,7 @@ function mount(container,panel) {
           info.append(make('span','前年同月比 '+delta(m.priorYearChangePercent,'%'),'imw-metric-note'));
         }
       } else {
-        info.append(make('strong','データ不足','imw-metric-value imw-metric-insufficient'));
+        info.append(make('strong',outlook?'データ不足':failedText,'imw-metric-value imw-metric-insufficient'));
         if (m?.reason) info.append(make('span',own(reasons,m.reason)??'必要な実績を確認してください','imw-metric-note'));
         if (m?.progress?.elapsedDays>0) info.append(make('span',
           '確認済み '+m.progress.observedDays+' / '+m.progress.elapsedDays+' 日','imw-metric-note'));
@@ -348,6 +350,7 @@ function mount(container,panel) {
     const metrics = data.kpi?.stores?.[0]?.metrics ?? {};
     const comparisons = Object.keys(KPI).filter(key=>key!=='categorySales').map(key=>{
       const m=metrics[key], unit=key==='customers'?'人':'円';
+      if (!data.kpi) return KPI[key]+'：'+failedText;
       return KPI[key]+'：'+(m?.status==='descriptive'?delta(m.difference,unit)+'（'+days(m.counts.baseline.matched,m.counts.target.matched)+'）':'データ不足');
     });
     const counts = data.category?.stores?.[0]?.categories ?? [];
@@ -356,7 +359,8 @@ function mount(container,panel) {
       if(sales.status==='descriptive')comparisons.push(names({categoryId:c.id},data)+'の販売数：'+
         delta(sales.difference,'個')+'（'+days(sales.counts.baseline.matched,sales.counts.target.matched)+'）');
     }
-    if (!counts.some(c=>c.daily.sales.status==='descriptive')) comparisons.push('カテゴリー別販売数：比較できるデータが不足しています。');
+    if (!counts.some(c=>c.daily.sales.status==='descriptive')) comparisons.push(
+      data.hasCategories && !data.category ? 'カテゴリー別販売数：'+failedText : 'カテゴリー別販売数：比較できるデータが不足しています。');
     if (data.kpi?.startDate && data.category?.startDate) comparisons.push(
       '集計範囲：売上・客数・廃棄 '+data.kpi.startDate+'〜'+data.kpi.endDate+
       '／カテゴリー '+data.category.startDate+'〜'+data.category.endDate);
@@ -365,13 +369,13 @@ function mount(container,panel) {
     const candidates = data.discovery?.stores?.[0]?.candidates ?? [];
     group('自動で見つけた傾向',candidates.map(c=>
       (c.categoryId?names(c,data)+'の販売数':KPI[c.metric])+'｜'+label(c)+' '+delta(c.difference,c.unit)+
-      '（'+days(c.baselineDays,c.targetDays)+'）'));
+      '（'+days(c.baselineDays,c.targetDays)+'）'),data.hasCategories && !data.discovery ? failedText : 'データ不足');
     const evaluated = data.reliability?.stores?.[0]?.evaluations ?? [];
     group('別期間でも同じ傾向か',evaluated.map(e=>{
       const c=e.candidate;
       return {status:e.status,text:(c.categoryId?names(c,data)+'の販売数':KPI[c.metric])+'・'+label(c)+
         '（最近 '+e.recent.startDate+'〜'+e.recent.endDate+'：'+days(e.recent.baselineDays,e.recent.targetDays)+'）'};
-    }),'別期間で確かめられる候補がありません。');
+    }),data.hasCategories && !data.reliability ? failedText : '別期間で確かめられる候補がありません。');
     body.append(make('p','条件をそろえた比較です。増減の原因を示すものではありません。','imw-note'));
   }
 
