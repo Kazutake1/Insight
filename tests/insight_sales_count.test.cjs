@@ -460,3 +460,32 @@ test('対象外に変更しても保存済みの納品・販売の0と正数を�
     {delivery:0,sales:12});
   assert.equal(JSON.stringify(all),snapshot);
 });
+
+test('販売カードPDFは販売入力より先に読み込み、復元時の販売モデルには依存しない',()=>{
+  const read=name=>fs.readFileSync(path.join(__dirname,'..',name),'utf8');
+  const loader=read('insight_shell_loader_v1.js');
+  const manifest=loader.split('var orderedFeatureLoads=[')[1].split('];')[0];
+  assert.equal(manifest.split('insight_sales_card_pdf_v1.js?').length,2);
+  assert.ok(manifest.indexOf('insight_sales_card_pdf_v1.js?')<manifest.indexOf('insight_sales_count_v1.js?'));
+  const window={document:{currentScript:{dataset:{insightRecoveryModel:'true'}}}};
+  require('node:vm').runInNewContext(read('insight_sales_count_v1.js'),{window});
+  assert.ok(window.InsightSalesCount);
+  assert.equal(window.InsightSalesCardPdf,undefined);
+});
+
+test('PDF作成中に対象が変われば生成を中止して描画領域を解放する',async()=>{
+  let current=true;
+  const canvas={
+    getContext:()=>new Proxy({},{get:()=>()=>{}}),
+    toBlob(done){current=false;done(new Blob(['fixture'],{type:'image/jpeg'}));}
+  };
+  const window={document:{createElement(tag){assert.equal(tag,'canvas');return canvas;}}};
+  const source=fs.readFileSync(path.join(__dirname,'..','insight_sales_card_pdf_v1.js'),'utf8');
+  require('node:vm').runInNewContext(source,{window,TextEncoder,Blob});
+  const pdf=window.InsightSalesCardPdf;
+  assert.equal(pdf.formats.length,6);
+  const model={store:'架空店',period:'架空期間',rows:[{title:'見本',cards:[]}]};
+  assert.equal(await pdf.build(model,pdf.formats[0],()=>current),null);
+  assert.equal(current,false);
+  assert.deepEqual([canvas.width,canvas.height],[1,1]);
+});
