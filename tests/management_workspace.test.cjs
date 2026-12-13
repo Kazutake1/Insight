@@ -89,6 +89,7 @@ test('unset, invalid and overflowing daily waste budgets do not become targets',
 });
 test('individual module failures do not hide usable outlooks',()=>{
   const r=analyze(make(),'a',now,{outlook:{project:()=>({status:'evaluated'})}});
+  assert.equal(r.analysisState,'partial');
   assert.equal(r.category,null);
   assert.equal(r.reliability,null);
   assert.equal(r.outlook.status,'evaluated');
@@ -137,4 +138,46 @@ test('Chat copy contains only selected Outlook aggregates and rounds the band ou
   m.status='insufficientData';
   assert.match(wasteChatSummary(outlook),/見通し：データ不足/);
   assert.doesNotMatch(wasteChatSummary(outlook),/100％|参考幅：/);
+});
+
+test('forecast copy validates calendar days including first-day and leap-year cutoffs',()=>{
+  const copy=(month,throughDate)=>wasteChatSummary({status:'evaluated',rangeKind:'observedWeekdayScenario',
+    month,throughDate,stores:[{metrics:{wasteYen:{unit:'yen',status:'insufficientData'}}}]});
+  for(const d of ['2026-02-29','2026-02-31','2026-01-30','2026-03-01'])assert.equal(copy('2026-02',d),'');
+  assert.match(copy('2026-02','2026-01-31'),/2026-01-31/);
+  assert.match(copy('2024-03','2024-02-29'),/2024-02-29/);
+  assert.match(copy('2026-01','2025-12-31'),/2025-12-31/);
+});
+
+test('analysis distinguishes total failure from an ordinary lack of data',()=>{
+  const s=make();
+  s.salesCountManagement.categories=[];
+  const api={events:eventsApi([]),kpi:{compare(){throw Error('fixture');}},outlook:{project:()=>({status:'unavailableDependency'})}};
+  assert.equal(analyze(s,'a',now,api).analysisState,'failed');
+  const insufficient=()=>({status:'insufficientData'});
+  assert.equal(analyze(s,'a',now,{...api,kpi:{compare:insufficient},outlook:{project:insufficient}}).analysisState,'complete');
+});
+
+test('unavailable snapshots fail only the affected analyses and permit retry',()=>{
+  const snapshot=make();
+  const unavailable=()=>({status:'unavailableSnapshot'});
+  const modules={kpi:'compare',category:'compare',discovery:'discover',reliability:'evaluate',outlook:'project'};
+  const api={events:eventsApi([])};
+  for(const [name,method] of Object.entries(modules))api[name]={[method]:unavailable};
+  assert.equal(analyze(snapshot,'a',now,api).analysisState,'failed');
+  for(const [name,method] of Object.entries(modules)) {
+    const ok={status:name==='outlook'?'evaluated':'descriptive',stores:[]};
+    api[name][method]=()=>ok;
+    const partial=analyze(snapshot,'a',now,api);
+    assert.equal(partial.analysisState,'partial');
+    assert.equal(partial[name],ok);
+    api[name][method]=unavailable;
+  }
+  snapshot.salesCountManagement.categories=[];
+  api.kpi.compare=()=>({status:'descriptive',stores:[]});
+  api.outlook.project=()=>({status:'evaluated',stores:[{metrics:{salesYen:{status:'insufficientData'}}}]});
+  const retry=analyze(snapshot,'a',now,api);
+  assert.equal(retry.analysisState,'complete');
+  assert.equal(retry.hasCategories,false);
+  assert.equal(retry.category,null);
 });

@@ -184,12 +184,14 @@ test('shell loaderの読み込み失敗表示はinline styleを生成しない',
 test('shell loaderの異常メッセージはHTMLとして実行・解釈されない',()=>{
   const loader=read('insight_shell_loader_v1.js');
   const malicious='<img src=x onerror="globalThis.__injected=1">';
+  let reloads=0,click;
   const created=[],appended=[];
   const document={
     createElement(tag){
       created.push(tag);
       return {
         tagName:tag,children:[],className:'',textContent:'',
+        addEventListener(type,fn){assert.equal(type,'click');click=fn;},
         appendChild(node){this.children.push(node);},setAttribute(){}
       };
     },
@@ -200,9 +202,13 @@ test('shell loaderの異常メッセージはHTMLとして実行・解釈され�
     }
   };
   function FakeError(){this.message=malicious;}
-  const context={document,Chart:undefined,Error:FakeError,String};
+  const context={document,Chart:undefined,Error:FakeError,String,location:{reload(){reloads++;}}};
   vm.runInNewContext(loader,context,{timeout:1000});
-  assert.deepEqual(created,['div','br','small']);
+  assert.deepEqual(created,['div','br','small','button']);
+  assert.equal(appended[0].children[3].textContent,'再読み込み');
+  assert.equal(reloads,0);
+  click();
+  assert.equal(reloads,1);
   assert.equal(appended.length,1);
   assert.equal(appended[0].className,'insight-load-failure');
   assert.equal(appended[0].children[0].textContent,'Insightの読み込みに失敗しました。');

@@ -105,7 +105,16 @@ function analyze(snapshot,id,nowMs,api) {
   const businessDate = new Date(nowMs+JST);
   const month = iso(businessDate).slice(0,7), budget = savedMonthlyWasteBudget(shop,businessDate);
   // Evaluate parts independently. A missing category registry cannot suppress the KPI forecast.
-  const safe = fn => {try{return fn()??null;}catch(_){return null;}};
+  let failed = 0, attempted = 0;
+  const safe = fn => {
+    attempted++;
+    try {
+      const result = fn();
+      if (result != null && result.status !== 'unavailableDependency' && result.status !== 'unavailableSnapshot') return result;
+    } catch (_) { /* Keep the other independent results available. */ }
+    failed++;
+    return null;
+  };
   return {
     kpi:safe(()=>api.kpi.compare({...input,...condition})),
     category:ids.length?safe(()=>api.category.compare({...input,...condition})):null,
@@ -113,6 +122,8 @@ function analyze(snapshot,id,nowMs,api) {
     reliability:ids.length?safe(()=>api.reliability.evaluate(input)):null,
     outlook:safe(()=>api.outlook.project({...input,
       targets:budget===null?{}:{[id]:{[month]:{wasteBudgetYen:budget}}}})),
+    hasCategories:ids.length>0,
+    analysisState:failed===0?'complete':failed===attempted?'failed':'partial',
     names:Object.fromEntries(master.filter(c=>typeof c?.id==='string').map(c=>[c.id,c.name])),
   };
 }
@@ -161,6 +172,10 @@ function wasteChatSummary(outlook) {
     !/^\d{4}-(0[1-9]|1[0-2])$/.test(outlook.month)||
     !/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(outlook.throughDate)||
     !Array.isArray(outlook.stores)||outlook.stores.length!==1) return '';
+  const cutoff = Date.parse(outlook.throughDate);
+  // On the first of the month yesterday is the previous month's last day.
+  if (!Number.isFinite(cutoff) || iso(cutoff)!==outlook.throughDate ||
+      iso(cutoff+DAY).slice(0,7)!==outlook.month) return '';
   const waste = outlook.stores[0]?.metrics?.wasteYen;
   if (waste?.unit!=='yen') return '';
   const lines = ['廃棄の月末見通し（Insight）','対象月：'+outlook.month,'実績の締め日：'+outlook.throughDate];
@@ -283,6 +298,7 @@ function mount(container,panel) {
   }
 
   function render(data) {
+    const failedText = '分析できませんでした';
     const outlook = data.outlook, projected = outlook?.stores?.[0]?.metrics ?? {};
     const title = make('h4','今月の月末見込み','imw-section-title');
     body.append(title);
@@ -318,7 +334,7 @@ function mount(container,panel) {
           info.append(make('span','前年同月比 '+delta(m.priorYearChangePercent,'%'),'imw-metric-note'));
         }
       } else {
-        info.append(make('strong','データ不足','imw-metric-value imw-metric-insufficient'));
+        info.append(make('strong',outlook?'データ不足':failedText,'imw-metric-value imw-metric-insufficient'));
         if (m?.reason) info.append(make('span',own(reasons,m.reason)??'必要な実績を確認してください','imw-metric-note'));
         if (m?.progress?.elapsedDays>0) info.append(make('span',
           '確認済み '+m.progress.observedDays+' / '+m.progress.elapsedDays+' 日','imw-metric-note'));
@@ -334,6 +350,7 @@ function mount(container,panel) {
     const metrics = data.kpi?.stores?.[0]?.metrics ?? {};
     const comparisons = Object.keys(KPI).filter(key=>key!=='categorySales').map(key=>{
       const m=metrics[key], unit=key==='customers'?'人':'円';
+      if (!data.kpi) return KPI[key]+'：'+failedText;
       return KPI[key]+'：'+(m?.status==='descriptive'?delta(m.difference,unit)+'（'+days(m.counts.baseline.matched,m.counts.target.matched)+'）':'データ不足');
     });
     const counts = data.category?.stores?.[0]?.categories ?? [];
@@ -342,7 +359,8 @@ function mount(container,panel) {
       if(sales.status==='descriptive')comparisons.push(names({categoryId:c.id},data)+'の販売数：'+
         delta(sales.difference,'個')+'（'+days(sales.counts.baseline.matched,sales.counts.target.matched)+'）');
     }
-    if (!counts.some(c=>c.daily.sales.status==='descriptive')) comparisons.push('カテゴリー別販売数：比較できるデータが不足しています。');
+    if (!counts.some(c=>c.daily.sales.status==='descriptive')) comparisons.push(
+      data.hasCategories && !data.category ? 'カテゴリー別販売数：'+failedText : 'カテゴリー別販売数：比較できるデータが不足しています。');
     if (data.kpi?.startDate && data.category?.startDate) comparisons.push(
       '集計範囲：売上・客数・廃棄 '+data.kpi.startDate+'〜'+data.kpi.endDate+
       '／カテゴリー '+data.category.startDate+'〜'+data.category.endDate);
@@ -351,13 +369,13 @@ function mount(container,panel) {
     const candidates = data.discovery?.stores?.[0]?.candidates ?? [];
     group('自動で見つけた傾向',candidates.map(c=>
       (c.categoryId?names(c,data)+'の販売数':KPI[c.metric])+'｜'+label(c)+' '+delta(c.difference,c.unit)+
-      '（'+days(c.baselineDays,c.targetDays)+'）'));
+      '（'+days(c.baselineDays,c.targetDays)+'）'),data.hasCategories && !data.discovery ? failedText : 'データ不足');
     const evaluated = data.reliability?.stores?.[0]?.evaluations ?? [];
     group('別期間でも同じ傾向か',evaluated.map(e=>{
       const c=e.candidate;
       return {status:e.status,text:(c.categoryId?names(c,data)+'の販売数':KPI[c.metric])+'・'+label(c)+
         '（最近 '+e.recent.startDate+'〜'+e.recent.endDate+'：'+days(e.recent.baselineDays,e.recent.targetDays)+'）'};
-    }),'別期間で確かめられる候補がありません。');
+    }),data.hasCategories && !data.reliability ? failedText : '別期間で確かめられる候補がありません。');
     body.append(make('p','条件をそろえた比較です。増減の原因を示すものではありません。','imw-note'));
   }
 
@@ -367,6 +385,7 @@ function mount(container,panel) {
     body.replaceChildren();
     status.textContent = '保存済みデータを確認中…';
     const current = () => token===request && chooser?.value===id && panel.getAttribute('aria-hidden')!=='true';
+    let message = '保存状態を確認できません。店舗と保存状態を確認してから、再度お試しください。';
     try {
       // Let the browser paint the status before the on-demand computations.
       await new Promise(resolve=>root.setTimeout(resolve,0));
@@ -374,18 +393,23 @@ function mount(container,panel) {
       const snapshot = await readConfirmed(root);
       if (!current()) return;
       if (!id || snapshot.current!==id || !own(snapshot.stores,id)) throw Error('analysis_store');
+      message = '分析できませんでした。もう一度お試しください。';
       const data = analyze(snapshot,id,Date.now(),{
         events:root.InsightEvents,kpi:root.InsightKpiConditionComparison,
         category:root.InsightCategoryConditionComparison,discovery:root.InsightTrendDiscovery,
         reliability:root.InsightTrendReliability,outlook:root.InsightManagementOutlook,
       });
       if (!current()) return;
+      if (data.analysisState==='failed') { status.textContent = message; return; }
+      message = '分析結果を表示できませんでした。もう一度お試しください。';
       render(data);
-      status.textContent = '分析を更新しました。';
+      status.textContent = data.analysisState==='partial'
+        ? '一部の分析ができませんでした。もう一度お試しください。'
+        : '分析を更新しました。';
     } catch (_) {
       if (current()){
         body.replaceChildren();
-        status.textContent = '保存状態を確認できません。店舗と保存状態を確認してから、再度お試しください。';
+        status.textContent = message;
       }
     } finally {
       if (token===request) button.disabled = false;

@@ -100,8 +100,79 @@ test('FICTIONAL management workspace uses committed data and follows the selecte
   expect(fallback).not.toMatch(/架空店舗B|fictionalManagementPeer|31,000|46,500|2,480,000/);
   expect(await card.locator('.imw-notice').evaluate(n=>Boolean(n.compareDocumentPosition(
     n.parentElement.querySelector('.imw-metrics')) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+  const status=card.locator('.imw-status');
+  await page.evaluate(()=>{
+    const snapshotUnavailable=()=>({status:'unavailableSnapshot'});
+    window.originalAnalysis={
+      InsightManagementOutlook,InsightKpiConditionComparison,InsightCategoryConditionComparison,
+      InsightTrendDiscovery,InsightTrendReliability
+    };
+    window.InsightKpiConditionComparison={...InsightKpiConditionComparison,compare:snapshotUnavailable};
+  });
+  await analyze.click();
+  await expect(status).toContainText('一部の分析ができませんでした');
+  await expect(peerSalesValue).toHaveText('2,480,000円');
+  await expect(comparisonDetails).toContainText('売上：分析できませんでした');
+
+  await page.evaluate(()=>{
+    const unavailable=()=>({status:'unavailableSnapshot'});
+    window.InsightManagementOutlook={project:unavailable};
+    window.InsightCategoryConditionComparison={compare:unavailable};
+    window.InsightTrendDiscovery={discover:unavailable};
+    window.InsightTrendReliability={evaluate:unavailable};
+  });
+  await analyze.click();
+  await expect(status).toHaveText('分析できませんでした。もう一度お試しください。');
+  await expect(card.locator('.imw-metric')).toHaveCount(0);
+  await expect(copy).toHaveCount(0);
+  await expect(analyze).toBeEnabled();
+
+  await page.evaluate(()=>{
+    Object.assign(window,window.originalAnalysis);
+    const missing={status:'insufficientData',reason:'tooEarlyInMonth'};
+    window.InsightManagementOutlook={project:()=>({status:'evaluated',stores:[{
+      metrics:{salesYen:missing,customers:missing,wasteYen:missing}
+    }]})};
+  });
+  await analyze.click();
+  await expect(status).toHaveText('分析を更新しました。');
+  await expect(card.locator('.imw-metric-value')).toHaveText(Array(3).fill('データ不足'));
+
+  // A failed forecast must not be mistaken for missing input.
+  await page.evaluate(()=>{
+    window.InsightManagementOutlook={project(){throw Error('fixture');}};
+    window.InsightKpiConditionComparison={...window.originalAnalysis.InsightKpiConditionComparison,
+      compare:()=>({status:'descriptive',stores:[{metrics:{salesYen:{
+        status:'descriptive',difference:1234,counts:{baseline:{matched:4},target:{matched:5}}
+      }}}]})};
+  });
+  await analyze.click();
+  await expect(card.locator('.imw-status')).toContainText('一部の分析ができませんでした');
+  await expect(card.locator('.imw-metric-value')).toHaveText(Array(3).fill('分析できませんでした'));
+  await expect(copy).toHaveCount(0);
+  await expect(comparisonDetails).toContainText('売上：+1,234円');
+  await page.evaluate(()=>Object.assign(window,window.originalAnalysis));
+  await analyze.click();
+  await expect(status).toHaveText('分析を更新しました。');
+  await expect(peerSalesValue).toHaveText('2,480,000円');
+  await expect(copy).toBeVisible();
   await page.locator('.ai-workspace-close').click();
   await expect(card.locator('.imw-metric')).toHaveCount(0);
   await expect(manual).toHaveCount(0);
   await expect(card.locator('.imw-status')).toBeEmpty();
+});
+
+test('Chart loading failure allows manual retry without starting the app prematurely',async({page,browserName})=>{
+  if(browserName==='webkit')await page.route('**/Index.html*',async route=>{
+    const response=await route.fetch();
+    await route.fulfill({response,body:(await response.text()).replace(/;?\s*upgrade-insecure-requests/g,'')});
+  });
+  await page.route('**/chart.umd.min.js*',route=>route.abort(),{times:1});
+  await page.goto('/Index.html');
+  const retry=page.getByRole('button',{name:'再読み込み',exact:true});
+  await expect(retry).toBeVisible();
+  await expect(page.locator('#aiManagementWorkspace')).toHaveCount(0);
+  await retry.click();
+  await expect(page.locator('#aiManagementWorkspace')).toHaveCount(1);
+  await expect(retry).toHaveCount(0);
 });
