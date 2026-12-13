@@ -276,3 +276,17 @@ async function assertPdfOnly({page,dialog,open,prepare}){
   await expect(prepare).toBeDisabled();
   await expect(open).toBeHidden();
 }
+
+test('PDF部品の取得失敗時も販売数入力を開いて編集できる',async({page,browserName})=>{
+  if(browserName==='webkit')await page.route('**/Index.html*',async route=>{
+    const response=await route.fetch();
+    await route.fulfill({response,body:(await response.text()).replace(/;?\s*upgrade-insecure-requests/g,'')});
+  });
+  await page.route('**/insight_sales_card_pdf_v1.js*',route=>route.abort());
+  await page.goto('/Index.html');
+  await page.locator('#navSalesCount').click();
+  await expect(page.getByRole('button',{name:'カードを印刷'})).toBeDisabled();
+  const field=page.locator('#pageSalesCount .sc-calendar .sc-trip input[inputmode="numeric"]:not([readonly]):enabled').first();
+  await field.fill('12');
+  await expect(field).toHaveValue('12');
+});
