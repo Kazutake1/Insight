@@ -163,11 +163,21 @@ test('FICTIONAL management workspace uses committed data and follows the selecte
 });
 
 test('Chart loading failure allows manual retry without starting the app prematurely',async({page,browserName})=>{
-  if(browserName==='webkit')await page.route('**/Index.html*',async route=>{
+  // Stage the first document with an unavailable Chart.js URL, then serve the original on reload.
+  let firstNavigation=true;
+  await page.route('**/Index.html',async route=>{
+    if(!firstNavigation&&browserName!=='webkit')return route.continue();
     const response=await route.fetch();
-    await route.fulfill({response,body:(await response.text()).replace(/;?\s*upgrade-insecure-requests/g,'')});
+    let body=await response.text();
+    if(browserName==='webkit')body=body.replace(/;?\s*upgrade-insecure-requests/g,'');
+    if(firstNavigation){
+      firstNavigation=false;
+      const chartPath='./vendor/chartjs-4.4.1/chart.umd.min.js';
+      expect(body).toContain(chartPath);
+      body=body.replace(chartPath,'./vendor/chartjs-4.4.1/unavailable-chart.test.js');
+    }
+    await route.fulfill({response,body});
   });
-  await page.route('**/chart.umd.min.js*',route=>route.abort(),{times:1});
   await page.goto('/Index.html');
   const retry=page.getByRole('button',{name:'再読み込み',exact:true});
   await expect(retry).toBeVisible();
