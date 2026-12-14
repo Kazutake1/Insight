@@ -167,7 +167,8 @@ test('Chart loading failure allows manual retry without starting the app prematu
     const response=await route.fetch();
     await route.fulfill({response,body:(await response.text()).replace(/;?\s*upgrade-insecure-requests/g,'')});
   });
-  await page.route('**/chart.umd.min.js*',route=>route.abort(),{times:1});
+  // A failed HTTP response exercises recovery without depending on browser abort timing.
+  await page.route('**/chart.umd.min.js*',route=>route.fulfill({status:503,contentType:'text/plain',body:'Synthetic test failure'}),{times:1});
   await page.goto('/Index.html');
   const retry=page.getByRole('button',{name:'再読み込み',exact:true});
   await expect(retry).toBeVisible();
