@@ -144,10 +144,14 @@ for(const [format,w,h,cols,perPage] of [
   test('販売カードPDFの用紙寸法と各段を固定する: '+format,async({page,browserName})=>{
     const {dialog,prepare,open,select}=await setupPdf({page,browserName});
     await dialog.getByLabel('開始日').fill('2026-11-21');
-    await dialog.getByRole('button',{name:'全選択',exact:true}).click();
-    await select.selectOption(format);
     await dialog.getByLabel('終了日').fill('2026-11-'+(20+cols));
-    await expect(dialog.locator('.sc-print-preview .sc-day')).toHaveCount(5*cols);
+    // Let the date-driven preview settle before clicking: its height moves the centered dialog.
+    const previewCards=dialog.locator('.sc-print-preview .sc-day');
+    await expect(previewCards).toHaveCount(cols);
+    await dialog.getByRole('button',{name:'全選択',exact:true}).click();
+    await expect(dialog.getByRole('group',{name:'カテゴリー5件選択'})).toBeVisible();
+    await expect(previewCards).toHaveCount(5*cols);
+    await select.selectOption(format);
     // 11/21 is Saturday, 11/22 Sunday, and 11/23 a Monday holiday.
     // Only the outer border gets a lighter hue; date and paper stay unchanged.
     const preview=await dialog.locator('.sc-print-preview .sc-day').evaluateAll(cards=>cards.slice(0,4).map(card=>[
