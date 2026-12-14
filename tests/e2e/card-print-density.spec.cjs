@@ -224,6 +224,64 @@ for(const [format,w,h,cols,perPage] of [
   });
 }
 
+test('販売カードPDFはJIS B5横で4カテゴリー28枚を1ページに収める',async({page,browserName})=>{
+  const {dialog,prepare,open,select}=await setupPdf({page,browserName});
+  const categories=names.slice(0,4);
+  const dates=['11/21 (土)','11/22 (日)','11/23 (月)','11/24 (火)','11/25 (水)','11/26 (木)','11/27 (金)'];
+  await dialog.getByRole('button',{name:'全解除',exact:true}).click();
+  for(const name of categories)await dialog.getByRole('checkbox',{name,exact:true}).check();
+  await select.selectOption('jis-l');
+  await dialog.getByLabel('開始日').fill('2026-11-21');
+  await dialog.getByLabel('終了日').fill('2026-11-27');
+  await expect(dialog.locator('.sc-print-preview .sc-day')).toHaveCount(28);
+  await expect(prepare).toBeEnabled();
+  await page.evaluate(()=>{window.cardPdfFixture=[];});
+  await prepare.click();
+  await expect(open).toBeVisible({timeout:15000});
+  const {binary,drawn}=await open.evaluate(async a=>{
+    const {href,blob}=window.cardPdfBlob;
+    if(href!==a.href||blob.type!=='application/pdf')throw new Error('PDF link is not the generated PDF');
+    const bytes=new Uint8Array(await blob.arrayBuffer());
+    let binary='';
+    for(let i=0;i<bytes.length;i+=16384)binary+=String.fromCharCode(...bytes.subarray(i,i+16384));
+    return {binary,drawn:window.cardPdfFixture};
+  });
+
+  // Check the completed Blob, not just canvas page counts or the HTML preview.
+  expect(binary).toMatch(/^%PDF-1.4/);
+  const pageTrees=[...binary.matchAll(/^<< \/Type \/Pages \/Kids \[([^\]]*)\] \/Count (\d+) >>$/gm)];
+  expect(pageTrees).toHaveLength(1);
+  expect(pageTrees[0][2]).toBe('1');
+  expect(pageTrees[0][1]).toMatch(/^\d+ 0 R$/);
+  const pages=[...binary.matchAll(/^(\d+) 0 obj\n<< \/Type \/Page \/Parent \d+ 0 R \/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/gm)];
+  expect(pages).toHaveLength(1);
+  expect(pageTrees[0][1]).toBe(pages[0][1]+' 0 R');
+  expect(Number(pages[0][2])*25.4/72).toBeCloseTo(257,2);
+  expect(Number(pages[0][3])*25.4/72).toBeCloseTo(182,2);
+
+  expect(drawn).toHaveLength(1);
+  expect(drawn[0].borders).toHaveLength(28);
+  const headings=drawn[0].text.filter(x=>names.includes(x.text));
+  const cardDates=drawn[0].text.filter(x=>/^11\/\d+ \(/.test(x.text));
+  expect(headings.map(x=>x.text)).toEqual(categories);
+  const rowY=[...new Set(cardDates.map(x=>x.y))];
+  expect(rowY).toHaveLength(4);
+  for(const [row,y] of rowY.entries()){
+    const cards=cardDates.filter(x=>x.y===y);
+    expect(cards.map(x=>x.text)).toEqual(dates);
+    expect(new Set(cards.map(x=>x.x)).size).toBe(7);
+    for(let i=1;i<cards.length;i++)expect(cards[i].x).toBeGreaterThan(cards[i-1].x);
+    expect(headings[row].y).toBeLessThan(y);
+    if(row>0)expect(headings[row].y).toBeGreaterThan(rowY[row-1]);
+  }
+  expect(drawn[0].text.filter(x=>x.text==='廃棄計')).toHaveLength(28);
+  expect(Math.max(...drawn[0].text.map(x=>x.y))).toBeLessThan(172);
+
+  if(process.env.INSIGHT_PRINT_SAMPLE_DIR)require('node:fs').writeFileSync(
+    process.env.INSIGHT_PRINT_SAMPLE_DIR+'/販売カード-jis-l-28-'+browserName+'.pdf',Buffer.from(binary,'latin1'));
+  await assertPdfOnly({page,dialog,open,prepare});
+});
+
 for(const [format,days,count] of [['a4-p',26,25],['jis-l',29,28]]){
   test('販売カードPDFは改ページ後に同じ見出しを繰り返さない: '+format,async({page,browserName})=>{
     const {dialog,prepare,open,select}=await setupPdf({page,browserName});
