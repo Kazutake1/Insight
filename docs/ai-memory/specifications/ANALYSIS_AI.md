@@ -1,5 +1,7 @@
 # specifications/ANALYSIS_AI.md
 
+廃棄集計を扱うときは[廃棄分析の計算仕様](WASTE_ANALYSIS.md)、保存済みデータの取得を扱うときは[保存・復元仕様](DATA_SECURITY.md)も参照してください。
+
 <!-- M L105-129 -->
 ### 3.5 現行の分析AI（既存機能）
 
