@@ -6,7 +6,7 @@ test.beforeEach(async({page})=>{
     if(!location.pathname.endsWith('-fixture'))return;
     window.__INSIGHT_SHELL_VERSION__=build;
     window.__INSIGHT_FEATURE_SIGNATURE__=features;
-  },{build:'20261213-card-pdf-build-224',features:'d6855540'});
+  },{build:'20261219-saved-report-build-225',features:'f7a6a0f7'});
   await page.route(/https:\/\/(www\.jma\.go\.jp|[^/]*api\.open-meteo\.com)\//,route=>route.abort());
 });
 // The fixture server uses HTTP; keep the rest of the shell's CSP in effect.
@@ -3558,8 +3558,8 @@ test('a fully restarted browser keeps the adopted revision and holds the legacy 
       const page=context.pages()[0]??await context.newPage();
       await page.goto(url);
       await page.evaluate(()=>{
-        window.__INSIGHT_SHELL_VERSION__='20261213-card-pdf-build-224';
-        window.__INSIGHT_FEATURE_SIGNATURE__='d6855540';
+        window.__INSIGHT_SHELL_VERSION__='20261219-saved-report-build-225';
+        window.__INSIGHT_FEATURE_SIGNATURE__='f7a6a0f7';
       });
       await page.addScriptTag({url:new URL('/insight_indexeddb_storage_v1.js',url).href});
       return {context,page};
@@ -3595,7 +3595,7 @@ async function openLegacyPwaFixture(page){
     contentType:'text/html',body:'<!doctype html><title>Fictional online migration page</title>'
   }));
   await page.route('**/tests/e2e/fixtures/Index.html?insight_migration_probe=*',route=>route.fulfill({
-    contentType:'text/html',body:'<!doctype html><meta name="insight-shell-version" content="20261213-card-pdf-build-224">'
+    contentType:'text/html',body:'<!doctype html><meta name="insight-shell-version" content="20261219-saved-report-build-225">'
   }));
   await page.goto(legacyPwaFixture);
   await page.addScriptTag({url:'/insight_indexeddb_storage_v1.js'});
@@ -3821,7 +3821,7 @@ test('cached legacy shell runs with its origin unavailable and adopted startup s
 });
 
 test('migration enforces the pinned environment before and after backup confirmation',async({page})=>{
-  const fixture='/forced-migration-gate-fixture',build='20261213-card-pdf-build-224';
+  const fixture='/forced-migration-gate-fixture',build='20261219-saved-report-build-225';
   await page.route('**'+fixture,route=>route.fulfill({
     contentType:'text/html',body:'<!doctype html><title>Fictional forced migration fixture</title>'
   }));
@@ -6027,7 +6027,7 @@ for(const failure of ['readback abort','acknowledgement lost','tab closed during
 }
 
 async function openQuickInputPreview(page,{sameMunicipality=true,followMonthlyInputs=false,seedCounts=false,
-  seedHours=false,seedDailyClear=false,seedYearBoundary=false,seedManagement=false,manageStoresAndYears=false,seedCSV=false,seedBulk=false,useRealBackupAfterMigration=false,connectQuick=true}={}){
+  seedHours=false,seedDailyClear=false,seedYearBoundary=false,seedManagement=false,manageStoresAndYears=false,seedCSV=false,seedBulk=false,oversizedReport=false,useRealBackupAfterMigration=false,connectQuick=true}={}){
   await routeMigrationPage(page);
   await page.goto('/Index.html');
   await waitForMigrationChecks(page);
@@ -6038,7 +6038,7 @@ async function openQuickInputPreview(page,{sameMunicipality=true,followMonthlyIn
     if(manageStoresAndYears)await page.waitForSelector('#insightSettingsYearSection',{state:'attached'});
     await page.addScriptTag({url:'/insight_indexeddb_sales_input_preview_v1.js'});
   }
-  return page.evaluate(async ({sameMunicipality,followMonthlyInputs,seedCounts,seedHours,seedDailyClear,seedYearBoundary,seedManagement,manageStoresAndYears,seedCSV,seedBulk,useRealBackupAfterMigration,connectQuick})=>{
+  return page.evaluate(async ({sameMunicipality,followMonthlyInputs,seedCounts,seedHours,seedDailyClear,seedYearBoundary,seedManagement,manageStoresAndYears,seedCSV,seedBulk,oversizedReport,useRealBackupAfterMigration,connectQuick})=>{
     const year=String(Number(todayFY().fy)-1),month='6月',day=12;
     const iso=year+'-06-12',active=allStores.current,peer='fictional-quick-peer';
     store.data[year]=blankYearData(year);
@@ -6094,6 +6094,7 @@ async function openQuickInputPreview(page,{sameMunicipality=true,followMonthlyIn
       store.events=[{id:'fictional-management-event',type:'nearby',scope:'store',startDate:iso,endDate:iso,
         snapshot:{version:1,title:'架空の催事',note:'',location:'架空の会場'}}];
     }
+    if(oversizedReport)second.fixtureReportPadding='架'.repeat(2000001);
     if(seedBulk){
       for(const [shop,latitude] of [[store,35.1],[second,36.2]]){
         Object.assign(shop.weatherLocation,{latitude,longitude:136.8,timezone:'Asia/Tokyo'});
@@ -6125,7 +6126,7 @@ async function openQuickInputPreview(page,{sameMunicipality=true,followMonthlyIn
       });
     }else if(connectQuick)window.quickPreview=await InsightIndexedDBQuickInputPreviewV1.connect();
     return {year,month,day,iso,active,peer,raw,category:HAIKI_CATS[0],countCategory:countCategory.id,otherCategory:otherCategory.id};
-  },{sameMunicipality,followMonthlyInputs,seedCounts,seedHours,seedDailyClear,seedYearBoundary,seedManagement,manageStoresAndYears,seedCSV,seedBulk,useRealBackupAfterMigration,connectQuick});
+  },{sameMunicipality,followMonthlyInputs,seedCounts,seedHours,seedDailyClear,seedYearBoundary,seedManagement,manageStoresAndYears,seedCSV,seedBulk,oversizedReport,useRealBackupAfterMigration,connectQuick});
 }
 
 async function editQuickInput(page,category){
@@ -6357,3 +6358,61 @@ for(const failure of ['stale revision','quota error','readback aborted','changed
     }finally{await other.close();}
   });
 }
+
+test('indexedDB report lists committed masters independently and explains an unavailable generation',async({page})=>{
+  await openQuickInputPreview(page,{followMonthlyInputs:true,manageStoresAndYears:true,seedManagement:true});
+  const before=await committedInput(page);
+  await page.evaluate(()=>{
+    window.InsightIndexedDBCandidateV1={isAdopted:()=>true};
+    const owner=window.InsightIndexedDBSalesInputPreviewV1;
+    window.reportReads=0;
+    window.InsightIndexedDBSalesInputPreviewV1={...owner,readCommittedView:async()=>{
+      window.reportReads++;return null;
+    }};
+    allStores.stores[allStores.current].name='未保存の店名';
+    allStores.salesCountManagement.categories[0].name='未保存のカテゴリー名';
+  });
+  const legacy=await page.evaluate(()=>localStorage.getItem('insight_v11'));
+  const requests=[];page.on('request',req=>requests.push(req.url()));
+  await page.locator('#insightReportOpen').click();
+  const store=page.locator('#irp-store'),category=page.locator('#irp-category');
+  await expect(store.locator('option:checked')).toHaveText(before.snapshot.stores[before.snapshot.current].name);
+  await category.selectOption(before.snapshot.salesCountManagement.categories[0].id);
+  await expect(category.locator('option:checked')).toHaveText(before.snapshot.salesCountManagement.categories[0].name);
+  expect(await page.evaluate(()=>reportReads)).toBe(0);
+  await page.locator('#insightReportGenerate').click();
+  await expect(page.locator('#insightReportStatus')).toContainText('確定版を取得できません');
+  await expect(page.locator('#insightReportText')).toBeEmpty();
+  expect(await page.evaluate(()=>reportReads)).toBe(1);
+  expect(await committedInput(page)).toEqual(before);
+  expect(await page.evaluate(()=>localStorage.getItem('insight_v11'))).toBe(legacy);
+  expect(requests).toEqual([]);
+  await page.locator('#insightReportDialog').getByRole('button',{name:'閉じる'}).click();
+  await page.evaluate(()=>{
+    window.InsightIndexedDBSalesInputPreviewV1={readReportCatalog:()=>null};
+  });
+  await page.locator('#insightReportOpen').click();
+  await expect(page.locator('#insightReportGenerate')).toBeDisabled();
+  await expect(page.locator('#insightReportStatus')).toContainText('確定版を取得できません');
+  await expect(category.locator('option')).toHaveCount(1);
+});
+
+test('indexedDB report retains options above the cap and rejects a concurrent revision',async({page})=>{
+  await openQuickInputPreview(page,{followMonthlyInputs:true,manageStoresAndYears:true,oversizedReport:true});
+  await page.evaluate(()=>{window.InsightIndexedDBCandidateV1={isAdopted:()=>true};});
+  const before=await committedInput(page);
+  await page.locator('#insightReportOpen').click();
+  await page.locator('#irp-category').selectOption(before.snapshot.salesCountManagement.categories[0].id);
+  await page.locator('#insightReportGenerate').click();
+  await expect(page.locator('#insightReportStatus')).toContainText('集計上限');
+  expect(await committedInput(page)).toEqual(before);
+  const changed=await page.evaluate(async()=>{
+    const current=await InsightIndexedDBStorageV1.read();
+    current.snapshot.stores[current.snapshot.current].name='架空の変更後';
+    return InsightIndexedDBStorageV1.save(current.revision,current.snapshot);
+  });
+  await page.locator('#insightReportGenerate').click();
+  await expect(page.locator('#insightReportStatus')).toContainText('別の更新');
+  await expect(page.locator('#insightReportText')).toBeEmpty();
+  expect(await committedInput(page)).toEqual(changed);
+});

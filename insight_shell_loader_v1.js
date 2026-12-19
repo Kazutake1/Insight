@@ -106,7 +106,7 @@ var orderedFeatureLoads=[
   './insight_weekday_chart_fix_v1.js?v=20261006-waste-zero-past-1',
   './insight_order_forecast_v1.js?v=20261128-analysis-wording-1',
   './insight_report_v1.js?v=20261021-report-calendar-1',
-  './insight_report_preview_v1.js?v=20261123-indexeddb-parity-1'
+  './insight_report_preview_v1.js?v=20261219-saved-report-1'
 ];
 function featureSignature(entries){
   var text=entries.join('\n'),hash=2166136261;
@@ -159,9 +159,9 @@ async function start(){
   if(!workers||workers.controller||await workers.getRegistration(location.href))
     throw new Error('旧版のキャッシュ状態を確認できないため、起動と保存を停止しています。');
   await Promise.all([
-    import('./insight_indexeddb_storage_v1.js?v=20261213-card-pdf-1'),
+    import('./insight_indexeddb_storage_v1.js?v=20261219-saved-report-1'),
     import('./insight_indexeddb_migration_preview_v1.js?v=20261129-first-start-161'),
-    import('./draft/insight_indexeddb_candidate_v1.js?v=20261209-dashboard-save-status-1')
+    import('./draft/insight_indexeddb_candidate_v1.js?v=20261219-saved-report-1')
   ]);
   async function prepareRecovery(){
     await import('./insight_initial_snapshot_v1.js?v=20261129-first-start-1');

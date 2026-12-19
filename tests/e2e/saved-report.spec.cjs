@@ -1,6 +1,7 @@
 'use strict';
 const {test,expect}=require('@playwright/test');
 const {reportFixture}=require('../report_fixture.cjs');
+require('./helpers/verified-chart.cjs')(test);
 async function boot(page,snapshot=reportFixture(),now='2026-10-21T03:00:00Z'){
   await page.clock.setFixedTime(new Date(now));
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -150,7 +151,7 @@ test('保存失敗後は閉じて開き直しても生成せず保存内容を�
   expect(outcome).toEqual({caught:true,held:true,unchanged:true});
   await expect(page.locator('#insightReportText')).toBeEmpty();
   await page.locator('#insightReportDialog').getByRole('button',{name:'閉じる',exact:true}).click();
-  await open(page);await page.locator('#insightReportGenerate').click();
+  await open(page);await expect(page.locator('#insightReportGenerate')).toBeDisabled();
   await expect(page.locator('#insightReportText')).toBeEmpty();
   await expect(page.locator('#insightReportStatus')).toContainText('保存');
   expect(errors).toEqual([]);
@@ -404,4 +405,31 @@ test('小さな変化を変化なしとは表示せず、全件の差と率を�
   expect(summary).not.toContain('3指標は差なし');
   await expect(page.locator('#insightReportText')).toContainText('差 -1000円（減少）、増減率 -1%');
   expect(errors).toEqual([]);
+});
+
+test('iPhone幅で容量超過でも保存済みの候補を表示し、集計上限を説明する',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  const snapshot=reportFixture();
+  snapshot.stores.store_b.fixturePadding='架'.repeat(2000001);
+  await boot(page,snapshot);
+  const before=await page.evaluate(()=>localStorage.getItem('insight_v11'));
+  const requests=[];page.on('request',req=>requests.push(req.url()));
+  await open(page);await conditions(page);
+  await page.locator('#insightReportGenerate').click();
+  await expect(page.locator('#insightReportStatus')).toContainText('集計上限');
+  await expect(page.locator('#insightReportText')).toBeEmpty();
+  expect(await page.evaluate(()=>localStorage.getItem('insight_v11'))).toBe(before);
+  expect(requests).toEqual([]);
+});
+
+test('店舗名やカテゴリー名の変更後は古い候補で報告を生成しない',async({page})=>{
+  await boot(page);await open(page);await conditions(page);
+  await page.evaluate(()=>{
+    const next=InsightStorage.readSnapshot();
+    next.salesCountManagement.categories.find(c=>c.id==='food').name='架空の改名';
+    InsightStorage.writeSnapshot(next);
+  });
+  await page.locator('#insightReportGenerate').click();
+  await expect(page.locator('#insightReportStatus')).toContainText('登録内容が変わりました');
+  await expect(page.locator('#insightReportText')).toBeEmpty();
 });

@@ -3,7 +3,7 @@
   'use strict';
 
   let connectedType=null,connectedStatus=null,allowConnectedNavigation=null,allowConnectedPeriod=null,yearManagement=null;
-  let readCommittedView=null,readCommittedWaste=null;
+  let readCommittedView=null,readCommittedWaste=null,readReportCatalog=null;
   const screens={
     sales:{route:2,button:'salesSaveBtn',label:'売上'},
     kyaku:{route:3,button:'kyakuSaveBtn',label:'客数'},
@@ -1070,6 +1070,15 @@
       const shop=state.committed.snapshot.stores[id];
       return shop?structuredClone({rows:shop.data?.[year]?.[month],budget:shop.haikibudget?.total}):null;
     };
+    if(management)readReportCatalog=()=>{
+      if(blocked())return null;
+      const snapshot=state.committed.snapshot;
+      const label=value=>typeof value==='string'?value:'';
+      return {
+        stores:Object.entries(snapshot.stores).map(([id,shop])=>({id,name:label(shop?.name)})),
+        categories:snapshot.salesCountManagement.categories.map(c=>({id:label(c?.id),name:label(c?.name)}))
+      };
+    };
     if(management)readCommittedView=async ()=>{
       if(blocked())throw new Error('The committed snapshot is unavailable');
       const expected=state.committed;
@@ -1084,6 +1093,7 @@
 
   root.InsightIndexedDBSalesInputPreviewV1=Object.freeze({
     connect,
+    readReportCatalog:()=>readReportCatalog?.()??null,
     readCommittedView:()=>readCommittedView?.()??null,
     readCommittedWaste:(year,month,id)=>readCommittedWaste?.(year,month,id)??null,
     getConnectedStatus:(type=connectedType)=>type===connectedType?connectedStatus?.()??null:null,
