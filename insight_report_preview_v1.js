@@ -355,8 +355,14 @@
   async function refreshSource(){
     var token=++sourceRequest;
     adoptedSource=null;
-    var source=await root.InsightIndexedDBSalesInputPreviewV1.readCommittedView();
-    if(token!==sourceRequest||!source)return false;
+    var source;
+    try{source=await root.InsightIndexedDBSalesInputPreviewV1?.readCommittedView?.();}
+    catch(error){
+      if(token!==sourceRequest)return false;
+      throw Error(error.message==='The committed snapshot has changed'?'report_storage_unstable':'report_storage_unavailable');
+    }
+    if(token!==sourceRequest)return false;
+    if(!source)throw Error('report_storage_unavailable');
     adoptedSource={revision:source.revision,raw:root.InsightStorage.serialize(source.snapshot)};
     return true;
   }
@@ -366,6 +372,8 @@
       if(!adoptedSource)throw Error('report_storage_unavailable');
       return adoptedSource;
     }
+    if(root.localStorage.getItem('insight_indexeddb_adoption_v1')!==null||
+      root.InsightStorage?.snapshotWritesHeld?.())throw Error('report_storage_unstable');
     if(!root.InsightStorage||typeof root.InsightStorage.reportState!=='function')throw Error('report_storage_unavailable');
     var s=root.InsightStorage.reportState();
     if(s.pending||s.held||s.conflict)throw Error('report_storage_unstable');
@@ -378,6 +386,7 @@
     body.textContent=text+(text&&detailText?'\n'+detailText:'');
   }
   function invalidate(text){
+    sourceRequest++;
     detailText='';
     if(host)host.invalidate();
     if(body)paint();
@@ -391,25 +400,50 @@
     input.required=true;fields[id]=input;wrap.append(title,input);form.append(wrap);return input;
   }
   function option(select,value,label){var o=node('option',label);o.value=value;select.append(o);}
-  function catalog(){
-    var before=saved();if(typeof before!=='string'||before.length>2000000)throw Error('report_snapshot_unavailable');
-    var value=JSON.parse(before);
-    if(!value||!value.stores||Array.isArray(value.stores)||!value.salesCountManagement||
-      !Array.isArray(value.salesCountManagement.categories)||before!==saved())throw Error('report_catalog_unavailable');
-    var profile={revision:'saved-preview-'+(++sequence),stores:Object.keys(value.stores).map(function(id){
-      return {id:id,name:value.stores[id].name};
-    })};
-    // The configured reader independently validates the profile and every captured input.
-    host=root.InsightReport.createSavedHost(profile);
-    fields.store.replaceChildren();option(fields.store,'','店舗を選択');
-    profile.stores.forEach(function(s){option(fields.store,s.id,s.name);});
-    var selected=doc.getElementById('storeSel');
-    fields.store.value=selected&&profile.stores.some(function(s){return s.id===selected.value;})?selected.value:'';
-    fields.category.replaceChildren();option(fields.category,'','カテゴリーを選択');
-    value.salesCountManagement.categories.forEach(function(c){
-      if(c&&typeof c.id==='string'&&typeof c.name==='string')option(fields.category,c.id,c.name);
+  function masters(value){
+    return {stores:Object.entries(value.stores).map(([id,shop])=>({id,name:shop?.name})),
+      categories:value.salesCountManagement.categories.map(c=>({id:c?.id,name:c?.name}))};
+  }
+  function showOptions(select,items,prompt){
+    select.replaceChildren();option(select,'',prompt);
+    items.forEach(item=>{
+      if(typeof item?.id==='string'&&item.id&&typeof item.name==='string'&&item.name)
+        option(select,item.id,item.name);
     });
-    fields.category.value=''; // No implicit first-category selection.
+  }
+  function catalog(){
+    var list;
+    if(usesIndexedDB())list=root.InsightIndexedDBSalesInputPreviewV1?.readReportCatalog?.();
+    else{
+      var revision=storageState().revision;
+      // Legacy storage keeps both masters inside a single confirmed JSON value.
+      var raw=saved();
+      if(typeof raw!=='string')throw Error('report_storage_unavailable');
+      list=masters(JSON.parse(raw));
+      if(storageState().revision!==revision||raw!==saved())throw Error('report_storage_unstable');
+    }
+    if(!list)throw Error('report_storage_unavailable');
+    showOptions(fields.store,list.stores,'店舗を選択');
+    showOptions(fields.category,list.categories,'カテゴリーを選択');
+    var selected=doc.getElementById('storeSel');
+    fields.store.value=selected&&list.stores.some(s=>s.id===selected.value)?selected.value:'';
+    if(fields.store.options.length<2||fields.category.options.length<2)throw Error('report_empty_catalog');
+  }
+  function checkSelection(select,items){
+    var matches=items.filter(item=>item.id===select.value);
+    if(matches.length!==1||matches[0].name!==select.selectedOptions[0]?.textContent)
+      throw Error('report_catalog_changed');
+  }
+  function reason(error){
+    switch(error?.message){
+      case 'report_empty_catalog':return '保存済みの店舗または数量カテゴリーの候補がありません。登録内容を確認してください。';
+      case 'report_conditions_required':return '対象店舗・数量カテゴリー・期間を選択してください。';
+      case 'report_catalog_changed':return '店舗またはカテゴリーの登録内容が変わりました。報告を開き直して選択してください。';
+      case 'report_size_limit':return '報告を生成できません。保存データが定型報告の集計上限（200万文字相当）を超えています。';
+      case 'report_storage_unstable':return '保存中、保留中、または別の更新があるため報告を生成できません。保存状態を確認してください。';
+      case 'report_storage_unavailable':return '保存済みの確定版を取得できません。保存状態を確認し、報告を開き直してください。';
+      default:return '報告を生成できません。店舗・期間・カテゴリーと保存状態を確認してください。保存失敗や別タブ更新後は、未保存の入力を控えてから再読み込みしてください。';
+    }
   }
   function request(id){
     var s=storageState();
@@ -424,9 +458,15 @@
   async function generate(){
     invalidate('生成しています。');
     try{
+      if(!form.checkValidity())throw Error('report_conditions_required');
       if(usesIndexedDB()&&!(await refreshSource()))return;
       storageState();
-      if(!host||!form.reportValidity())throw Error('report_conditions_required');
+      var raw=saved();
+      if(typeof raw!=='string')throw Error('report_storage_unavailable');
+      if(raw.length>2000000)throw Error('report_size_limit');
+      var list=masters(JSON.parse(raw));
+      checkSelection(fields.store,list.stores);checkSelection(fields.category,list.categories);
+      if(!host)host=root.InsightReport.createSavedHost({revision:'saved-preview-'+(++sequence),stores:list.stores});
       var id='preview-'+(++sequence),captured=request(id),capturedRaw=null;
       var resolver=root.InsightTripHistoryResolver;
       var dependencies={source_revision:'insight-saved-calendar-v1',calendar_book:calendarFor(captured).calendar};
@@ -437,33 +477,39 @@
       // Recheck after capture; notifications and the revision are independent of raw equality.
       var capturedHost=host,capturedState=host.getState();
       var details=comparisonDetails(capturedRaw,captured,capturedState.report);
-      if(capturedRaw!==saved()||captured!==request(id)||capturedHost!==host||
+      if(capturedRaw!==raw||capturedRaw!==saved()||captured!==request(id)||capturedHost!==host||
         host.getState().report!==capturedState.report)throw Error('report_conditions_changed');
       detailText=details;
       paint();
       heading.textContent=fields.category.options[fields.category.selectedIndex].textContent+' ／ 取得日時：'+
         new Date().toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'});
       message.textContent='保存済みの値から作成しました。本文末尾に「保存値の単純比較」と条件の注意点を表示しています。';
-    }catch(_){
-      invalidate('報告を生成できません。店舗・期間・カテゴリーと保存状態を確認してください。保存失敗や別タブ更新後は、未保存の入力を控えてから再読み込みしてください。');
+    }catch(error){
+      invalidate(reason(error));
     }finally{paint();}
   }
-  async function open(){
+  function open(){
     clearHost();
     if(!dialog.open)dialog.showModal();
     try{
-      if(usesIndexedDB()&&!(await refreshSource()))return;
-      storageState();catalog();
+      var submit=doc.getElementById('insightReportGenerate');
+      submit.disabled=true;
+      showOptions(fields.store,[],'店舗を選択');showOptions(fields.category,[],'カテゴリーを選択');
+      catalog();
+      submit.disabled=false;
       var today=day();
       fields.start.value=today;fields.end.value=today;
       fields.referenceStart.value=shift(today,-7);fields.referenceEnd.value=shift(today,-7);
       fields.quantityDay.value=today;fields.quantityStart.value=shift(today,-28);fields.quantityEnd.value=shift(today,-1);
       message.textContent='店舗・期間・カテゴリーを確認して生成してください。未保存の入力は含みません。';
-    }catch(_){clearHost();message.textContent='保存済みのデータを確認できません。保存状態を確認し、必要なら未保存の入力を控えてから再読み込みしてください。';}
+    }catch(error){clearHost();message.textContent=reason(error);}
   }
   function onStorageUpdate(event){
     sourceRequest++;adoptedSource=null;
-    if(!host)return;
+    if(!host){
+      if(dialog?.open)invalidate('保存状態が変わりました。条件を確認して生成し直してください。');
+      return;
+    }
     try{
       if(event.phase==='begin')tickets.set(event.ticket,host.beginUpdate('storage'));
       else if(event.phase==='finish'){
@@ -484,7 +530,7 @@
     title.id='irp-title';close.type='button';close.addEventListener('click',function(){dialog.close();});
     top.append(title,close);
     var note=node('p','保存済みの値を端末内で集計します。未保存の入力は含めず、通信・モデル呼出し・報告の保存は行いません。','irp-note');
-    form=node('form',undefined,'irp-grid');form.id='insightReportConditions';
+    form=node('form',undefined,'irp-grid');form.id='insightReportConditions';form.noValidate=true;
     addField('store','対象店舗','select');addField('category','数量カテゴリー','select');
     addField('start','対象期間・開始','date');addField('end','対象期間・終了','date');
     addField('referenceStart','比較期間・開始','date');addField('referenceEnd','比較期間・終了','date');
