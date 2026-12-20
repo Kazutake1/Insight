@@ -60,7 +60,7 @@ for(const dark of [false,true]){
     await hourly.click();
     const hourlyDialog=page.locator('.hourly-dialog');
     await expect(hourlyDialog).toBeVisible();
-    await hourlyDialog.getByRole('button',{name:'閉じる'}).click();
+    await hourlyDialog.getByRole('button',{name:'キャンセル'}).click();
     await event.click();
     const eventDialog=page.locator('.ie-dialog.ie-event-add');
     await expect(eventDialog).toBeVisible();

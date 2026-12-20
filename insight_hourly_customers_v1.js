@@ -193,11 +193,12 @@
       if(activeDialog||(preview&&!preview.canOpen()))return;
       var storeId=selectedStore(),saved=status(allStores,storeId,date),draft=saved.hours.slice();
       var dialog=el('dialog',undefined,'hourly-dialog');activeDialog=dialog;
-      var head=el('header'),heading=el('h2','時間帯別客数　'+date),close=el('button','閉じる');close.type='button';close.onclick=closeDialog;
+      var head=el('header'),heading=el('h2','時間帯別客数　'+date);
       function closeDialog(){
         if(!preview||preview.canClose())dialog.close();
       }
-      head.append(heading,close);dialog.append(head);
+      var summary=el('div',undefined,'hourly-dialog-summary'),count=el('strong'),total=el('strong');
+      summary.append(count,total);head.append(heading,summary);dialog.append(head);
 
       var grid=el('div',undefined,'hourly-input-grid'),inputs=[];
       for(var block=0;block<4;block++){
@@ -213,7 +214,6 @@
       }
       dialog.append(grid);
 
-      var summary=el('div',undefined,'hourly-dialog-summary'),count=el('strong'),total=el('strong');summary.append(count,total);dialog.append(summary);
       function refresh(){
         var entered=0,sum=0;
         inputs.forEach(function(input,index){
