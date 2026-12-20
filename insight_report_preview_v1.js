@@ -628,16 +628,73 @@
     if(matches.length!==1||matches[0].name!==select.selectedOptions[0]?.textContent)
       throw Error('report_catalog_changed');
   }
+  function checkReportInputs(){
+    if(!fields.store.value)throw Error('report_store_required');
+    if(!fields.category.value)throw Error('report_category_required');
+    const bad=message=>{throw {reportInputMessage:message};};
+    function date(field,label){
+      const value=fields[field].value;
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(value)||value.startsWith('0000')||!fields[field].validity.valid||
+         !Number.isFinite(Date.parse(value+'T00:00:00Z'))||shift(value,0)!==value)
+        bad(label+'に有効な日付を入力してください。');
+      return value;
+    }
+    function range(startField,endField,label){
+      const start=date(startField,label+'・開始日'),end=date(endField,label+'・終了日');
+      if(end<start)bad(label+'の終了日は開始日以降にしてください。');
+      if(Date.parse(end+'T00:00:00Z')-Date.parse(start+'T00:00:00Z')>365*86400000)bad(label+'は366日以内にしてください。');
+      return {start,end};
+    }
+    // Report only our own static messages; never show raw dates, data or exceptions.
+    try{
+      const target=range('start','end','対象期間');
+      if(target.end>day())bad('対象期間の終了日は今日以前にしてください。');
+      const comparison=range('referenceStart','referenceEnd','比較期間');
+      if(comparison.end>=target.start)bad('比較期間の終了日は、対象期間の開始日より前にしてください。');
+      const quantityDay=date('quantityDay','参照する日付');
+      if(quantityDay<target.start||quantityDay>target.end)bad('「参照する日付」は対象期間内の日付を選んでください。');
+      const average=range('quantityStart','quantityEnd','通常平日の平均販売数');
+      if(average.end>=target.start)bad('「通常平日の平均販売数・終了日」は、対象期間の開始日より前にしてください。');
+    }catch(error){
+      if(!error?.reportInputMessage)throw error;
+      return error.reportInputMessage;
+    }
+    return '';
+  }
+  function checkReportYears(snapshot,request){
+    const years=snapshot.stores[request.store_id]?.years;
+    if(!Array.isArray(years))return;
+    const labels=[['period','対象期間'],['reference','比較期間'],['quantity_reference','通常平日の平均販売数の期間']];
+    for(const [key,label] of labels){
+      const {start,end}=request[key];
+      for(let y=Number(start.slice(0,4));y<=Number(end.slice(0,4));y++){
+        if(!years.includes(String(y).padStart(4,'0')))
+          return label+'に、選択した店舗で登録されていない年が含まれています。登録済みの年を選んでください。';
+      }
+    }
+    return '';
+  }
   function reason(error){
     switch(error?.message){
       case 'report_empty_catalog':return '保存済みの店舗または販売数のカテゴリーの候補がありません。登録内容を確認してください。';
-      case 'report_conditions_required':return '対象店舗・販売数のカテゴリー・期間を選択してください。';
+      case 'report_store_required':return '対象店舗を選んでください。';
+      case 'report_category_required':return '販売数のカテゴリーを選んでください。';
+      case 'report_conditions_required':return '入力されていない項目か、形式の合わない項目があります。';
+      case 'report_conditions_changed':return '生成中に入力条件または保存状態が変わったため、報告を生成できません。もう一度生成してください。';
+      case 'report_period_invalid':return '日付の範囲が正しくありません。期間と参照する日付を確認してください。';
+      case 'saved_data_limit':return '保存データの件数が読み取り上限を超えています。';
+      case 'invalid_saved_text':
+      case 'invalid_saved_json':
+      case 'duplicate_saved_key':
+      case 'unsafe_object_key':
+      case 'invalid_numeric_value':return '保存データの形式を確認できないため、集計できません。';
+      case 'report_capture_rejected':return '保存データを集計できませんでした。詳しい原因は特定できませんでした。';
       case 'report_catalog_changed':return '店舗またはカテゴリーの登録内容が変わりました。報告を開き直して選択してください。';
       case 'report_size_limit':return '報告を生成できません。選択範囲のデータが集計上限（200万文字相当）を超えています。期間を短くしてください。';
       case 'report_source_limit':return '保存データ全体が読み取り上限を超えているため、定型報告を作成できません。';
       case 'report_storage_unstable':return '保存中、保留中、または別の更新があるため報告を生成できません。保存状態を確認してください。';
       case 'report_storage_unavailable':return '保存済みの確定版を取得できません。保存状態を確認し、報告を開き直してください。';
-      default:return '報告を生成できません。店舗・期間・カテゴリーと保存状態を確認してください。保存失敗や別タブ更新後は、未保存の入力を控えてから再読み込みしてください。';
+      default:return '報告を生成できませんでした。原因は特定できませんでした。';
     }
   }
   function request(id){
@@ -653,6 +710,8 @@
   async function generate(){
     invalidate('生成しています。');
     try{
+      const inputError=checkReportInputs();
+      if(inputError){invalidate(inputError);return;}
       if(!form.checkValidity())throw Error('report_conditions_required');
       if(usesIndexedDB()&&!(await refreshSource()))return;
       storageState();
@@ -660,7 +719,11 @@
       if(typeof raw!=='string')throw Error('report_storage_unavailable');
       var id='preview-'+(++sequence),captured=request(id),capturedRaw=null;
       var scoped=scopeSavedReportText(raw,captured);
-      var list=masters(JSON.parse(scoped));
+      var snapshot;
+      try{snapshot=JSON.parse(scoped);}catch(_){throw Error('invalid_saved_json');}
+      var list=masters(snapshot);
+      const yearError=checkReportYears(snapshot,JSON.parse(captured));
+      if(yearError){invalidate(yearError);return;}
       checkSelection(fields.store,list.stores);checkSelection(fields.category,list.categories);
       if(!host)host=root.InsightReport.createSavedHost({revision:'saved-preview-'+(++sequence),stores:list.stores});
       var resolver=root.InsightTripHistoryResolver;
@@ -668,7 +731,8 @@
       if(resolver&&typeof resolver.resolveDate==='function')
         dependencies.resolver=function(snapshot,store,category,iso,options){return resolver.resolveDate(snapshot,store,category,iso,options);};
       if(!host.capture(function(){capturedRaw=saved();return capturedRaw===raw?scoped:null;},function(){return request(id);},dependencies,{focus_limit:3,min_days:2,
-        relative_threshold:{numerator:'1',denominator:'10'}}))throw Error('report_capture_rejected');
+        relative_threshold:{numerator:'1',denominator:'10'}}))
+        throw Error(capturedRaw!==null&&capturedRaw!==raw?'report_conditions_changed':'report_capture_rejected');
       // Recheck after capture; notifications and the revision are independent of raw equality.
       var capturedHost=host,capturedState=host.getState();
       var details=comparisonDetails(scoped,captured,capturedState.report);

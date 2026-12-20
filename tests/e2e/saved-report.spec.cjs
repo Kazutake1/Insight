@@ -488,3 +488,35 @@ test('実績報告は狭幅でも増減率と実績を先に表示し、文章�
   await expect(result.locator('.irp-metrics dd')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test('実績報告が生成できない項目を特定し、条件を直すと生成できる',async({page})=>{
+  const errors=await boot(page);
+  await open(page);await conditions(page);
+  const status=page.locator('#insightReportStatus');
+  const result=page.locator('#insightReportResult');
+  await generate(page);
+  for(const [field,value,text] of [
+    ['quantityDay','2026-10-21','「参照する日付」は対象期間内の日付を選んでください。'],
+    ['quantityEnd','2026-10-20','「通常平日の平均販売数・終了日」は、対象期間の開始日より前にしてください。'],
+    ['referenceEnd','2026-10-19','比較期間の終了日は、対象期間の開始日より前にしてください。'],
+    ['referenceStart','2026-10-13','比較期間の終了日は開始日以降にしてください。'],
+    ['end','2026-10-22','対象期間の終了日は今日以前にしてください。'],
+    ['start','','対象期間・開始日に有効な日付を入力してください。'],
+    ['category','','販売数のカテゴリーを選んでください。']
+  ]){
+    const control=page.locator('#irp-'+field);
+    if(field==='category')await control.selectOption(value);
+    else await control.fill(value);
+    await page.locator('#insightReportGenerate').click();
+    await expect(status).toHaveText(text);
+    await expect(result).toBeHidden();
+    await expect(page.locator('#insightReportText')).toBeEmpty();
+    await conditions(page);
+  }
+  await page.locator('#irp-referenceStart').fill('2025-10-12');
+  await page.locator('#irp-referenceEnd').fill('2025-10-12');
+  await page.locator('#insightReportGenerate').click();
+  await expect(status).toContainText('比較期間に、選択した店舗で登録されていない年');
+  await conditions(page);await generate(page);await expect(result).toBeVisible();
+  expect(errors).toEqual([]);
+});
