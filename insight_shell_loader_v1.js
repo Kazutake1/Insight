@@ -106,7 +106,7 @@ var orderedFeatureLoads=[
   './insight_weekday_chart_fix_v1.js?v=20261006-waste-zero-past-1',
   './insight_order_forecast_v1.js?v=20261128-analysis-wording-1',
   './insight_report_v1.js?v=20261021-report-calendar-1',
-  './insight_report_preview_v1.js?v=20261220-report-dialog-1'
+  './insight_report_preview_v1.js?v=20261220-report-sidebar-font-1'
 ];
 function featureSignature(entries){
   var text=entries.join('\n'),hash=2166136261;
