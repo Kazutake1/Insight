@@ -72,8 +72,10 @@ async function open(page){
 }
 test('保存済み報告の条件を店舗全体と販売数に分け、狭幅でも同じ順に操作できる',async({page})=>{
   await page.setViewportSize({width:390,height:844});
-  await boot(page);await open(page);
-  const dialog=page.getByRole('dialog',{name:'保存時点の定型報告'});
+  await boot(page);
+  await expect(page.getByRole('button',{name:'実績報告',exact:true})).toBeVisible();
+  await open(page);
+  const dialog=page.getByRole('dialog',{name:'実績報告',exact:true});
   const totals=dialog.getByRole('group',{name:'店舗全体の実績比較'});
   const quantities=dialog.getByRole('group',{name:'カテゴリー別の販売数'});
   await expect(totals.getByRole('combobox',{name:'対象店舗',exact:true})).toBeVisible();
