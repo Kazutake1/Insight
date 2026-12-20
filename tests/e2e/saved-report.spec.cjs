@@ -461,7 +461,7 @@ test('店舗名やカテゴリー名の変更後は古い候補で報告を生�
 
 test('実績報告は狭幅でも増減率と実績を先に表示し、文章は詳細に収める',async({page})=>{
   await page.setViewportSize({width:390,height:844});
-  const errors=await boot(page);
+  const errors=await boot(page,confirmedHistoryFixture());
   await open(page);
   const result=page.locator('#insightReportResult');
   await expect(result).toBeHidden();
