@@ -83,7 +83,7 @@ test('保存済み報告の条件を店舗全体と販売数に分け、狭幅�
   await expect(totals.getByRole('combobox',{name:'販売数のカテゴリー',exact:true})).toHaveCount(0);
   await expect(quantities.getByRole('combobox',{name:'対象店舗',exact:true})).toHaveCount(0);
   await expect(quantities.getByRole('combobox',{name:'販売数のカテゴリー',exact:true})).toBeVisible();
-  await expect(quantities.getByLabel('日合計の対象日',{exact:true})).toBeVisible();
+  await expect(quantities.getByLabel('参照する日付',{exact:true})).toBeVisible();
   await expect(quantities.getByLabel('通常平日の平均販売数・開始日',{exact:true})).toBeVisible();
   await expect(quantities.getByLabel('通常平日の平均販売数・終了日',{exact:true})).toBeVisible();
   const fits=await dialog.evaluate(d=>{
