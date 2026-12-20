@@ -33,7 +33,7 @@ test('Index shellはinline script/styleを持たず外部assetへ分離する',(
   assert.match(boot,/fetch\('\.\/Index\.html\?insight_probe='/);
   assert.match(loader,/fetch\('\.\/insight_shell_loader_v1\.js\?insight_manifest_probe='/);
   assert.match(loader,/document\.open\(\);document\.write\(html\);document\.close\(\)/);
-  assert.match(loader,/fetch\('\.\/insight_payload_source_v1\.html\?v=20261219-hourly-dialog-1'/);
+  assert.match(loader,/fetch\('\.\/insight_payload_source_v1\.html\?v=20261220-customer-weekday-1'/);
   assert.doesNotMatch(index+loader,/pako|insight_payload_v1_part0/);
   assert.match(css,/#loading\{/);
 });
@@ -45,7 +45,7 @@ test('canonical payloadはinline script/styleを持たず外部assetを順序固
   const aiPresentation=read('insight_ai_presentation_v1.js');
   const readability=read('insight_readability_v1.js');
   const css=read('insight_payload_core_v1.css');
-  assert.match(payload,/insight_payload_core_v1\.css\?v=20261219-hourly-dialog-1/);
+  assert.match(payload,/insight_payload_core_v1\.css\?v=20261220-customer-weekday-1/);
   assert.match(payload,/insight_payload_core_v1\.js\?v=20261204-store-menu-dismiss-2/);
   assert.doesNotMatch(core,/label\.style\.color/);
   assert.doesNotMatch(core,/msg\.style\.display/);
@@ -285,7 +285,7 @@ test('AI表示CSSはIndexの文字列置換ではなくpresentation moduleが所
     '  .ai-analysis-panel{width:92vw;}',
     '.ai-analysis-empty{font-size:12px;line-height:1.7;color:var(--text4);}'
   ]) assert.ok(!index.includes("html=html.replace('"+marker),marker+' がIndexのreplaceに残っています');
-  assert.match(index,/insight_ai_presentation_v1\.js\?v=20261205-ai-checks-title-1/);
+  assert.match(index,/insight_ai_presentation_v1\.js\?v=20261220-customer-weekday-1/);
   assert.doesNotMatch(presentation,/insightAiPresentationStyle|createElement\(['\"]style/);
   assert.doesNotMatch(presentation,/数値と要点を優先して表示/);
   assert.match(css,/body\.ai-analysis-open #main\{margin-right:0!important\}/);
@@ -442,7 +442,7 @@ test('STEP5で今月タブを月次レビューへ接続する',()=>{
   const pageAI=read('insight_ai_page_comments_v1.js');
   const monthly=read('insight_monthly_review_v1.js');
   assert.match(index,/insight_monthly_review_v1\.js\?v=20261001-step5/);
-  assert.match(index,/insight_ai_page_comments_v1\.js\?v=20261205-ai-checks-title-1/);
+  assert.match(index,/insight_ai_page_comments_v1\.js\?v=20261220-customer-weekday-1/);
   assert.match(pageAI,/function monthlyPanel\(/);
   assert.match(pageAI,/function monthlyQuestionAnswer\(/);
   assert.match(pageAI,/periodMode==='month'/);
@@ -458,7 +458,7 @@ test('STEP6で履歴タブ・週次月次切替・過去レビュー再表示を
   const pageAI=read('insight_ai_page_comments_v1.js');
   const history=read('insight_analysis_history_v1.js');
   assert.match(index,/insight_analysis_history_v1\.js\?v=20261001-step6/);
-  assert.match(index,/insight_ai_page_comments_v1\.js\?v=20261205-ai-checks-title-1/);
+  assert.match(index,/insight_ai_page_comments_v1\.js\?v=20261220-customer-weekday-1/);
   assert.match(presentation,/aiHistoryToolbar/);
   assert.match(presentation,/aiHistoryPeriodList/);
   assert.match(presentation,/historySelected/);
@@ -1082,8 +1082,8 @@ test('分析AIはダッシュボード再掲ではなく4ブロックの意思�
   const pageAI=read('insight_ai_page_comments_v1.js');
   const presentation=read('insight_ai_presentation_v1.js');
   assert.match(index,/insight_ai_interpretation_v1\.js\?v=20261001-decision-analysis/);
-  assert.match(index,/insight_ai_page_comments_v1\.js\?v=20261205-ai-checks-title-1/);
-  assert.match(index,/insight_ai_presentation_v1\.js\?v=20261205-ai-checks-title-1/);
+  assert.match(index,/insight_ai_page_comments_v1\.js\?v=20261220-customer-weekday-1/);
+  assert.match(index,/insight_ai_presentation_v1\.js\?v=20261220-customer-weekday-1/);
   assert.match(index,/insight_ai_visual_v1\.js\?v=20261205-ai-checks-title-1/);
   assert.ok(index.indexOf('insight_analysis_history_v1.js')<index.indexOf('insight_ai_interpretation_v1.js'));
   assert.ok(index.indexOf('insight_ai_interpretation_v1.js')<index.indexOf('insight_ai_page_comments_v1.js'));
@@ -1137,7 +1137,7 @@ test('STEP5完了: bootstrap文字列patch依存は0件',()=>{
 
 test('分析AI workspace assetはcache bustされている',()=>{
   const index=readShell();
-  assert.match(index,/insight_ai_presentation_v1\.js\?v=20261205-ai-checks-title-1/);
+  assert.match(index,/insight_ai_presentation_v1\.js\?v=20261220-customer-weekday-1/);
   assert.match(index,/insight_ops_v1\.js\?v=20261129-redline-copy-1/);
 });
 
@@ -1205,7 +1205,7 @@ test('販売数カテゴリーの対象便設定を全関連層で共有する',
   assert.match(index,/insight_sales_count_v1\.js\?v=20261213-card-pdf-1/);
   assert.match(index,/insight_sale_results_v1\.js\?v=20261128-analysis-wording-1/);
   assert.match(index,/insight_analysis_context_v1\.js\?v=20261004-special-demand/);
-  assert.match(index,/insight_ai_page_comments_v1\.js\?v=20261205-ai-checks-title-1/);
+  assert.match(index,/insight_ai_page_comments_v1\.js\?v=20261220-customer-weekday-1/);
   assert.match(sales,/activeTrips:\[true,true,true\]/);
   assert.match(sales,/対象便を1つ以上選択してください/);
   assert.match(sales,/sc-not-applicable/);

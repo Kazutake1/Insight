@@ -50,7 +50,7 @@ var orderedFeatureLoads=[
   './insight_kpi_order_v1.js?v=20260930-hooks1',
   './insight_annual_summary_v1.js?v=20261006-csp-style-annual-1',
   './insight_management_workspace_v1.js?v=20261212-analysis-1',
-  './insight_ai_presentation_v1.js?v=20261205-ai-checks-title-1',
+  './insight_ai_presentation_v1.js?v=20261220-customer-weekday-1',
   './insight_ai_visual_v1.js?v=20261205-ai-checks-title-1',
   './insight_events_v1.js?v=20261124-indexeddb-preview-7',
   './insight_hourly_customers_v1.js?v=20261219-hourly-dialog-1',
@@ -95,7 +95,7 @@ var orderedFeatureLoads=[
   './insight_analysis_bundle_v1.js?v=20261003-bundle-1',
   './insight_ai_interpretation_v1.js?v=20261001-decision-analysis',
   './insight_ai_context_v1.js?v=20261003-ai-pipeline-1',
-  './insight_ai_page_comments_v1.js?v=20261205-ai-checks-title-1',
+  './insight_ai_page_comments_v1.js?v=20261220-customer-weekday-1',
   './insight_settings_v1.js?v=20261129-settings-details-2',
   './insight_trip_inference_view_v1.js?v=20261129-settings-details-1',
   './insight_weather_bulk_v1.js?v=20261129-settings-details-1',
@@ -116,7 +116,7 @@ function featureSignature(entries){
 var currentFeatureSignature=featureSignature(orderedFeatureLoads);
 window.__INSIGHT_FEATURE_SIGNATURE__=currentFeatureSignature;
 function loadShell(){
-return fetch('./insight_payload_source_v1.html?v=20261219-hourly-dialog-1',{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('Insight payload の取得に失敗しました ('+r.status+')');return r.text();}).then(function(html){
+return fetch('./insight_payload_source_v1.html?v=20261220-customer-weekday-1',{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('Insight payload の取得に失敗しました ('+r.status+')');return r.text();}).then(function(html){
 if(html.indexOf('<!DOCTYPE html>')!==0&&html.indexOf('<!doctype html>')!==0)throw new Error('HTMLデータの検証に失敗しました');
 // STEP5 complete: payload source is self-contained; feature modules are inserted before document.write().
 
@@ -159,7 +159,7 @@ async function start(){
   if(!workers||workers.controller||await workers.getRegistration(location.href))
     throw new Error('旧版のキャッシュ状態を確認できないため、起動と保存を停止しています。');
   await Promise.all([
-    import('./insight_indexeddb_storage_v1.js?v=20261220-report-scope-1'),
+    import('./insight_indexeddb_storage_v1.js?v=20261220-customer-weekday-1'),
     import('./insight_indexeddb_migration_preview_v1.js?v=20261129-first-start-161'),
     import('./draft/insight_indexeddb_candidate_v1.js?v=20261219-saved-report-1')
   ]);

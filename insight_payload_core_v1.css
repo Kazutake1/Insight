@@ -2235,15 +2235,15 @@ body.ai-analysis-open #main{margin-right:0!important}
 #iwcRow .iwc-forecast-metrics dt,#iwcRow .iwc-panel-note{font-size:13px;color:var(--text3)}
 #iwcRow .iwc-forecast-metrics dd{font-size:17px;font-weight:750;margin:0;color:var(--text)}
 #iwcRow .iwc-panel-note{margin:4px 2px;line-height:1.4}
-#iwcRow .iwc-weekday-table{border-collapse:collapse;table-layout:fixed;width:100%;font-size:12px;line-height:1.4;color:var(--text)}
-#iwcRow .iwc-weekday-table caption{text-align:left;font-weight:750;margin:2px 0}
-#iwcRow .iwc-weekday-table th,#iwcRow .iwc-weekday-table td{padding:3px;overflow-wrap:anywhere;border:1px solid var(--border);text-align:right}
-#iwcRow .iwc-weekday-table th:first-child{width:19%;text-align:left}
-#iwcRow .iwc-weekday-table td{font-variant-numeric:tabular-nums}
-#iwcRow .iwc-weekday-table .iwc-saturday{color:#2563eb}
-#iwcRow .iwc-weekday-table .iwc-sunday{color:#dc2626}
-.dark #iwcRow .iwc-weekday-table .iwc-saturday{color:#93c5fd}
-.dark #iwcRow .iwc-weekday-table .iwc-sunday{color:#fca5a5}
+:is(#iwcRow,#ikyWeekdays) .iwc-weekday-table{border-collapse:collapse;table-layout:fixed;width:100%;font-size:12px;line-height:1.4;color:var(--text)}
+:is(#iwcRow,#ikyWeekdays) .iwc-weekday-table caption{text-align:left;font-weight:750;margin:2px 0}
+:is(#iwcRow,#ikyWeekdays) .iwc-weekday-table th,:is(#iwcRow,#ikyWeekdays) .iwc-weekday-table td{padding:3px;overflow-wrap:anywhere;border:1px solid var(--border);text-align:right}
+:is(#iwcRow,#ikyWeekdays) .iwc-weekday-table th:first-child{width:19%;text-align:left}
+:is(#iwcRow,#ikyWeekdays) .iwc-weekday-table td{font-variant-numeric:tabular-nums}
+:is(#iwcRow,#ikyWeekdays) .iwc-weekday-table .iwc-saturday{color:#2563eb}
+:is(#iwcRow,#ikyWeekdays) .iwc-weekday-table .iwc-sunday{color:#dc2626}
+.dark :is(#iwcRow,#ikyWeekdays) .iwc-weekday-table .iwc-saturday{color:#93c5fd}
+.dark :is(#iwcRow,#ikyWeekdays) .iwc-weekday-table .iwc-sunday{color:#fca5a5}
 #iwcRow .iwc-weekday-table td[data-level="1"]{background:color-mix(in srgb,#ef4444 8%,var(--surface))}
 #iwcRow .iwc-weekday-table td[data-level="2"]{background:color-mix(in srgb,#ef4444 15%,var(--surface))}
 #iwcRow .iwc-weekday-table td[data-level="3"]{background:color-mix(in srgb,#ef4444 23%,var(--surface))}
