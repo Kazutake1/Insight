@@ -342,6 +342,136 @@
     return out.join('\n');
   }
   // comparison-details:end
+  // report-scope:start
+  function scopeSavedReportText(raw,requestText){
+    const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+    const object=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
+    const need=(ok,code)=>{if(!ok)throw Error(code);};
+    const STORE_ERROR='report_storage_unavailable';
+    function iso(d){
+      need(typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&!d.startsWith('0000')&&shift(d,0)===d,'report_period_invalid');
+      return d;
+    }
+    function days(p){
+      need(object(p),'report_period_invalid');iso(p.start);iso(p.end);
+      const out=[];
+      for(let d=p.start;d<=p.end&&out.length<366;d=shift(d,1))out.push(d);
+      need(out.at(-1)===p.end,'report_period_invalid');
+      return out;
+    }
+    // JSON.parse alone silently accepts duplicate object keys. Scan keys first,
+    // with the same depth/node bounds as the independent-copy boundary.
+    function parseSaved(raw,wide){
+      need(typeof raw==='string'&&raw.length>0&&raw.length<=(wide?25*1024*1024:2000000),wide?'report_source_limit':'invalid_saved_text');
+      let at=0,nodes=0;
+      const primitive=/(?:true|false|null|-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)/y;
+      const ws=()=>{while(at<raw.length&&/[\x20\t\r\n]/.test(raw[at]))at++;};
+      function string(){
+        const start=at;need(raw[at++]==='"','invalid_saved_json');
+        while(at<raw.length){
+          const c=raw[at++];
+          if(c==='"')return JSON.parse(raw.slice(start,at));
+          if(c==='\\')at++;
+        }
+        need(false,'invalid_saved_json');
+      }
+      function value(depth){
+        need(depth<=32&&++nodes<=(wide?2000000:100000),'saved_data_limit');ws();
+        if(raw[at]==='{'){
+          at++;ws();const keys=new Set();
+          if(raw[at]==='}'){at++;return;}
+          while(at<raw.length){
+            ws();const key=string();
+            need(!keys.has(key),'duplicate_saved_key');keys.add(key);
+            need(!['__proto__','constructor','prototype'].includes(key),'unsafe_object_key');
+            ws();need(raw[at++]===':','invalid_saved_json');value(depth+1);ws();
+            if(raw[at]==='}'){at++;return;}
+            need(raw[at++ ]===',','invalid_saved_json');
+          }
+          need(false,'invalid_saved_json');
+        }else if(raw[at]==='['){
+          at++;ws();if(raw[at]===']'){at++;return;}
+          while(at<raw.length){
+            value(depth+1);ws();if(raw[at]===']'){at++;return;}
+            need(raw[at++]===',','invalid_saved_json');
+          }
+          need(false,'invalid_saved_json');
+        }else if(raw[at]==='"')string();
+        else{
+          primitive.lastIndex=at;const match=primitive.exec(raw);
+          need(match,'invalid_saved_json');at=primitive.lastIndex;
+          if(/^-?[0-9]/.test(match[0]))need(Number.isFinite(Number(match[0])),'invalid_numeric_value');
+        }
+      }
+      value(0);ws();need(at===raw.length,'invalid_saved_json');
+      return JSON.parse(raw);
+    }
+
+    // A large saved snapshot may contain unrelated stores, years and daily input.
+    // Keep validation-relevant shapes, original daily indexes, and whole-month
+    // history for the historical trip resolver. This does not mutate the source.
+
+    if(typeof raw==='string'&&raw.length<=2000000)return raw;
+    const src=parseSaved(raw,true),r=parseSaved(requestText);
+    const metricDays=days(r.period).concat(days(r.reference));
+    const qdays=new Set(days(r.quantity_reference).concat(iso(r.quantity_day)));
+    iso(r.as_of);
+    const qmonths=new Set([...qdays].map(d=>d.slice(0,7)).filter(m=>m!==r.as_of.slice(0,7)));
+    const metricMonths=new Map();
+    for(const d of metricDays){
+      const m=d.slice(0,7);
+      if(!metricMonths.has(m))metricMonths.set(m,new Set());
+      metricMonths.get(m).add(String(Number(d.slice(8))));
+    }
+    function pick(o,keys){return object(o)?Object.fromEntries(keys.filter(k=>own(o,k)).map(k=>[k,o[k]])):o;}
+    function replace(o,k,v){if(object(o)&&own(o,k))o[k]=v;}
+    function events(list){
+      return Array.isArray(list)?list.map(e=>pick(e,['id','scope','type','startDate','endDate'])):list;
+    }
+    function categories(list){
+      return Array.isArray(list)?list.map(c=>pick(c,c?.id===r.category_id?['id','name','activeTrips']:['id'])):list;
+    }
+    function byDate(saved,sales){
+      if(!object(saved))return saved;
+      // Retain the keys, including invalid keys, for existing count/date validation.
+      return Object.fromEntries(Object.entries(saved).map(([d,v])=>[d,
+        qdays.has(d)||(sales&&qmonths.has(d.slice(0,7)))?pick(v,[r.category_id]):{}]));
+    }
+    need(object(src)&&object(src.stores)&&own(src.stores,r.store_id),STORE_ERROR);
+    const snapshot=pick(src,['schemaVersion','eventManagement','salesCountManagement']);
+    snapshot.stores=Object.fromEntries(Object.entries(src.stores).map(([id,o])=>{
+      if(id!==r.store_id)return [id,pick(o,['name'])];
+      const shop=pick(o,['name','years','events','tripHistoryOverrides','salesCounts','wasteCounts','data']);
+      if(!object(shop))return [id,shop];
+      replace(shop,'events',events(shop.events));
+      replace(shop,'salesCounts',byDate(shop.salesCounts,true));
+      replace(shop,'wasteCounts',byDate(shop.wasteCounts,false));
+      if(object(shop.data)){
+        const data=Object.create(null);
+        for(const [ym,selected] of metricMonths){
+          const y=ym.slice(0,4),key=Number(ym.slice(5))+'月';
+          if(!own(shop.data,y))continue;
+          const savedYear=shop.data[y];
+          if(!object(savedYear)){data[y]=savedYear;continue;}
+          if(!own(savedYear,key))continue;
+          const rows=savedYear[key];
+          if(!own(data,y))data[y]=Object.create(null);
+          data[y][key]=Array.isArray(rows)?rows.map(row=>pick(row,selected.has(String(row?.d))?
+            ['d','売上','客数','廃棄金額','haiki','weather']:['d'])):rows;
+        }
+        shop.data=data;
+      }
+      return [id,shop];
+    }));
+    snapshot.eventManagement=pick(snapshot.eventManagement,['events']);
+    replace(snapshot.eventManagement,'events',events(snapshot.eventManagement?.events));
+    snapshot.salesCountManagement=pick(snapshot.salesCountManagement,['categories']);
+    replace(snapshot.salesCountManagement,'categories',categories(snapshot.salesCountManagement?.categories));
+    const scoped=JSON.stringify(snapshot);
+    need(scoped.length<=2000000,'report_size_limit');
+    return scoped;
+  }
+  // report-scope:end
   function node(tag,text,className){
     var n=doc.createElement(tag);if(text!==undefined)n.textContent=text;if(className)n.className=className;return n;
   }
@@ -439,7 +569,8 @@
       case 'report_empty_catalog':return '保存済みの店舗または数量カテゴリーの候補がありません。登録内容を確認してください。';
       case 'report_conditions_required':return '対象店舗・数量カテゴリー・期間を選択してください。';
       case 'report_catalog_changed':return '店舗またはカテゴリーの登録内容が変わりました。報告を開き直して選択してください。';
-      case 'report_size_limit':return '報告を生成できません。保存データが定型報告の集計上限（200万文字相当）を超えています。';
+      case 'report_size_limit':return '報告を生成できません。選択範囲のデータが集計上限（200万文字相当）を超えています。期間を短くしてください。';
+      case 'report_source_limit':return '保存データ全体が読み取り上限を超えているため、定型報告を作成できません。';
       case 'report_storage_unstable':return '保存中、保留中、または別の更新があるため報告を生成できません。保存状態を確認してください。';
       case 'report_storage_unavailable':return '保存済みの確定版を取得できません。保存状態を確認し、報告を開き直してください。';
       default:return '報告を生成できません。店舗・期間・カテゴリーと保存状態を確認してください。保存失敗や別タブ更新後は、未保存の入力を控えてから再読み込みしてください。';
@@ -463,20 +594,20 @@
       storageState();
       var raw=saved();
       if(typeof raw!=='string')throw Error('report_storage_unavailable');
-      if(raw.length>2000000)throw Error('report_size_limit');
-      var list=masters(JSON.parse(raw));
+      var id='preview-'+(++sequence),captured=request(id),capturedRaw=null;
+      var scoped=scopeSavedReportText(raw,captured);
+      var list=masters(JSON.parse(scoped));
       checkSelection(fields.store,list.stores);checkSelection(fields.category,list.categories);
       if(!host)host=root.InsightReport.createSavedHost({revision:'saved-preview-'+(++sequence),stores:list.stores});
-      var id='preview-'+(++sequence),captured=request(id),capturedRaw=null;
       var resolver=root.InsightTripHistoryResolver;
       var dependencies={source_revision:'insight-saved-calendar-v1',calendar_book:calendarFor(captured).calendar};
       if(resolver&&typeof resolver.resolveDate==='function')
         dependencies.resolver=function(snapshot,store,category,iso,options){return resolver.resolveDate(snapshot,store,category,iso,options);};
-      if(!host.capture(function(){capturedRaw=saved();return capturedRaw;},function(){return request(id);},dependencies,{focus_limit:3,min_days:2,
+      if(!host.capture(function(){capturedRaw=saved();return capturedRaw===raw?scoped:null;},function(){return request(id);},dependencies,{focus_limit:3,min_days:2,
         relative_threshold:{numerator:'1',denominator:'10'}}))throw Error('report_capture_rejected');
       // Recheck after capture; notifications and the revision are independent of raw equality.
       var capturedHost=host,capturedState=host.getState();
-      var details=comparisonDetails(capturedRaw,captured,capturedState.report);
+      var details=comparisonDetails(scoped,captured,capturedState.report);
       if(capturedRaw!==raw||capturedRaw!==saved()||captured!==request(id)||capturedHost!==host||
         host.getState().report!==capturedState.report)throw Error('report_conditions_changed');
       detailText=details;
