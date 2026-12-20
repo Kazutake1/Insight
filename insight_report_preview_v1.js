@@ -524,10 +524,15 @@
     if(message&&dialog&&dialog.open)message.textContent=text||'内容が変わりました。条件を確認して生成し直してください。';
   }
   function clearHost(){sourceRequest++;adoptedSource=null;detailText='';if(host)host.close();host=null;tickets.clear();if(body)body.textContent='';if(heading)heading.textContent='';}
-  function addField(id,label,type){
+  function addGroup(id,label){
+    var group=node('section',undefined,'irp-group'),title=node('h3',label);
+    title.id='irp-group-'+id;group.setAttribute('role','group');group.setAttribute('aria-labelledby',title.id);
+    group.append(title);form.append(group);return group;
+  }
+  function addField(group,id,label,type){
     var wrap=node('label',undefined,'irp-field'),title=node('span',label),input=node(type==='select'?'select':'input');
     input.id='irp-'+id;input.name=id;if(type!=='select')input.type=type;
-    input.required=true;fields[id]=input;wrap.append(title,input);form.append(wrap);return input;
+    input.required=true;fields[id]=input;wrap.append(title,input);group.append(wrap);return input;
   }
   function option(select,value,label){var o=node('option',label);o.value=value;select.append(o);}
   function masters(value){
@@ -566,8 +571,8 @@
   }
   function reason(error){
     switch(error?.message){
-      case 'report_empty_catalog':return '保存済みの店舗または数量カテゴリーの候補がありません。登録内容を確認してください。';
-      case 'report_conditions_required':return '対象店舗・数量カテゴリー・期間を選択してください。';
+      case 'report_empty_catalog':return '保存済みの店舗または販売数のカテゴリーの候補がありません。登録内容を確認してください。';
+      case 'report_conditions_required':return '対象店舗・販売数のカテゴリー・期間を選択してください。';
       case 'report_catalog_changed':return '店舗またはカテゴリーの登録内容が変わりました。報告を開き直して選択してください。';
       case 'report_size_limit':return '報告を生成できません。選択範囲のデータが集計上限（200万文字相当）を超えています。期間を短くしてください。';
       case 'report_source_limit':return '保存データ全体が読み取り上限を超えているため、定型報告を作成できません。';
@@ -654,19 +659,21 @@
   }
   function init(){
     var nav=doc.querySelector('#sidebar .sidebar-btns');if(!nav||!root.InsightReport)return;
-    button=node('button','保存時点の定型報告','sidebar-btn');button.id='insightReportOpen';button.type='button';
+    button=node('button','実績報告','sidebar-btn');button.id='insightReportOpen';button.type='button';
     button.addEventListener('click',open);nav.prepend(button);
     dialog=node('dialog',undefined,'irp-dialog');dialog.id='insightReportDialog';dialog.setAttribute('aria-labelledby','irp-title');
-    var top=node('header',undefined,'irp-head'),title=node('h2','保存時点の定型報告'),close=node('button','閉じる');
+    var top=node('header',undefined,'irp-head'),title=node('h2','実績報告'),close=node('button','閉じる');
     title.id='irp-title';close.type='button';close.addEventListener('click',function(){dialog.close();});
     top.append(title,close);
     var note=node('p','保存済みの値を端末内で集計します。未保存の入力は含めず、通信・モデル呼出し・報告の保存は行いません。','irp-note');
     form=node('form',undefined,'irp-grid');form.id='insightReportConditions';form.noValidate=true;
-    addField('store','対象店舗','select');addField('category','数量カテゴリー','select');
-    addField('start','対象期間・開始','date');addField('end','対象期間・終了','date');
-    addField('referenceStart','比較期間・開始','date');addField('referenceEnd','比較期間・終了','date');
-    addField('quantityDay','日合計の対象日','date').parentElement.classList.add('irp-full');
-    addField('quantityStart','参考平日平均の期間・開始','date');addField('quantityEnd','参考平日平均の期間・終了','date');
+    var totals=addGroup('totals','店舗全体の実績比較');
+    addField(totals,'store','対象店舗','select').parentElement.classList.add('irp-full');
+    addField(totals,'start','対象期間・開始','date');addField(totals,'end','対象期間・終了','date');
+    addField(totals,'referenceStart','比較期間・開始','date');addField(totals,'referenceEnd','比較期間・終了','date');
+    var quantities=addGroup('quantities','カテゴリー別の販売数');
+    addField(quantities,'category','販売数のカテゴリー','select');addField(quantities,'quantityDay','日合計の対象日','date');
+    addField(quantities,'quantityStart','参考平日平均の期間・開始','date');addField(quantities,'quantityEnd','参考平日平均の期間・終了','date');
     var actions=node('div',undefined,'irp-actions'),submit=node('button','報告を生成');
     submit.id='insightReportGenerate';submit.type='submit';actions.append(submit);form.append(actions);
     form.addEventListener('submit',function(e){e.preventDefault();generate();});

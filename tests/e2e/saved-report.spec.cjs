@@ -23,16 +23,16 @@ async function checkReportSpacing(page){
       return {gap:b.left-a.right,aligned:Math.abs(a.top-b.top),
         contained:controls.every(n=>{const r=bounds(n),p=bounds(n.parentElement);return r.left>=p.left-1&&r.right<=p.right+1;})};
     });
-    const rows=[['store','category'],['start','end'],['referenceStart','referenceEnd'],['quantityDay'],['quantityStart','quantityEnd']]
+    const rows=[['store'],['start','end'],['referenceStart','referenceEnd'],['category','quantityDay'],['quantityStart','quantityEnd']]
       .map(ids=>ids.map(id=>bounds(control(id).parentElement)));
     const vertical=rows.slice(1).map((row,i)=>Math.min(...row.map(r=>r.top))-Math.max(...rows[i].map(r=>r.bottom)));
     const labels=[...dialog.querySelectorAll('.irp-field')].map(label=>{
       return bounds(label.querySelector('input,select')).top-bounds(label.querySelector('span')).bottom;
     });
-    return {pairs,vertical,labels,groups:dialog.querySelectorAll('fieldset,legend').length,
+    return {pairs,vertical,labels,groups:dialog.querySelectorAll('.irp-group[role=group]').length,
       buttonGap:bounds(dialog.querySelector('#insightReportGenerate')).top-bounds(control('quantityEnd')).bottom};
   });
-  expect(layout.groups).toBe(0);
+  expect(layout.groups).toBe(2);
   expect(layout.pairs).toHaveLength(3);
   for(const pair of layout.pairs){expect(pair.gap).toBeGreaterThanOrEqual(23);expect(pair.aligned).toBeLessThanOrEqual(1);expect(pair.contained).toBe(true);}
   for(const gap of layout.vertical)expect(gap).toBeGreaterThanOrEqual(23);
@@ -70,6 +70,31 @@ async function open(page){
     const r=dialog.getBoundingClientRect();return Math.max(Math.abs(r.left+r.width/2-innerWidth/2),Math.abs(r.top+r.height/2-innerHeight/2));
   })).toBeLessThanOrEqual(1);
 }
+test('保存済み報告の条件を店舗全体と販売数に分け、狭幅でも同じ順に操作できる',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await boot(page);
+  await expect(page.getByRole('button',{name:'実績報告',exact:true})).toBeVisible();
+  await open(page);
+  const dialog=page.getByRole('dialog',{name:'実績報告',exact:true});
+  const totals=dialog.getByRole('group',{name:'店舗全体の実績比較'});
+  const quantities=dialog.getByRole('group',{name:'カテゴリー別の販売数'});
+  await expect(totals.getByRole('combobox',{name:'対象店舗',exact:true})).toBeVisible();
+  await expect(totals.getByLabel('比較期間・終了',{exact:true})).toBeVisible();
+  await expect(totals.getByRole('combobox',{name:'販売数のカテゴリー',exact:true})).toHaveCount(0);
+  await expect(quantities.getByRole('combobox',{name:'対象店舗',exact:true})).toHaveCount(0);
+  await expect(quantities.getByRole('combobox',{name:'販売数のカテゴリー',exact:true})).toBeVisible();
+  await expect(quantities.getByLabel('日合計の対象日',{exact:true})).toBeVisible();
+  await expect(quantities.getByLabel('参考平日平均の期間・終了',{exact:true})).toBeVisible();
+  const fits=await dialog.evaluate(d=>{
+    const r=d.getBoundingClientRect();
+    const controls=[...d.querySelectorAll('.irp-field input,.irp-field select')];
+    const bounds=controls.map(c=>c.getBoundingClientRect());
+    return bounds.length===9&&bounds.every((b,i)=>b.left>=r.left&&b.right<=r.right&&(!i||b.top>=bounds[i-1].bottom+23));
+  });
+  expect(fits).toBe(true);
+  await conditions(page);await generate(page);
+});
+
 async function conditions(page,store='store_a'){
   await page.locator('#irp-store').selectOption(store);await page.locator('#irp-category').selectOption('food');
   for(const [id,value] of Object.entries({start:'2026-10-19',end:'2026-10-19',referenceStart:'2026-10-12',referenceEnd:'2026-10-12',

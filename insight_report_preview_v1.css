@@ -10,7 +10,9 @@
 .irp-dialog #insightReportGenerate{background:var(--text);color:var(--surface)}
 .irp-dialog button:focus-visible,.irp-dialog input:focus-visible,.irp-dialog select:focus-visible{outline:2px solid var(--text3);outline-offset:2px}
 .irp-note,.irp-message{font-size:12px;line-height:1.7;color:var(--text3);margin:12px 0 20px;overflow-wrap:anywhere}
-.irp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+.irp-grid{display:grid;gap:24px}
+.irp-group{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;min-width:0}
+.irp-group h3{grid-column:1/-1;margin:0 0 -12px;font-size:14px;line-height:1.5}
 .irp-field{display:flex;flex-direction:column;gap:8px;min-width:0}
 .irp-field input,.irp-field select{width:100%;min-width:0}
 .irp-full{grid-column:1/-1}
@@ -19,4 +21,4 @@
 .irp-actions{grid-column:1/-1;display:flex;justify-content:flex-end;margin-top:6px}
 .irp-output{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.9 -apple-system,BlinkMacSystemFont,'Noto Sans JP',sans-serif;margin:20px 0 0}
 .irp-output:empty{display:none}
-@media(max-width:600px){.irp-dialog{padding:18px}.irp-grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.irp-dialog{padding:18px}.irp-group{grid-template-columns:minmax(0,1fr)}}

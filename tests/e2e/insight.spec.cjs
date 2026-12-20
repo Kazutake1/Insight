@@ -379,7 +379,7 @@ test('トップページは外部shellと機能manifestの最新版確認をno-s
   expect(source).not.toMatch(/style-src[^;]*'unsafe-inline'/);
   expect(boot).toContain("fetch('./Index.html?insight_probe='+Date.now(),{cache:'no-store'})");
   expect(loader).toContain("fetch('./insight_shell_loader_v1.js?insight_manifest_probe='+Date.now(),{cache:'no-store'})");
-  expect(loader).toContain("fetch('./insight_payload_source_v1.html?v=20261220-customer-weekday-1',{cache:'no-store'})");
+  expect(loader).toContain("fetch('./insight_payload_source_v1.html?v=20261220-report-dialog-1',{cache:'no-store'})");
   expect(loader).toContain('function featureSignature(entries)');
   expect(source).toContain('./vendor/chartjs-4.4.1/chart.umd.min.js?v=4.4.1');
   expect(source).not.toContain('https://cdnjs.cloudflare.com');
@@ -422,12 +422,12 @@ test('トップページは外部shellと機能manifestの最新版確認をno-s
   expect(errors).toEqual([]);
 });
 
-test('サイドバー下部は設定と定型報告を表示し管理項目は設定ページへ集約する',async({page})=>{
+test('サイドバー下部は設定と実績報告を表示し管理項目は設定ページへ集約する',async({page})=>{
   const errors=await openInsight(page);
   const sidebar=page.locator('.sidebar-btns');
   await expect(sidebar.locator('#navSettings')).toBeVisible();
   await expect(sidebar.locator('button')).toHaveCount(2);
-  await expect(sidebar.locator('#insightReportOpen')).toHaveText('保存時点の定型報告');
+  await expect(sidebar.locator('#insightReportOpen')).toHaveText('実績報告');
   await expect(sidebar.locator('#backupBtn')).toHaveCount(0);
   await expect(sidebar.locator('#darkModeBtn')).toHaveCount(0);
   await expect(sidebar.locator('#insightDataHealthButton')).toHaveCount(0);
