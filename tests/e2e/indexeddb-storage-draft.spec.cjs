@@ -6,7 +6,7 @@ test.beforeEach(async({page})=>{
     if(!location.pathname.endsWith('-fixture'))return;
     window.__INSIGHT_SHELL_VERSION__=build;
     window.__INSIGHT_FEATURE_SIGNATURE__=features;
-  },{build:'20261219-saved-report-build-225',features:'f7a6a0f7'});
+  },{build:'20261219-hourly-dialog-build-226',features:'a2e9b572'});
   await page.route(/https:\/\/(www\.jma\.go\.jp|[^/]*api\.open-meteo\.com)\//,route=>route.abort());
 });
 // The fixture server uses HTTP; keep the rest of the shell's CSP in effect.
@@ -654,6 +654,9 @@ for(const outcome of ['success','quota']){
     await dialog.getByRole('button',{name:'保存する'}).click();
     if(outcome==='success'){
       await page.waitForFunction(()=>hourlyDigests.length===2);
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeVisible();
+      await expect(dialog).toHaveJSProperty('inert',true);
       await expect(dialog.getByRole('status')).toBeEmpty();
       expect(await page.evaluate(()=>InsightHourlyCustomers.getHourlySaveOperationStatus()))
         .toMatchObject({state:'ACTIVE',activeCount:1});
@@ -3558,8 +3561,8 @@ test('a fully restarted browser keeps the adopted revision and holds the legacy 
       const page=context.pages()[0]??await context.newPage();
       await page.goto(url);
       await page.evaluate(()=>{
-        window.__INSIGHT_SHELL_VERSION__='20261219-saved-report-build-225';
-        window.__INSIGHT_FEATURE_SIGNATURE__='f7a6a0f7';
+        window.__INSIGHT_SHELL_VERSION__='20261219-hourly-dialog-build-226';
+        window.__INSIGHT_FEATURE_SIGNATURE__='a2e9b572';
       });
       await page.addScriptTag({url:new URL('/insight_indexeddb_storage_v1.js',url).href});
       return {context,page};
@@ -3595,7 +3598,7 @@ async function openLegacyPwaFixture(page){
     contentType:'text/html',body:'<!doctype html><title>Fictional online migration page</title>'
   }));
   await page.route('**/tests/e2e/fixtures/Index.html?insight_migration_probe=*',route=>route.fulfill({
-    contentType:'text/html',body:'<!doctype html><meta name="insight-shell-version" content="20261219-saved-report-build-225">'
+    contentType:'text/html',body:'<!doctype html><meta name="insight-shell-version" content="20261219-hourly-dialog-build-226">'
   }));
   await page.goto(legacyPwaFixture);
   await page.addScriptTag({url:'/insight_indexeddb_storage_v1.js'});
@@ -3821,7 +3824,7 @@ test('cached legacy shell runs with its origin unavailable and adopted startup s
 });
 
 test('migration enforces the pinned environment before and after backup confirmation',async({page})=>{
-  const fixture='/forced-migration-gate-fixture',build='20261219-saved-report-build-225';
+  const fixture='/forced-migration-gate-fixture',build='20261219-hourly-dialog-build-226';
   await page.route('**'+fixture,route=>route.fulfill({
     contentType:'text/html',body:'<!doctype html><title>Fictional forced migration fixture</title>'
   }));

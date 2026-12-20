@@ -33,7 +33,7 @@ test('Index shellはinline script/styleを持たず外部assetへ分離する',(
   assert.match(boot,/fetch\('\.\/Index\.html\?insight_probe='/);
   assert.match(loader,/fetch\('\.\/insight_shell_loader_v1\.js\?insight_manifest_probe='/);
   assert.match(loader,/document\.open\(\);document\.write\(html\);document\.close\(\)/);
-  assert.match(loader,/fetch\('\.\/insight_payload_source_v1\.html\?v=20261210-print-contrast-1'/);
+  assert.match(loader,/fetch\('\.\/insight_payload_source_v1\.html\?v=20261219-hourly-dialog-1'/);
   assert.doesNotMatch(index+loader,/pako|insight_payload_v1_part0/);
   assert.match(css,/#loading\{/);
 });
@@ -45,7 +45,7 @@ test('canonical payloadはinline script/styleを持たず外部assetを順序固
   const aiPresentation=read('insight_ai_presentation_v1.js');
   const readability=read('insight_readability_v1.js');
   const css=read('insight_payload_core_v1.css');
-  assert.match(payload,/insight_payload_core_v1\.css\?v=20261210-print-contrast-1/);
+  assert.match(payload,/insight_payload_core_v1\.css\?v=20261219-hourly-dialog-1/);
   assert.match(payload,/insight_payload_core_v1\.js\?v=20261204-store-menu-dismiss-2/);
   assert.doesNotMatch(core,/label\.style\.color/);
   assert.doesNotMatch(core,/msg\.style\.display/);
@@ -886,7 +886,7 @@ test('時間帯別客数は日報客数と分離して日付別24時間データ
   const index=readShell();
   const hourly=read('insight_hourly_customers_v1.js');
   assert.doesNotMatch(index,/insight_bootstrap_patches_v1\.js|InsightBootstrapPatches/);
-  assert.match(index,/insight_hourly_customers_v1\.js\?v=20261125-input-backup-1/);
+  assert.match(index,/insight_hourly_customers_v1\.js\?v=20261219-hourly-dialog-1/);
   assert.ok(index.indexOf('insight_events_v1.js')<index.indexOf('insight_hourly_customers_v1.js'));
   assert.ok(index.indexOf('insight_hourly_customers_v1.js')<index.indexOf('insight_event_results_v1.js'));
   assert.match(hourly,/hourlyCustomers/);

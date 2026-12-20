@@ -107,3 +107,32 @@ test('FICTIONAL missing observer preserves existing hourly save and exposes UNAV
   expect(output.value).toBe(41);
   expect(output.state.state).toBe('UNAVAILABLE');
 });
+
+test('FICTIONAL hourly header shows one live summary above the grid; cancel and Escape discard edits',async({page})=>{
+  await openHourly(page);
+  const saved=await page.evaluate(()=>localStorage.getItem('insight_v11'));
+  for(const width of [1194,320]){
+    await page.setViewportSize({width,height:834});
+    const dialog=await openDialog(page);
+    await expect(dialog.getByRole('button')).toHaveText(['キャンセル','保存する']);
+    const summary=dialog.locator('header .hourly-dialog-summary');
+    await expect(dialog.locator('.hourly-dialog-summary')).toHaveCount(1);
+    await expect(summary.locator('strong')).toHaveText(['入力 0/24','合計 0人']);
+    await dialog.locator('input[data-hour="0"]').fill('17');
+    await dialog.locator('input[data-hour="1"]').fill('0');
+    await expect(summary.locator('strong')).toHaveText(['入力 2/24','合計 17人']);
+    const bounds=await dialog.evaluate(d=>{
+      const rect=s=>d.querySelector(s).getBoundingClientRect();
+      const title=rect('h2'),stats=rect('.hourly-dialog-summary'),header=rect('header');
+      return {gap:rect('.hourly-input-group').top-header.bottom,right:stats.left>=title.right,
+        below:stats.top>=title.bottom,overflow:d.scrollWidth-d.clientWidth};
+    });
+    expect(bounds.gap).toBeGreaterThanOrEqual(16);
+    expect(width===1194?bounds.right:bounds.below).toBe(true);
+    expect(bounds.overflow).toBeLessThanOrEqual(1);
+    if(width===1194)await dialog.getByRole('button',{name:'キャンセル'}).click();
+    else await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    expect(await page.evaluate(()=>localStorage.getItem('insight_v11'))).toBe(saved);
+  }
+});
