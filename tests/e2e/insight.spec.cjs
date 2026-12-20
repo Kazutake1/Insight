@@ -652,7 +652,8 @@ test('STEP17の文字階層をダッシュボード・入力・販売数・分�
   expect(salesType).toEqual({title:'15px',label:'13px',value:'20px',note:'12px',dailyAverage:'12.5px',table:'13px',control:'13px'});
 
   await page.locator('#nav3').click();
-  await expect(page.locator('#aiInputAnalysisCards #ikyRow .iky-card')).toBeVisible();
+  await expect(page.locator('#aiInputAnalysisCards #ikyRow').getByRole('region',{name:'前年同月比較',exact:true})).toBeVisible();
+  await expect(page.locator('#aiInputAnalysisCards #ikyRow').getByRole('table',{name:'曜日別平均',exact:true})).toBeVisible();
   const customerType=await page.evaluate(()=>({
     title:getComputedStyle(document.querySelector('#aiInputAnalysisCards #ikyRow .iky-title')).fontSize,
     label:getComputedStyle(document.querySelector('#aiInputAnalysisCards #ikyRow .iky-stat')).fontSize,
