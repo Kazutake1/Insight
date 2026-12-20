@@ -407,7 +407,7 @@ test('小さな変化を変化なしとは表示せず、全件の差と率を�
   expect(errors).toEqual([]);
 });
 
-test('iPhone幅で容量超過でも保存済みの候補を表示し、集計上限を説明する',async({page})=>{
+test('iPhone幅で保存全体が上限超過でも、選択範囲から報告する',async({page})=>{
   await page.setViewportSize({width:390,height:844});
   const snapshot=reportFixture();
   snapshot.stores.store_b.fixturePadding='架'.repeat(2000001);
@@ -415,9 +415,8 @@ test('iPhone幅で容量超過でも保存済みの候補を表示し、集計�
   const before=await page.evaluate(()=>localStorage.getItem('insight_v11'));
   const requests=[];page.on('request',req=>requests.push(req.url()));
   await open(page);await conditions(page);
-  await page.locator('#insightReportGenerate').click();
-  await expect(page.locator('#insightReportStatus')).toContainText('集計上限');
-  await expect(page.locator('#insightReportText')).toBeEmpty();
+  await generate(page);
+  await expect(page.locator('#insightReportText')).toContainText('80000円');
   expect(await page.evaluate(()=>localStorage.getItem('insight_v11'))).toBe(before);
   expect(requests).toEqual([]);
 });

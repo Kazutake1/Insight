@@ -376,3 +376,32 @@ test('rendered summary preserves every nonselected fact and condition gap in the
   assert.ok(summary.includes('保存値の単純差を含みます'));
   assert.doesNotMatch(summary,/売上の同条件比較は保留/);
 });
+
+
+test('large report source is scoped without changing results or historical evidence',()=>{
+  const source=fs.readFileSync(path.join(root,'insight_report_preview_v1.js'),'utf8');
+  const scope=source.split('// report-scope:start')[1].split('// report-scope:end')[0];
+  const expand=vm.runInNewContext(scope+`
+function shift(d,n){return new Date(Date.parse(d+'T12:00:00Z')+n*86400000).toISOString().slice(0,10)};scopeSavedReportText`);
+  const baseline=calendarCapture({mutate(s){
+    s.stores.store_a.salesCounts['2026-09-01']=s.stores.store_a.salesCounts['2026-09-28'];
+    s.eventManagement.events.push({id:'earlier',scope:'global',type:'sale',startDate:'2026-10-10',endDate:'2026-10-12'});
+  }});
+  const snapshot=JSON.parse(baseline.raw);
+  snapshot.stores.store_b.fixturePadding='架'.repeat(2000001);
+  snapshot.stores.store_a.data['2026']['10月'][18].memo='別'.repeat(100000);
+  const raw=JSON.stringify(snapshot),req=JSON.stringify(baseline.request);
+  const projected=expand(raw,req),selected=JSON.parse(projected);
+  assert.ok(projected.length<2000000);
+  assert.ok(selected.stores.store_a.salesCounts['2026-09-01'].food);
+  assert.equal(selected.stores.store_b.fixturePadding,undefined);
+  const host=api.createSavedHost({revision:'calendar-fixture',stores:[{id:'store_a',name:'架空店舗A'},{id:'store_b',name:'架空店舗B'}]});
+  const deps={source_revision:'calendar-fixture',calendar_book:baseline.selected.calendar,
+    resolver:(...args)=>require('../insight_trip_history_resolver_v1.js').resolveDate(...args)};
+  assert.equal(host.capture(()=>projected,()=>req,deps,{min_days:2}),true);
+  assert.equal(host.getState().text,baseline.text);
+  assert.deepEqual(host.getState().report,baseline.report);
+  assert.throws(()=>expand(raw.replace('{"schemaVersion":1','{"schemaVersion":1,"schemaVersion":1'),req),/duplicate_saved_key/);
+  snapshot.stores.store_a.data['2026']['10月'][18].weather='大'.repeat(2000001);
+  assert.throws(()=>expand(JSON.stringify(snapshot),req),/report_size_limit/);
+});

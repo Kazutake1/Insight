@@ -6,7 +6,7 @@ test.beforeEach(async({page})=>{
     if(!location.pathname.endsWith('-fixture'))return;
     window.__INSIGHT_SHELL_VERSION__=build;
     window.__INSIGHT_FEATURE_SIGNATURE__=features;
-  },{build:'20261219-hourly-dialog-build-226',features:'a2e9b572'});
+  },{build:'20261220-report-scope-build-227',features:'9c4750f5'});
   await page.route(/https:\/\/(www\.jma\.go\.jp|[^/]*api\.open-meteo\.com)\//,route=>route.abort());
 });
 // The fixture server uses HTTP; keep the rest of the shell's CSP in effect.
@@ -3561,8 +3561,8 @@ test('a fully restarted browser keeps the adopted revision and holds the legacy 
       const page=context.pages()[0]??await context.newPage();
       await page.goto(url);
       await page.evaluate(()=>{
-        window.__INSIGHT_SHELL_VERSION__='20261219-hourly-dialog-build-226';
-        window.__INSIGHT_FEATURE_SIGNATURE__='a2e9b572';
+        window.__INSIGHT_SHELL_VERSION__='20261220-report-scope-build-227';
+        window.__INSIGHT_FEATURE_SIGNATURE__='9c4750f5';
       });
       await page.addScriptTag({url:new URL('/insight_indexeddb_storage_v1.js',url).href});
       return {context,page};
@@ -3598,7 +3598,7 @@ async function openLegacyPwaFixture(page){
     contentType:'text/html',body:'<!doctype html><title>Fictional online migration page</title>'
   }));
   await page.route('**/tests/e2e/fixtures/Index.html?insight_migration_probe=*',route=>route.fulfill({
-    contentType:'text/html',body:'<!doctype html><meta name="insight-shell-version" content="20261219-hourly-dialog-build-226">'
+    contentType:'text/html',body:'<!doctype html><meta name="insight-shell-version" content="20261220-report-scope-build-227">'
   }));
   await page.goto(legacyPwaFixture);
   await page.addScriptTag({url:'/insight_indexeddb_storage_v1.js'});
@@ -3824,7 +3824,7 @@ test('cached legacy shell runs with its origin unavailable and adopted startup s
 });
 
 test('migration enforces the pinned environment before and after backup confirmation',async({page})=>{
-  const fixture='/forced-migration-gate-fixture',build='20261219-hourly-dialog-build-226';
+  const fixture='/forced-migration-gate-fixture',build='20261220-report-scope-build-227';
   await page.route('**'+fixture,route=>route.fulfill({
     contentType:'text/html',body:'<!doctype html><title>Fictional forced migration fixture</title>'
   }));
@@ -6400,14 +6400,16 @@ test('indexedDB report lists committed masters independently and explains an una
   await expect(category.locator('option')).toHaveCount(1);
 });
 
-test('indexedDB report retains options above the cap and rejects a concurrent revision',async({page})=>{
-  await openQuickInputPreview(page,{followMonthlyInputs:true,manageStoresAndYears:true,oversizedReport:true});
+test('indexedDB scopes an oversized source and rejects a concurrent revision',async({page})=>{
+  const seed=await openQuickInputPreview(page,{followMonthlyInputs:true,manageStoresAndYears:true,oversizedReport:true});
   await page.evaluate(()=>{window.InsightIndexedDBCandidateV1={isAdopted:()=>true};});
   const before=await committedInput(page);
   await page.locator('#insightReportOpen').click();
   await page.locator('#irp-category').selectOption(before.snapshot.salesCountManagement.categories[0].id);
+  for(const [id,value] of Object.entries({start:seed.iso,end:seed.iso,referenceStart:seed.year+'-06-11',referenceEnd:seed.year+'-06-11',quantityDay:seed.iso,quantityStart:seed.year+'-06-10',quantityEnd:seed.year+'-06-11'}))
+    await page.locator('#irp-'+id).fill(value);
   await page.locator('#insightReportGenerate').click();
-  await expect(page.locator('#insightReportStatus')).toContainText('集計上限');
+  await expect(page.locator('#insightReportText')).toContainText('47000円');
   expect(await committedInput(page)).toEqual(before);
   const changed=await page.evaluate(async()=>{
     const current=await InsightIndexedDBStorageV1.read();
