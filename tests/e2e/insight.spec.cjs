@@ -379,7 +379,7 @@ test('トップページは外部shellと機能manifestの最新版確認をno-s
   expect(source).not.toMatch(/style-src[^;]*'unsafe-inline'/);
   expect(boot).toContain("fetch('./Index.html?insight_probe='+Date.now(),{cache:'no-store'})");
   expect(loader).toContain("fetch('./insight_shell_loader_v1.js?insight_manifest_probe='+Date.now(),{cache:'no-store'})");
-  expect(loader).toContain("fetch('./insight_payload_source_v1.html?v=20261220-report-dialog-1',{cache:'no-store'})");
+  expect(loader).toContain("fetch('./insight_payload_source_v1.html?v=20261220-report-sidebar-font-1',{cache:'no-store'})");
   expect(loader).toContain('function featureSignature(entries)');
   expect(source).toContain('./vendor/chartjs-4.4.1/chart.umd.min.js?v=4.4.1');
   expect(source).not.toContain('https://cdnjs.cloudflare.com');
@@ -428,6 +428,8 @@ test('サイドバー下部は設定と実績報告を表示し管理項目は�
   await expect(sidebar.locator('#navSettings')).toBeVisible();
   await expect(sidebar.locator('button')).toHaveCount(2);
   await expect(sidebar.locator('#insightReportOpen')).toHaveText('実績報告');
+  const settingsFontSize=await sidebar.locator('#navSettings').evaluate(button=>getComputedStyle(button).fontSize);
+  await expect(sidebar.locator('#insightReportOpen')).toHaveCSS('font-size',settingsFontSize);
   await expect(sidebar.locator('#backupBtn')).toHaveCount(0);
   await expect(sidebar.locator('#darkModeBtn')).toHaveCount(0);
   await expect(sidebar.locator('#insightDataHealthButton')).toHaveCount(0);
