@@ -2,7 +2,7 @@
 (function(root){
   'use strict';
   if(root.InsightReportPreview||!root.document)return;
-  var doc=root.document,dialog,button,form,message,body,heading,host=null,sequence=0,tickets=new Map(),lastDay=null;
+  var doc=root.document,dialog,button,form,message,body,heading,result,resultTitle,resultSummary,details,host=null,sequence=0,tickets=new Map(),lastDay=null;
   var fields={},detailText='';
   // Reviewed public calendar from insight-ai-lab d732aa5; no runtime fetch.
   var CALENDAR_VERSION="cao-table-2026-2027-20261021-0b2cdf75cf19";
@@ -206,7 +206,7 @@
       if(!unit||![k.current.value,k.reference.value].every(function(v){return Number.isSafeInteger(v)&&v>=0;}))
         throw Error('invalid_recorded_total');
       var current=BigInt(k.current.value),reference=BigInt(k.reference.value),delta=current-reference;
-      rows.push({metric:k.metric,held:false,delta:delta,base:reference,text:names[k.metric]+'：当期'+current.toString()+unit+'／比較期間'+reference.toString()+unit+
+      rows.push({metric:k.metric,held:false,delta:delta,base:reference,rate:reference===0n?null:percent(delta,reference),text:names[k.metric]+'：当期'+current.toString()+unit+'／比較期間'+reference.toString()+unit+
         '。差 '+signed(delta)+unit+'（'+(delta<0n?'減少':delta>0n?'増加':'差なし')+'）、増減率 '+percent(delta,reference)+'。'});
     });
     return rows;
@@ -509,9 +509,68 @@
     if(s.pending||s.held||s.conflict)throw Error('report_storage_unstable');
     return s;
   }
+  function renderSummary(report,r){
+    const names={sales:'売上',customers:'客数',waste:'廃棄金額'};
+    const units={sales:'円',customers:'人',waste:'円'};
+    const metrics=['sales','customers','waste'];
+    const rows=recordedRows(report),cards=node('dl',undefined,'irp-metrics');
+    const format=(n,unit)=>n.toLocaleString('ja-JP')+unit;
+    const range=p=>p.start===p.end?p.start:p.start+'〜'+p.end;
+    function pair(parent,label,value){
+      const entry=node('div');entry.append(node('dt',label),node('dd',value));parent.append(entry);
+    }
+    for(const metric of metrics){
+      const row=rows.find(item=>item.metric===metric);
+      pair(cards,names[metric],row.held?'比較不可':row.rate??'算出不可');
+      if(!row.held&&row.rate===null)cards.lastElementChild.append(node('small','比較期間が0'));
+    }
+    const table=node('table',undefined,'irp-table');
+    table.append(node('caption','期間別の実績'));
+    const thead=node('thead'),tr=node('tr'),tbody=node('tbody');
+    for(const label of ['指標','対象期間','比較期間']){
+      const th=node('th',label);th.scope='col';tr.append(th);
+    }
+    thead.append(tr);table.append(thead,tbody);
+    for(const metric of metrics){
+      const k=report.kpis.find(item=>item.metric===metric);
+      const row=node('tr'),th=node('th',names[metric]);th.scope='row';row.append(th);
+      for(const v of [k.current,k.reference])
+        row.append(node('td',!v.unknown_zero&&v.value!==null?format(v.value,units[metric]):'未確定'));
+      tbody.append(row);
+    }
+    const quantities=node('section',undefined,'irp-result-quantities');
+    const categoryTitle=node('h4','カテゴリー別の販売数');
+    const categoryName=fields.category.selectedOptions[0].textContent;
+    const counts=node('dl',undefined,'irp-metrics irp-quantity-metrics');
+    const average=report.weekday.value;
+    let averageText='算出不可';
+    if(average){
+      const n=BigInt(average.numerator),d=BigInt(average.denominator);
+      if(d===1n)averageText=format(n,'個');
+      else{
+        // Match the detailed report's rounding to the nearest hundredth, ties to even.
+        let q=n*100n/d;
+        const rem=n*100n%d;
+        if(rem*2n>d||(rem*2n===d&&q%2n===1n))q++;
+        averageText='約'+(q/100n).toLocaleString('ja-JP')+'.'+String(q%100n).padStart(2,'0')+'個';
+      }
+    }
+    pair(counts,'日合計',report.daily.value===null?'未確定':format(report.daily.value,'個'));
+    counts.lastElementChild.append(node('small',r.quantity_day));
+    pair(counts,'通常平日の平均販売数',averageText);
+    counts.lastElementChild.append(node('small',range(r.quantity_reference)));
+    quantities.append(categoryTitle,node('p',categoryName,'irp-result-context'),counts);
+    resultSummary.append(node('p',report.store,'irp-result-context'),
+      node('p','保存値の増減率（条件差の調整なし）','irp-result-context'),cards,
+      node('p','対象：'+range(r.period)+' ／ 比較：'+range(r.reference),'irp-result-context'),table,quantities);
+  }
+  function resetResult(){
+    if(!result)return;
+    result.hidden=true;details.open=false;resultSummary.replaceChildren();
+  }
   function paint(){
     var state=host?host.getState():null;
-    if(!state||state.status!=='ready')detailText='';
+    if(!state||state.status!=='ready'){detailText='';resetResult();}
     var text=state&&state.status==='ready'?renderPreview(state.report,state.text):'';
     body.textContent=text+(text&&detailText?'\n'+detailText:'');
   }
@@ -523,7 +582,7 @@
     if(heading)heading.textContent='';
     if(message&&dialog&&dialog.open)message.textContent=text||'内容が変わりました。条件を確認して生成し直してください。';
   }
-  function clearHost(){sourceRequest++;adoptedSource=null;detailText='';if(host)host.close();host=null;tickets.clear();if(body)body.textContent='';if(heading)heading.textContent='';}
+  function clearHost(){sourceRequest++;adoptedSource=null;detailText='';if(host)host.close();host=null;tickets.clear();if(body)body.textContent='';if(heading)heading.textContent='';resetResult();}
   function addGroup(id,label){
     var group=node('section',undefined,'irp-group'),title=node('h3',label);
     title.id='irp-group-'+id;group.setAttribute('role','group');group.setAttribute('aria-labelledby',title.id);
@@ -619,7 +678,11 @@
       paint();
       heading.textContent=fields.category.options[fields.category.selectedIndex].textContent+' ／ 取得日時：'+
         new Date().toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'});
-      message.textContent='保存済みの値から作成しました。本文末尾に「保存値の単純比較」と条件の注意点を表示しています。';
+      renderSummary(capturedState.report,JSON.parse(captured));
+      result.hidden=false;
+      message.textContent='';
+      dialog.scrollTop=0;
+      resultTitle.focus({preventScroll:true});
     }catch(error){
       invalidate(reason(error));
     }finally{paint();}
@@ -681,7 +744,14 @@
     message=node('p','','irp-message');message.id='insightReportStatus';message.setAttribute('role','status');
     heading=node('p','','irp-note');heading.id='insightReportCapturedAt';
     body=node('pre','','irp-output');body.id='insightReportText';
-    dialog.append(top,note,form,message,heading,body);doc.body.append(dialog);
+    result=node('section',undefined,'irp-result');result.id='insightReportResult';result.hidden=true;
+    resultTitle=node('h3','結果');resultTitle.id='irp-result-title';resultTitle.tabIndex=-1;
+    result.setAttribute('aria-labelledby',resultTitle.id);
+    resultSummary=node('div');
+    details=node('details',undefined,'irp-details');
+    details.append(node('summary','詳細'),heading,body);
+    result.append(resultTitle,resultSummary,details);
+    dialog.append(top,result,note,form,message);doc.body.append(dialog);
     dialog.addEventListener('close',clearHost);dialog.addEventListener('cancel',clearHost);
     function outside(event){if(dialog.open&&!dialog.contains(event.target)&&event.target!==button)invalidate();}
     ['pointerdown','input','change','click'].forEach(function(type){doc.addEventListener(type,outside,true);});

@@ -25,3 +25,22 @@
 .irp-output{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.9 -apple-system,BlinkMacSystemFont,'Noto Sans JP',sans-serif;margin:20px 0 0}
 .irp-output:empty{display:none}
 @media(max-width:600px){.irp-dialog{padding:18px}.irp-group{grid-template-columns:minmax(0,1fr)}}
+
+.irp-result:not([hidden]){margin:0 0 24px;padding-bottom:20px;border-bottom:1px solid var(--border)}
+.irp-result:not([hidden])~.irp-note,.irp-result:not([hidden])~.irp-message:empty{display:none}
+.irp-result h3,.irp-result h4{font-size:15px;margin:0 0 6px}
+.irp-result-context{margin:0 0 8px;font-size:12px;overflow-wrap:anywhere}
+.irp-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 16px}
+.irp-metrics>div{min-width:0;padding:8px 10px;border-radius:8px;background:var(--surface2);overflow-wrap:anywhere}
+.irp-metrics dt{font-size:12px}
+.irp-metrics dd{margin:2px 0;font-size:clamp(16px,3vw,23px);font-variant-numeric:tabular-nums;font-weight:700}
+.irp-metrics small{display:block;font-size:11px}
+.irp-quantity-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+.irp-table{width:100%;border-collapse:collapse;table-layout:fixed;font-variant-numeric:tabular-nums}
+.irp-table caption{text-align:left;font-weight:700;margin-bottom:4px}
+.irp-table th,.irp-table td{padding:6px 4px;border-bottom:1px solid var(--border);overflow-wrap:anywhere}
+.irp-table th:first-child{text-align:left;width:25%}
+.irp-table th:not(:first-child),.irp-table td{text-align:right}
+.irp-result-quantities{margin-top:20px}
+.irp-details summary{display:list-item;min-height:44px;line-height:44px;cursor:pointer}
+.irp-details summary:focus-visible{outline:2px solid var(--text3);outline-offset:2px}
