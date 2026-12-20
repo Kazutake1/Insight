@@ -318,6 +318,7 @@
     var monthLabel=document.getElementById('aiInputAnalysisMonth');
     var label='入力ページの集計　'+year+'年'+month;
     if(monthLabel.textContent!==label)monthLabel.textContent=label;
+    if(open&&config[0]==='kyaku')window.InsightAIPageComments?.renderCustomerWeekdays(row);
     if(open&&config[0]==='haiki')window.InsightWasteInsights.drawPendingDonut();
   }
 
@@ -443,7 +444,7 @@
   });
 
   if(window.InsightHooks){
-    ['input:table:after','quick:render:after','dashboard:refresh:after'].forEach(function(event){
+    ['input:table:after','input:save:after','quick:render:after','dashboard:refresh:after'].forEach(function(event){
       window.InsightHooks.on(event,'ai-input-analysis-cards',syncInputCards,60);
     });
   }

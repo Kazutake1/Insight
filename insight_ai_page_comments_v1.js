@@ -112,6 +112,41 @@
       return {day:DAYS[i],count:group.length,value:group.length?root.KPIEngine.calc(group)[key]/group.length:null};
     });
   }
+  function renderCustomerWeekdays(row){
+    var c=context('customers');
+    var values=weekday(c,rows(c),'customers');
+    var card=row.querySelector('#ikyWeekdays');
+    if(!card){
+      card=document.createElement('section');
+      card.id='ikyWeekdays';card.className='iky-card';
+      row.appendChild(card);
+    }
+    var key=JSON.stringify(values);
+    if(card.dataset.weekdays===key)return;
+    var table=document.createElement('table');
+    table.className='iwc-weekday-table';
+    table.createCaption().textContent='曜日別平均';
+    var head=table.createTHead().insertRow(),body=table.createTBody();
+    var averages=body.insertRow(),counts=body.insertRow();
+    function th(row,label,scope,cls){
+      var cell=document.createElement('th');
+      cell.scope=scope;cell.textContent=label;
+      if(cls)cell.className=cls;
+      row.appendChild(cell);
+    }
+    th(head,'項目','col');
+    th(averages,'平均客数','row');
+    th(counts,'集計日数','row');
+    [1,2,3,4,5,6,0].forEach(function(i){
+      var value=values[i];
+      th(head,value.day,'col',i===0?'iwc-sunday':i===6?'iwc-saturday':'');
+      var avg=averages.insertCell();
+      avg.textContent=value.value===null?'—':amount(value.value)+'人';
+      if(value.value===null)avg.setAttribute('aria-label','データなし');
+      counts.insertCell().textContent=value.count+'日';
+    });
+    card.replaceChildren(table);card.dataset.weekdays=key;
+  }
   function trends(p,c,list,key,label,format){
     var dailyRows=metricRows(list,key).map(function(r,i){return {row:r,day:dayOf(r,i),value:root.KPIEngine.calc([r])[key]};});
     if(dailyRows.length){
@@ -787,6 +822,6 @@
       return false;
     },1);
   }
-  root.InsightAIPageComments={mode:mode,analysisPeriod:analysisPeriod,build:build,weeklyPanel:weeklyPanel,monthlyPanel:monthlyPanel,historyPanel:historyPanel,renderSalesCountCards:renderSalesCountCards};
+  root.InsightAIPageComments={mode:mode,analysisPeriod:analysisPeriod,build:build,weeklyPanel:weeklyPanel,monthlyPanel:monthlyPanel,historyPanel:historyPanel,renderSalesCountCards:renderSalesCountCards,renderCustomerWeekdays:renderCustomerWeekdays};
   if(document.readyState==='complete')install();else root.addEventListener('load',install,{once:true});
 })(window);
