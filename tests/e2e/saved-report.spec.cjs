@@ -458,3 +458,33 @@ test('店舗名やカテゴリー名の変更後は古い候補で報告を生�
   await expect(page.locator('#insightReportStatus')).toContainText('登録内容が変わりました');
   await expect(page.locator('#insightReportText')).toBeEmpty();
 });
+
+test('実績報告は狭幅でも増減率と実績を先に表示し、文章は詳細に収める',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  const errors=await boot(page,confirmedHistoryFixture());
+  await open(page);
+  const result=page.locator('#insightReportResult');
+  await expect(result).toBeHidden();
+  await conditions(page);
+  await generate(page);
+  await expect(result).toBeVisible();
+  await expect(result.getByRole('heading',{name:'結果',exact:true})).toBeFocused();
+  await expect(result.locator('.irp-metrics dd')).toHaveText(['-20%','-20%','比較不可','0個','15個']);
+  const table=result.getByRole('table',{name:'期間別の実績'});
+  await expect(table.getByRole('row').filter({hasText:'売上'}).getByRole('cell')).toHaveText(['80,000円','100,000円']);
+  await expect(table.getByRole('row').filter({hasText:'廃棄金額'}).getByRole('cell')).toHaveText(['未確定','3,000円']);
+  await expect(result.getByText('架空米飯',{exact:true})).toBeVisible();
+  await expect(result.getByText('保存値の増減率（条件差の調整なし）')).toBeVisible();
+  const details=result.locator('details');
+  await expect(details).toHaveJSProperty('open',false);
+  await expect(result.locator('pre')).toBeHidden();
+  expect(await result.evaluate(node=>node.scrollWidth<=node.clientWidth+1)).toBe(true);
+  await details.locator('summary').press('Enter');
+  await expect(details).toHaveJSProperty('open',true);
+  await expect(result.locator('pre')).toBeVisible();
+  await page.locator('#irp-store').selectOption('store_b');
+  await expect(result).toBeHidden();
+  await expect(details).toHaveJSProperty('open',false);
+  await expect(result.locator('.irp-metrics dd')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
