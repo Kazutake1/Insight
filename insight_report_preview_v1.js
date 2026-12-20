@@ -672,8 +672,8 @@
     addField(totals,'start','対象期間・開始','date');addField(totals,'end','対象期間・終了','date');
     addField(totals,'referenceStart','比較期間・開始','date');addField(totals,'referenceEnd','比較期間・終了','date');
     var quantities=addGroup('quantities','カテゴリー別の販売数');
-    addField(quantities,'category','販売数のカテゴリー','select');addField(quantities,'quantityDay','日合計の対象日','date');
-    addField(quantities,'quantityStart','参考平日平均の期間・開始','date');addField(quantities,'quantityEnd','参考平日平均の期間・終了','date');
+    addField(quantities,'category','販売数のカテゴリー','select');addField(quantities,'quantityDay','参照する日付','date');
+    addField(quantities,'quantityStart','通常平日の平均販売数・開始日','date');addField(quantities,'quantityEnd','通常平日の平均販売数・終了日','date');
     var actions=node('div',undefined,'irp-actions'),submit=node('button','報告を生成');
     submit.id='insightReportGenerate';submit.type='submit';actions.append(submit);form.append(actions);
     form.addEventListener('submit',function(e){e.preventDefault();generate();});

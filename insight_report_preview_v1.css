@@ -1,3 +1,6 @@
+/* Match the main sidebar labels without changing the report dialog. */
+#sidebar #insightReportOpen{font-size:13.5px}
+
 /* Saved-report controls follow the existing event dialog's theme and shape.
    Keep these rules scoped: report layout must not change other dialogs. */
 .irp-dialog{position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(820px,calc(100vw - 32px));max-height:88vh;padding:24px;border:1px solid var(--border);border-radius:18px;background:var(--surface);color:var(--text);font:12px/1.55 -apple-system,BlinkMacSystemFont,'Noto Sans JP',sans-serif;box-shadow:0 12px 40px #0003;overflow:auto}
