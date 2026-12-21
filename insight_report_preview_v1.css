@@ -27,6 +27,7 @@
 @media(max-width:600px){.irp-dialog{padding:18px}.irp-group{grid-template-columns:minmax(0,1fr)}}
 
 .irp-result:not([hidden]){margin:0 0 24px;padding-bottom:20px;border-bottom:1px solid var(--border)}
+.irp-message:empty{margin:0}
 .irp-result:not([hidden])~.irp-note,.irp-result:not([hidden])~.irp-message:empty{display:none}
 .irp-result h3,.irp-result h4{font-size:15px;margin:0 0 6px}
 .irp-result-context{margin:0 0 8px;font-size:12px;overflow-wrap:anywhere}
