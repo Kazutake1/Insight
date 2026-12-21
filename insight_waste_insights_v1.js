@@ -14,7 +14,7 @@
     (rows||[]).forEach(function(row){cats().forEach(function(cat,i){totals[i]+=number(row&&row.haiki&&row.haiki[cat]);});});
     return totals;
   }
-  window.InsightWasteInsights={sumCategories:sums, summarize, refreshBreakdown, drawPendingDonut};
+  window.InsightWasteInsights={sumCategories:sums, summarize, refreshBreakdown, drawPendingDonut, updateDonutTheme};
 
   function context(){
     var year=String(editYear.haiki||''),month=editMonth.haiki||'',previousYear=String(Number(year)-1);
@@ -44,12 +44,30 @@
       line.append(dot,name,value);root.appendChild(line);
     });
   }
+  function donutTheme(canvas){
+    if(!canvas.closest('#aiAnalysisPanel')||!document.documentElement.classList.contains('dark')){
+      return {slice:'#fff',backgroundColor:'#fff',titleColor:'#111',bodyColor:'#666',borderColor:'#e8e8e8'};
+    }
+    var css=getComputedStyle(canvas);
+    return {slice:css.getPropertyValue('--surface').trim(),backgroundColor:css.getPropertyValue('--surface3').trim(),
+      titleColor:css.getPropertyValue('--text').trim(),bodyColor:css.getPropertyValue('--text2').trim(),
+      borderColor:css.getPropertyValue('--border').trim()};
+  }
+  function updateDonutTheme(){
+    if(!chart)return;
+    var colors=donutTheme(chart.canvas),slice=colors.slice;
+    delete colors.slice;
+    chart.data.datasets[0].borderColor=slice;
+    Object.assign(chart.options.plugins.tooltip,colors);
+    chart.update('none');
+  }
   function graph(c){
     var canvas=document.getElementById('iwcDonut');if(!canvas||typeof Chart==='undefined')return;
     if(chart){chart.destroy();chart=null;}
+    var theme=donutTheme(canvas);
     chart=new Chart(canvas,{type:'doughnut',
-      data:{labels:cats(),datasets:[{data:c.values,backgroundColor:colors(),borderColor:'#fff',borderWidth:2,hoverOffset:4}]},
-      options:{responsive:true,maintainAspectRatio:false,cutout:'68%',animation:{duration:300,animateRotate:true,animateScale:false},plugins:{legend:{display:false},tooltip:{backgroundColor:'#fff',titleColor:'#111',bodyColor:'#666',borderColor:'#e8e8e8',borderWidth:1,padding:7,
+      data:{labels:cats(),datasets:[{data:c.values,backgroundColor:colors(),borderColor:theme.slice,borderWidth:2,hoverOffset:4}]},
+      options:{responsive:true,maintainAspectRatio:false,cutout:'68%',animation:{duration:300,animateRotate:true,animateScale:false},plugins:{legend:{display:false},tooltip:{backgroundColor:theme.backgroundColor,titleColor:theme.titleColor,bodyColor:theme.bodyColor,borderColor:theme.borderColor,borderWidth:1,padding:7,
         callbacks:{label:function(t){var total=t.chart.data.datasets[0].data.reduce(function(a,b){return a+b;},0);return t.label+': '+yen(t.parsed)+' ('+(total?t.parsed/total*100:0).toFixed(1)+'%)';}}}}}
     });
   }
