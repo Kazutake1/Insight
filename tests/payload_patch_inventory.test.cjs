@@ -33,7 +33,7 @@ test('Index shellはinline script/styleを持たず外部assetへ分離する',(
   assert.match(boot,/fetch\('\.\/Index\.html\?insight_probe='/);
   assert.match(loader,/fetch\('\.\/insight_shell_loader_v1\.js\?insight_manifest_probe='/);
   assert.match(loader,/document\.open\(\);document\.write\(html\);document\.close\(\)/);
-  assert.match(loader,/fetch\('\.\/insight_payload_source_v1\.html\?v=20261221-report-errors-1'/);
+  assert.match(loader,/fetch\('\.\/insight_payload_source_v1\.html\?v=20261221-dashboard-kpi-ink-1'/);
   assert.doesNotMatch(index+loader,/pako|insight_payload_v1_part0/);
   assert.match(css,/#loading\{/);
 });
@@ -45,7 +45,7 @@ test('canonical payloadはinline script/styleを持たず外部assetを順序固
   const aiPresentation=read('insight_ai_presentation_v1.js');
   const readability=read('insight_readability_v1.js');
   const css=read('insight_payload_core_v1.css');
-  assert.match(payload,/insight_payload_core_v1\.css\?v=20261220-customer-weekday-1/);
+  assert.match(payload,/insight_payload_core_v1\.css\?v=20261221-dashboard-kpi-ink-1/);
   assert.match(payload,/insight_payload_core_v1\.js\?v=20261204-store-menu-dismiss-2/);
   assert.doesNotMatch(core,/label\.style\.color/);
   assert.doesNotMatch(core,/msg\.style\.display/);
@@ -330,7 +330,7 @@ test('ダッシュボードKPIカードは補助月表示を削除し年比ラ�
   assert.doesNotMatch(core,/class="kpi-value" style="color:/);
   assert.match(core,/const valueState=yoyVal&&!yoyVal\.up&&m\.up\?" insight-kpi-value-alert":" insight-kpi-value-normal";/);
   assert.match(core,/<div class="kpi-value\$\{valueState\}">\$\{m\.short\(avgNow\)\}<\/div>/);
-  assert.match(css,/#pageDash \.kpi-value\.insight-kpi-value-normal\{color:#1a1a1a\}/);
+  assert.match(css,/#pageDash \.kpi-value\.insight-kpi-value-normal\{color:var\(--text\)\}/);
   assert.match(css,/#pageDash \.kpi-value\.insight-kpi-value-alert\{color:#dc2626\}/);
   assert.match(sync,/box\.append\(badge,prev\);card\.appendChild\(box\)/);
   assert.match(sync,/prev\.textContent=String\(compareYear\)\+'年比'/);

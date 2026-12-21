@@ -218,7 +218,7 @@ test('dark KPI rules rely on the same themed variables as the base cards',()=>{
     '.kpi-value{font-size:19px;font-weight:800;color:var(--text);letter-spacing:-0.02em;margin-bottom:5px;}',
     '.kpi-prev{font-size:10px;color:var(--text4);}',
     '#pageDash .kpi-card{height:110px!important;min-height:110px!important;max-height:110px!important;',
-    '#pageDash .kpi-value.insight-kpi-value-normal{color:#1a1a1a}',
+    '#pageDash .kpi-value.insight-kpi-value-normal{color:var(--text)}',
     '#pageDash .kpi-value.insight-kpi-value-alert{color:#dc2626}'
   ];
   for(const rule of preserved)assert.ok(css.includes(rule),'preserve the active KPI layout and color: '+rule.slice(0,65));
