@@ -691,7 +691,7 @@
       case 'report_capture_rejected':return '保存データを集計できませんでした。詳しい原因は特定できませんでした。';
       case 'report_catalog_changed':return '店舗またはカテゴリーの登録内容が変わりました。報告を開き直して選択してください。';
       case 'report_size_limit':return '報告を生成できません。選択範囲のデータが集計上限（200万文字相当）を超えています。期間を短くしてください。';
-      case 'report_source_limit':return '保存データ全体が読み取り上限を超えているため、定型報告を作成できません。';
+      case 'report_source_limit':return '保存データ全体が読み取り上限を超えているため、実績報告を生成できません。';
       case 'report_storage_unstable':return '保存中、保留中、または別の更新があるため報告を生成できません。保存状態を確認してください。';
       case 'report_storage_unavailable':return '保存済みの確定版を取得できません。保存状態を確認し、報告を開き直してください。';
       default:return '報告を生成できませんでした。原因は特定できませんでした。';
@@ -764,7 +764,7 @@
       fields.start.value=today;fields.end.value=today;
       fields.referenceStart.value=shift(today,-7);fields.referenceEnd.value=shift(today,-7);
       fields.quantityDay.value=today;fields.quantityStart.value=shift(today,-28);fields.quantityEnd.value=shift(today,-1);
-      message.textContent='店舗・期間・カテゴリーを確認して生成してください。未保存の入力は含みません。';
+      message.textContent='';
     }catch(error){clearHost();message.textContent=reason(error);}
   }
   function onStorageUpdate(event){

@@ -76,6 +76,8 @@ test('保存済み報告の条件を店舗全体と販売数に分け、狭幅�
   await expect(page.getByRole('button',{name:'実績報告',exact:true})).toBeVisible();
   await open(page);
   const dialog=page.getByRole('dialog',{name:'実績報告',exact:true});
+  await expect(dialog.getByText('未保存の入力は含めず',{exact:false})).toHaveCount(1);
+  await expect(dialog.locator('#insightReportStatus')).toBeEmpty();
   const totals=dialog.getByRole('group',{name:'店舗全体の実績比較'});
   const quantities=dialog.getByRole('group',{name:'カテゴリー別の販売数'});
   await expect(totals.getByRole('combobox',{name:'対象店舗',exact:true})).toBeVisible();
