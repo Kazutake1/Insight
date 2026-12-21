@@ -2362,3 +2362,30 @@ body.ai-analysis-open #main{margin-right:0!important}
     #scPrintSheet>.sc-print-a4-portrait .sc-print-five-rows{block-size:calc(100vh - 3mm)}
   }
 }
+
+/* The workspace has its own light palette; inherit the app palette on dark screens. */
+@media screen {
+  .dark .ai-analysis-panel.ai-analysis-workspace{
+    --surface:inherit;--surface2:inherit;--border:inherit;
+    --text:inherit;--text2:inherit;--text3:inherit;--text4:var(--text3);
+    --navy:var(--text);--danger:#fca5a5;--success:#86efac;
+    background:var(--bg)!important;color:var(--text)!important;
+    border-color:var(--border)!important;box-shadow:0 18px 54px var(--shadow)!important
+  }
+  .dark .ai-analysis-workspace :is(.ai-workspace-header,.ai-workspace-right,.ai-workspace-close,
+      .ai-history-toolbar,.ai-history-period-btn){background:var(--surface)}
+  .dark .ai-analysis-workspace .ai-workspace-main{background:var(--bg)}
+  .dark .ai-analysis-workspace .ai-analysis-card{background:var(--surface)!important}
+  .dark .ai-analysis-workspace :is(.ai-workspace-period-tabs,.ai-history-modes,.ai-insight-item,
+      .ai-insight-state,.ai-analysis-question-input,.ai-analysis-question-answer){background:var(--surface2)}
+  .dark .ai-analysis-workspace .ai-history-period-btn.active{background:var(--surface3)}
+  .dark .ai-analysis-workspace :is(.ai-workspace-period-btn.active,.ai-history-mode-btn.active,
+      .ai-analysis-question-send){background:var(--text);color:#111}
+  .dark .ai-analysis-workspace .ai-analysis-question-input::placeholder{color:var(--text3);opacity:1}
+  .dark .ai-analysis-workspace .ai-analysis-question-input:focus{background:var(--surface3);border-color:var(--text3)}
+  .dark .ai-analysis-workspace :is(button,textarea):focus-visible{outline:2px solid var(--text);outline-offset:2px}
+  .dark #aiInputAnalysisCards :is(#issRow .iss-stat strong.down,#ikyRow .iky-stat strong:is(.up,.down),#iwcRow .iwc-total strong,
+      #iwcRow .iwc-kpi-value.up,#iwcRow .iwc-rank-value.up,.iwc-weekday-table .iwc-sunday){color:var(--danger)}
+  .dark #aiInputAnalysisCards :is(#issRow .iss-stat strong.up,#iwcRow .iwc-kpi-value.down){color:var(--success)}
+  .dark #aiInputAnalysisCards .iwc-weekday-table .iwc-saturday{color:#93c5fd}
+}

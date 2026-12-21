@@ -49,6 +49,15 @@ for(const dark of [false,true]){
     await expect(page.locator('#salesWdChart')).toBeVisible();
     await expect(page.locator('#pageSales #issRow')).toHaveCount(0);
     await open();
+    const panel=page.locator('#aiAnalysisPanel');
+    const background=dark?'rgb(37, 27, 38)':'rgb(244, 246, 248)';
+    const surface=dark?'rgb(47, 41, 66)':'rgb(255, 255, 255)';
+    await expect(panel).toHaveCSS('background-color',background);
+    for(const selector of ['.ai-workspace-header','.ai-workspace-right','.ai-workspace-close','.ai-analysis-card:visible']){
+      await expect(panel.locator(selector).first()).toHaveCSS('background-color',surface);
+    }
+    await expect(panel.locator('.ai-workspace-title')).toHaveCSS('color',dark?'rgb(226, 226, 234)':'rgb(22, 40, 63)');
+    await expect(panel.locator('.ai-workspace-period-btn.active')).toHaveCSS('color',dark?'rgb(17, 17, 17)':'rgb(255, 255, 255)');
     await expect(month).toHaveText('入力ページの集計　2026年2月');
     await expect(host.locator('#issYoy')).toHaveText('+100.0%');
     await expect(host.locator('#issRow')).toBeInViewport();
@@ -73,6 +82,7 @@ for(const dark of [false,true]){
     await selectPeriod('履歴');
     await expect(host).toBeHidden();
     await expect(page.locator('#aiHistoryToolbar')).toBeVisible();
+    await expect(page.locator('#aiHistoryToolbar')).toHaveCSS('background-color',surface);
     await selectPeriod('今月');
 
     await page.locator('#nav3').click();
@@ -112,6 +122,25 @@ for(const dark of [false,true]){
     await expect(host.locator('#iwcRow')).toBeVisible();
     const donut=host.locator('#iwcDonut');
     await expect.poll(()=>donut.evaluate(canvas=>Chart.getChart(canvas)?.width??0)).toBeGreaterThan(0);
+    const donutColors=()=>donut.evaluate(canvas=>{
+      const chart=Chart.getChart(canvas),tooltip=chart.options.plugins.tooltip;
+      return [chart.data.datasets[0].borderColor,tooltip.backgroundColor,tooltip.titleColor];
+    });
+    const darkDonut=['#2f2942','#3b324c','#e2e2ea'],lightDonut=['#fff','#fff','#111'];
+    await expect.poll(donutColors).toEqual(dark?darkDonut:lightDonut);
+    // Switch using the app's actual theme control while the analysis panel remains open.
+    const toggle=page.locator('label.insight-theme-switch');
+    await toggle.click();
+    await expect(panel).toHaveCSS('background-color',dark?'rgb(244, 246, 248)':'rgb(37, 27, 38)');
+    await expect.poll(donutColors).toEqual(dark?lightDonut:darkDonut);
+    await toggle.click();
+    await expect(panel).toHaveCSS('background-color',background);
+    await expect.poll(donutColors).toEqual(dark?darkDonut:lightDonut);
+    if(dark){
+      await page.emulateMedia({media:'print'});
+      await expect(panel).toHaveCSS('background-color','rgb(244, 246, 248)');
+      await page.emulateMedia({media:'screen'});
+    }
     const legend=host.locator('#iwcLegend');
     await expect(legend).toContainText('¥800');
     await expect(legend.locator('.donut-leg')).toHaveCount(8);

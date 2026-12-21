@@ -2890,6 +2890,7 @@ function toggleDarkMode(){
     });
     inst.update();
   });
+  window.InsightWasteInsights?.updateDonutTheme();
 }
 function applyDarkMode(isDark){
   if(isDark){
