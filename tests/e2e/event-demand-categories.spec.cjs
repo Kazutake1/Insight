@@ -807,3 +807,63 @@ test('特需入力はカテゴリー別の追加・管理とコンパクトな�
   expect(actual[0].prepared).toBe(2);expect(actual[0].sold).toBe(3);
   expect(errors).toEqual([]);
 });
+
+test('独立した単品別時間帯販売数を今日の入力から日別保存し9〜20時を初期表示する',async({page,browserName})=>{
+  const errors=[];page.on('pageerror',error=>errors.push(error.message));
+  if(browserName==='webkit')await page.route('**/Index.html*',async route=>{
+    const response=await route.fetch();await route.fulfill({response,body:(await response.text()).replace(/;?\s*upgrade-insecure-requests/g,'')});
+  });
+  await page.setViewportSize({width:1194,height:834});
+  await page.goto('/Index.html',{waitUntil:'domcontentloaded'});
+  await expect(page.locator('#nav0')).toBeVisible();await page.locator('#nav0').click();
+  const start=await page.evaluate(()=>InsightDateContext.getSelectedIso());
+  const end=new Date(Date.parse(start+'T12:00:00Z')+86400000).toISOString().slice(0,10);
+  await page.getByRole('button',{name:'＋イベントを追加'}).click();
+  const event=page.locator('dialog.ie-event-add');
+  await event.getByLabel('イベント種別').selectOption('special');
+  await event.getByLabel('開始日').fill(start);await event.getByLabel('終了日').fill(end);await event.getByLabel('終了日').dispatchEvent('change');
+  await event.getByLabel('催事名').fill('E2E単品別時間帯');
+  await event.getByRole('button',{name:'登録する'}).click();await expect(event).toHaveCount(0);
+  await page.getByRole('button',{name:/E2E単品別時間帯.*の時間帯別販売数/}).click();
+  const editor=page.locator('dialog.ie-hourly-demand-dialog');
+  await editor.getByRole('button',{name:'商品管理'}).click();
+  for(const name of ['架空商品A','架空商品B']){
+    await editor.getByLabel('追加する商品名').fill(name);
+    await editor.getByRole('button',{name:'＋商品を追加'}).click();
+  }
+  await editor.getByRole('button',{name:'戻る'}).click();
+  const picker=editor.getByLabel('時間帯別販売数の商品');
+  await picker.selectOption({label:'架空商品A'});
+  await editor.getByLabel('9時台の販売数',{exact:true}).fill('0');
+  await editor.getByLabel('20時台の販売数',{exact:true}).fill('12');
+  await editor.getByLabel('23時台の販売数',{exact:true}).fill('3');
+  await editor.getByRole('button',{name:end,exact:true}).click();
+  await expect(editor.getByLabel('20時台の販売数',{exact:true})).toHaveValue('');
+  await editor.getByLabel('20時台の販売数',{exact:true}).fill('4');
+  await editor.getByRole('button',{name:start,exact:true}).click();
+  await expect(editor.getByLabel('20時台の販売数',{exact:true})).toHaveValue('12');
+  await picker.selectOption({label:'架空商品B'});
+  await editor.getByLabel('9時台の販売数',{exact:true}).fill('1');
+  await editor.getByRole('button',{name:'保存する'}).click();
+  await expect(editor).toHaveCount(0);
+  await page.reload({waitUntil:'domcontentloaded'});
+  await expect(page.locator('#navEventResults')).toBeVisible();await page.locator('#navEventResults').click();
+  await page.locator('.er-kind-btn[data-kind="special"]').click();await page.locator('#erEvent').selectOption({label:'E2E単品別時間帯'});
+  await page.locator('.er-occurrence').first().click();
+  const section=page.locator('.er-hourly-demand-section'),scroller=section.locator('.er-hd-scroll'),rows=section.locator('tbody tr');
+  await expect(rows.locator('.er-hd-name')).toHaveText(['架空商品A','架空商品B']);
+  await expect(rows.locator('.er-hd-total')).toHaveText(['15','1']);
+  await expect(rows.first().locator('td[data-hour="9"]')).toHaveText('0');
+  await expect(rows.first().locator('td[data-hour="10"]')).toHaveText('—');
+  await expect(section.locator('button,input')).toHaveCount(0);
+  await expect.poll(()=>scroller.evaluate(el=>{
+    const h=el.querySelector('thead th[data-hour="9"]').getBoundingClientRect(),fixed=el.querySelector('thead .er-hd-total').getBoundingClientRect();
+    return Math.abs(h.left-fixed.right);
+  })).toBeLessThan(2);
+  const left=await rows.first().locator('.er-hd-name').evaluate(el=>el.getBoundingClientRect().left);
+  await scroller.evaluate(el=>{el.scrollLeft=el.scrollWidth;});
+  expect(Math.abs(await rows.first().locator('.er-hd-name').evaluate(el=>el.getBoundingClientRect().left)-left)).toBeLessThan(2);
+  await page.locator('.er-day-tab').nth(1).click();
+  await expect(rows.locator('.er-hd-total')).toHaveText(['4','—']);
+  expect(errors).toEqual([]);
+});

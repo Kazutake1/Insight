@@ -175,3 +175,14 @@ test('日別特需実績と従来の期間合計を混ぜず集計し、元デ�
   assert.equal(current.daily['2026-09-11'].sold,25);
   assert.equal(JSON.stringify(all),before);
 });
+
+test('催事実績の単品別時間帯販売数は選択開催記録の複製で、通常特需商品・KPIへ混ぜない',()=>{
+  const all=data(),event=all.stores.a.events.find(e=>e.id==='s1');
+  const hours=Array(24).fill(null);hours[9]=0;hours[20]=12;
+  event.hourlyDemandSales=[{id:'hourly1',name:'架空チキン',daily:{'2026-12-24':hours}}];
+  const result=results.collectSpecial(all,'a','クリスマス',analysis).occurrences[0];
+  assert.deepEqual(result.hourlyDemandSales,event.hourlyDemandSales);
+  assert.deepEqual(result.specialDemand,[]);
+  result.hourlyDemandSales[0].daily['2026-12-24'][20]=999;
+  assert.equal(event.hourlyDemandSales[0].daily['2026-12-24'][20],12);
+});

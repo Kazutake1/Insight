@@ -152,6 +152,7 @@
       note:event.snapshot&&event.snapshot.note||'',
       metrics:metrics,
       specialDemand:normalizeDemand(event.snapshot&&event.snapshot.specialDemand,event.startDate,event.endDate),
+      hourlyDemandSales:Array.isArray(event.hourlyDemandSales)?copy(event.hourlyDemandSales):[],
       resultCategoryIds:Array.isArray(event.snapshot&&event.snapshot.resultCategoryIds)?
         event.snapshot.resultCategoryIds.slice():null,
       days:days
@@ -192,6 +193,7 @@
     if(!root.InsightEvents||!root.InsightAnalysisContext||!root.InsightSalesCount||!root.InsightHourlyCustomers){setTimeout(init,0);return;}
     root.__insightEventResultsV3=true;
 
+    var hourlyDemandObserver=null;
     var doc=root.document,state={kind:'nearby',location:'',eventName:'',occurrenceId:'',selectedDate:''};
     function el(tag,label,cls){var node=doc.createElement(tag);if(label!==undefined)node.textContent=label;if(cls)node.className=cls;return node;}
     function currentStoreId(){return typeof allStores!=='undefined'&&allStores?allStores.current:null;}
@@ -496,6 +498,41 @@
       });
       return wrap;
     }
+    function hourlyDemandSalesSection(occurrence,date){
+      var products=occurrence.hourlyDemandSales||[];if(!products.length)return null;
+      var section=el('section',undefined,'er-section er-hourly-demand-section');section.append(el('h2','特需商品の時間帯別販売数'));
+      var scroll=el('div',undefined,'er-hd-scroll');scroll.tabIndex=0;scroll.setAttribute('role','region');scroll.setAttribute('aria-label','単品別時間帯販売数');
+      var table=el('table',undefined,'er-hd-table'),cols=el('colgroup');
+      cols.append(el('col',undefined,'er-hd-name-col'),el('col',undefined,'er-hd-total-col'));
+      for(var i=0;i<24;i++)cols.append(el('col',undefined,'er-hd-hour-col'));
+      table.append(cols);table.setAttribute('aria-label','特需商品の時間帯別販売数（個）');
+      var thead=el('thead'),header=el('tr');
+      function th(text,cls){var node=el('th',text,cls);node.scope='col';return node;}
+      header.append(th('商品名','er-hd-name'),th('合計','er-hd-total'));
+      for(var h=0;h<24;h++){var column=th(h+'時','er-hd-hour');column.dataset.hour=String(h);header.append(column);}
+      thead.append(header);table.append(thead);
+      var tbody=el('tbody');
+      products.forEach(function(item){
+        var day=root.InsightEvents.hourlyDemandDay(item,date),row=el('tr'),name=el('th',item.name,'er-hd-name');
+        name.scope='row';row.append(name,el('td',numberText(day.total,0),'er-hd-total'));
+        day.hours.forEach(function(value,hour){var cell=el('td',numberText(value,0),'er-hd-hour');cell.dataset.hour=String(hour);row.append(cell);});
+        tbody.append(row);
+      });
+      table.append(tbody);scroll.append(table);section.append(scroll);
+      var hourWidth=0;
+      function size(){
+        if(!scroll.isConnected||!scroll.clientWidth)return;
+        var oldStart=hourWidth?scroll.scrollLeft/hourWidth:9;
+        var next=header.children[2].getBoundingClientRect().width;
+        if(!next)return;
+        if(Math.abs(next-hourWidth)<.1)return;
+        hourWidth=next;
+        scroll.scrollLeft=oldStart*hourWidth;
+      }
+      root.requestAnimationFrame(size);
+      if(root.ResizeObserver){hourlyDemandObserver=new root.ResizeObserver(size);hourlyDemandObserver.observe(scroll);}
+      return section;
+    }
     function renderOccurrence(data,occurrence){
       var summary=doc.getElementById('erSummary'),results=doc.getElementById('erResults');summary.replaceChildren();results.replaceChildren();
       var back=el('button','← 過去開催一覧へ','er-back');back.type='button';back.onclick=function(){state.occurrenceId='';state.selectedDate='';render();};summary.append(back);
@@ -519,6 +556,7 @@
 
       var hourly=hourlySection(selected.date);if(hourly)results.append(hourly);
       var demand=specialDemandSection(data,occurrence);if(demand)results.append(demand);
+      var hourlyDemand=hourlyDemandSalesSection(occurrence,selected.date);if(hourlyDemand)results.append(hourlyDemand);
       if(occurrence.days.length===1){
         var sales=salesCategoriesSection(selected.date,occurrence);if(sales)results.append(sales);
       }
@@ -528,6 +566,7 @@
       }
     }
     function render(){
+      if(hourlyDemandObserver){hourlyDemandObserver.disconnect();hourlyDemandObserver=null;}
       var available=renderSelectors();
       if(state.kind==='special'){
         if(!available.names.length){renderEmpty('催事が登録されていません。');return;}
