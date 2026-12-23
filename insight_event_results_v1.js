@@ -518,10 +518,10 @@
       if(!selected)return;
 
       var hourly=hourlySection(selected.date);if(hourly)results.append(hourly);
+      var demand=specialDemandSection(data,occurrence);if(demand)results.append(demand);
       if(occurrence.days.length===1){
         var sales=salesCategoriesSection(selected.date,occurrence);if(sales)results.append(sales);
       }
-      var demand=specialDemandSection(data,occurrence);if(demand)results.append(demand);
       if(occurrence.days.length>1){
         var periodCategories=periodCategoriesSection(occurrence);
         if(periodCategories)results.append(periodCategories);
