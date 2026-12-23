@@ -370,3 +370,33 @@ test('特需商品は持ち越し販売を日別・単日とも保存復元で�
   assert.deepEqual(events.demandPeriod(item,'2026-12-24','2026-12-26'),{prepared:32,sold:32,sellThrough:100,preparedDays:3,soldDays:3,days:3});
   assert.deepEqual(events.demandPeriod(restored.stores.a.events[1].snapshot.specialDemand[0],'2026-12-27','2026-12-27'),{prepared:4,sold:6,sellThrough:150});
 });
+
+test('単品別時間帯販売数は既存特需商品から独立、日別・店舗別、未入力と0を区別して復元可能',()=>{
+  const a=data(),s={version:1,title:'架空催事',note:'',specialDemand:[{id:'old',name:'既存商品',prepared:5,sold:4}]};
+  const eventId=events.add(a,'a',{type:'special',scope:'store',startDate:'2026-12-24',endDate:'2026-12-25',snapshot:s});
+  const other=events.add(a,'b',{type:'special',scope:'store',startDate:'2026-12-24',endDate:'2026-12-25',snapshot:s});
+  const original=events.copy(a.stores.a.events[0]),hours=Array(24).fill(null);hours[0]=0;hours[9]=3;hours[20]=2;hours[23]=1;
+  const hours2=Array(24).fill(null);hours2[9]=1;
+  events.setHourlyDemand(a,'a',eventId,original,[{id:'h1',name:'別商品',daily:{'2026-12-24':hours,'2026-12-25':hours2}},{id:'h2',name:'既存商品',daily:{}}]);
+  const restored=JSON.parse(JSON.stringify(a));events.validate(restored);
+  const event=restored.stores.a.events[0],product=event.hourlyDemandSales[0];
+  assert.deepEqual(event.snapshot,original.snapshot);
+  assert.equal(restored.stores.b.events.find(e=>e.id===other).hourlyDemandSales,undefined);
+  assert.deepEqual(events.hourlyDemandDay(product,'2026-12-24'),{hours,count:4,total:6});
+  assert.equal(events.hourlyDemandDay(product,'2026-12-25').total,1);
+  assert.equal(events.hourlyDemandDay(event.hourlyDemandSales[1],'2026-12-24').total,null);
+  assert.throws(()=>events.setHourlyDemand(a,'a',eventId,original,[]),/変更されています/);
+  const next={...original,snapshot:{...original.snapshot,title:'編集した催事'}};
+  events.preserveHourlyDemand(event,next);assert.deepEqual(next.hourlyDemandSales,event.hourlyDemandSales);
+  assert.throws(()=>events.preserveHourlyDemand(event,{...next,startDate:'2026-12-25'}),/開催期間外/);
+  assert.throws(()=>events.preserveHourlyDemand(event,{...next,type:'staff'}),/種別/);
+});
+test('時間帯別販売数は不正日付、負値、小数、重複名、24時間以外、合計超過を拒否',()=>{
+  const a=data(),id=events.add(a,'a',{type:'special',scope:'store',startDate:'2026-12-24',endDate:'2026-12-25',snapshot:{version:1,title:'架空催事',note:''}});
+  const original=events.copy(a.stores.a.events[0]),valid=Array(24).fill(null);
+  for(const [date,hours] of [['2026-12-26',valid],['2026-12-24',[-1,...valid.slice(1)]],['2026-12-24',[.5,...valid.slice(1)]],['2026-12-24',[0]],['2026-12-24',[Number.MAX_SAFE_INTEGER,1,...valid.slice(2)]]]){
+    assert.throws(()=>events.setHourlyDemand(a,'a',id,original,[{id:'h1',name:'別商品',daily:{[date]:hours}}]),/時間帯別販売数/);
+    assert.equal(a.stores.a.events[0].hourlyDemandSales,undefined);
+  }
+  assert.throws(()=>events.setHourlyDemand(a,'a',id,original,[{id:'h1',name:'重複',daily:{}},{id:'h2',name:' 重複 ',daily:{}}]),/重複/);
+});
