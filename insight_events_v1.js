@@ -50,7 +50,7 @@
       var value=item[key];if(value===undefined||value===null)return;
       requireValue(Number.isSafeInteger(value)&&value>=0,(key==='prepared'?'用意数':'販売数')+'を確認してください。');
     });
-    if(item.prepared!=null&&item.sold!=null)requireValue(item.sold<=item.prepared,'販売数は用意数以下にしてください。');
+    // Sales may include stock carried over from previous days; keep both actual counts.
   }
   function validateSaleCondition(method,params){
     requireValue(typeof method==='string'&&method.trim().length>0,'セール方式を確認してください。');

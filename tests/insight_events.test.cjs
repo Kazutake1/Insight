@@ -93,8 +93,9 @@ test('特需商品は商品名・カテゴリ名を自由入力でき用意数�
   events.add(a,'a',{type:'nearby',scope:'store',startDate:'2026-08-01',endDate:'2026-08-01',snapshot:snap});
   const restored=JSON.parse(JSON.stringify(a));events.validate(restored);
   assert.deepEqual(events.demandItems(restored.stores.a.events[0].snapshot),snap.specialDemand);
-  const bad=events.copy(snap);bad.specialDemand[0].sold=61;
-  assert.throws(()=>events.validateSnapshot(bad),/販売数は用意数以下/);
+  const carry=events.copy(snap);carry.specialDemand[0].sold=61;
+  assert.doesNotThrow(()=>events.validateSnapshot(carry));
+  assert.equal(carry.specialDemand[0].sold,61);
 });
 
 test('よく使うイベントの特需商品は開催実績から次回用テンプレートへ同期し過去実績は変えない',()=>{
@@ -336,8 +337,8 @@ test('特需商品の日別実績は旧期間データ・ゼロ・未入力を�
   assert.equal(item.prepared,50);assert.equal(item.sold,40);
   assert.deepEqual(events.demandTemplate([item]),[{id:'a',name:'商品A'}]);
 });
-test('特需日別の入力日・負数・不正値・販売超過を拒否し期間変更で実績を消さない',()=>{
-  for(const [key,value] of [['2026-12-23',{prepared:1,sold:1}],['2026-02-30',{prepared:1,sold:1}],['2026-12-24',{prepared:1,sold:2}],['2026-12-24',{prepared:-1,sold:0}],['2026-12-24',{prepared:1.5,sold:0}]]){
+test('特需日別の入力日・負数・不正値を拒否し期間変更で実績を消さない',()=>{
+  for(const [key,value] of [['2026-12-23',{prepared:1,sold:1}],['2026-02-30',{prepared:1,sold:1}],['2026-12-24',{prepared:1,sold:-1}],['2026-12-24',{prepared:1,sold:1.5}],['2026-12-24',{prepared:1,sold:Number.MAX_SAFE_INTEGER+1}],['2026-12-24',{prepared:-1,sold:0}],['2026-12-24',{prepared:1.5,sold:0}]]){
     const a=data();
     assert.throws(()=>events.add(a,'a',{type:'special',scope:'store',startDate:'2026-12-24',endDate:'2026-12-25',
       snapshot:{version:1,title:'催事',note:'',specialDemand:[{id:'a',name:'商品',daily:{[key]:value}}]}}));
@@ -352,4 +353,20 @@ test('特需日別の入力日・負数・不正値・販売超過を拒否し�
 test('期間合計の消化率は用意数と販売数の入力日が異なる時には算出しない',()=>{
   const item={daily:{'2026-12-24':{prepared:20,sold:null},'2026-12-25':{prepared:20,sold:17}}};
   assert.deepEqual(events.demandPeriod(item,'2026-12-24','2026-12-25'),{prepared:40,sold:17,sellThrough:null,preparedDays:2,soldDays:1,days:2});
+});
+
+test('特需商品は持ち越し販売を日別・単日とも保存復元でき、消化率は実績値から計算する',()=>{
+  const a=data();
+  const snap={version:1,title:'催事',note:'',specialDemand:[
+    {id:'carry1',name:'持ち越し商品',daily:{'2026-12-24':{prepared:30,sold:24},'2026-12-25':{prepared:2,sold:5},'2026-12-26':{prepared:0,sold:3}}}
+  ]};
+  events.add(a,'a',{type:'special',scope:'store',startDate:'2026-12-24',endDate:'2026-12-26',snapshot:snap});
+  events.add(a,'a',{type:'nearby',scope:'store',startDate:'2026-12-27',endDate:'2026-12-27',snapshot:{version:1,title:'近隣',note:'',specialDemand:[{id:'carry2',name:'商品B',prepared:4,sold:6}]}});
+  const restored=JSON.parse(JSON.stringify(a));events.validate(restored);
+  assert.deepEqual(restored,a);assert.equal(restored.stores.b.events?.length||0,0);
+  const item=restored.stores.a.events[0].snapshot.specialDemand[0];
+  assert.deepEqual(events.demandDay(item,'2026-12-25'),{prepared:2,sold:5,sellThrough:250});
+  assert.deepEqual(events.demandDay(item,'2026-12-26'),{prepared:0,sold:3,sellThrough:null});
+  assert.deepEqual(events.demandPeriod(item,'2026-12-24','2026-12-26'),{prepared:32,sold:32,sellThrough:100,preparedDays:3,soldDays:3,days:3});
+  assert.deepEqual(events.demandPeriod(restored.stores.a.events[1].snapshot.specialDemand[0],'2026-12-27','2026-12-27'),{prepared:4,sold:6,sellThrough:150});
 });

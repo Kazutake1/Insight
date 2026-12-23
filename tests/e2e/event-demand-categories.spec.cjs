@@ -704,7 +704,7 @@ test('複数日催事の特需商品を日別に入力し、未入力・期間�
   const editor=page.locator('dialog.ie-event-add');
   await editor.getByLabel('イベント種別').selectOption('special');
   await editor.getByLabel('開始日').fill('2026-09-10');
-  await editor.getByLabel('終了日').fill('2026-09-12');
+  await editor.getByLabel('終了日').fill('2026-09-13');
   await editor.getByLabel('終了日').dispatchEvent('change');
   await editor.getByLabel('催事名').fill('E2E日別特需');
   await editor.getByRole('button',{name:'カテゴリー管理',exact:true}).click();
@@ -717,6 +717,9 @@ test('複数日催事の特需商品を日別に入力し、未入力・期間�
   await row.getByLabel('販売数').fill('24');
   await dateTabs.locator('button[data-date="2026-09-11"]').click();
   await expect(row.getByLabel('用意数')).toHaveValue('');
+  await row.getByLabel('用意数').fill('2');
+  await row.getByLabel('販売数').fill('5');
+  await dateTabs.locator('button[data-date="2026-09-12"]').click();
   await row.getByLabel('用意数').fill('0');
   await row.getByLabel('販売数').fill('0');
   await dateTabs.locator('button[data-date="2026-09-10"]').click();
@@ -724,7 +727,7 @@ test('複数日催事の特需商品を日別に入力し、未入力・期間�
   await editor.getByRole('button',{name:'登録する'}).click();
   await expect(editor).toHaveCount(0);
   const initial=await page.evaluate(()=>allStores.stores[allStores.current].events.find(event=>event.snapshot.title==='E2E日別特需').snapshot.specialDemand[0]);
-  expect(initial.daily).toEqual({'2026-09-10':{prepared:30,sold:24},'2026-09-11':{prepared:0,sold:0}});
+  expect(initial.daily).toEqual({'2026-09-10':{prepared:30,sold:24},'2026-09-11':{prepared:2,sold:5},'2026-09-12':{prepared:0,sold:0}});
   expect(initial.prepared).toBeNull();expect(initial.sold).toBeNull();
   await page.reload({waitUntil:'domcontentloaded'});
   await expect(page.locator('#navEventResults')).toBeVisible();await page.locator('#navEventResults').click();
@@ -734,12 +737,14 @@ test('複数日催事の特需商品を日別に入力し、未入力・期間�
   const values=page.locator('.er-demand-row td');
   await expect(values).toHaveText(['30','24','80.0%']);
   await page.locator('.er-day-tab').nth(1).click();
-  await expect(values).toHaveText(['0','0','—']);
+  await expect(values).toHaveText(['2','5','250.0%']);
   await page.locator('.er-day-tab').nth(2).click();
+  await expect(values).toHaveText(['0','0','—']);
+  await page.locator('.er-day-tab').nth(3).click();
   await expect(values).toHaveText(['—','—','—']);
   await page.getByLabel('特需商品の表示範囲').selectOption('period');
-  await expect(values).toHaveText(['30','24','80.0%']);
-  await expect(page.locator('.er-demand-previous')).toContainText('用意 2/3日・販売 2/3日');
+  await expect(values).toHaveText(['32','29','90.6%']);
+  await expect(page.locator('.er-demand-previous')).toContainText('用意 3/4日・販売 3/4日');
   expect(await page.evaluate(()=>allStores.stores[allStores.current].events.find(event=>event.snapshot.title==='E2E日別特需').snapshot.specialDemand[0])).toEqual(initial);
   expect(errors).toEqual([]);
 });
@@ -794,11 +799,11 @@ test('特需入力はカテゴリー別の追加・管理とコンパクトな�
   }
   await page.setViewportSize({width:1194,height:834});
   await groups.first().locator('.ie-demand-row').first().getByLabel('用意数').fill('2');
-  await groups.first().locator('.ie-demand-row').first().getByLabel('販売数').fill('1');
+  await groups.first().locator('.ie-demand-row').first().getByLabel('販売数').fill('3');
   await editor.getByRole('button',{name:'登録する'}).click();
   await expect(editor).toHaveCount(0);
   const actual=await page.evaluate(()=>allStores.stores[allStores.current].events.find(event=>event.snapshot.title==='E2Eカテゴリー別入力').snapshot.specialDemand);
   expect(actual.map(item=>[item.name,item.category])).toEqual([['商品A','架空ケーキ'],['商品B','架空焼き菓子'],['商品C','架空ケーキ']]);
-  expect(actual[0].prepared).toBe(2);expect(actual[0].sold).toBe(1);
+  expect(actual[0].prepared).toBe(2);expect(actual[0].sold).toBe(3);
   expect(errors).toEqual([]);
 });
