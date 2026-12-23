@@ -115,7 +115,11 @@ test('過去便の推定・手動確定はセール実績と単日／複数日�
       {id:'historical_trip_event_period',type:'special',scope:'store',startDate:'2026-09-15',endDate:'2026-09-16',
         snapshot:{version:1,title:'歴史便・複数日催事',specialDemand:[{id:'test_demand',name:'検証商品',prepared:20,sold:18}]}},
       {id:'historical_trip_event_single',type:'special',scope:'store',startDate:'2026-09-20',endDate:'2026-09-20',
-        snapshot:{version:1,title:'歴史便・単日催事'}}
+        snapshot:{version:1,title:'歴史便・単日催事',specialDemand:[{id:'test_demand',name:'単日検証商品',prepared:20,sold:18}]}},
+      {id:'historical_trip_event_nearby',type:'nearby',scope:'store',startDate:'2026-09-20',endDate:'2026-09-20',
+        snapshot:{version:1,title:'歴史便・単日近隣',location:'検証会場',specialDemand:[{id:'nearby_demand',name:'近隣検証商品',prepared:2,sold:1}]}},
+      {id:'historical_trip_event_no_demand',type:'special',scope:'store',startDate:'2026-09-20',endDate:'2026-09-20',
+        snapshot:{version:1,title:'歴史便・特需なし'}}
     ];
     allStores.eventManagement=allStores.eventManagement||{version:1,presets:[],events:[]};
     allStores.eventManagement.events=[
@@ -181,6 +185,32 @@ test('過去便の推定・手動確定はセール実績と単日／複数日�
   const singleCard=page.locator('.er-category-grid .sc-day').first();
   await expect.poll(()=>singleCard.locator('.sc-sales-row input').evaluateAll(inputs=>inputs.map(i=>i.value))).toEqual(['8','18','／']);
   await expect(singleCard.locator('.sc-total-sales')).toHaveText('26');
+  const verifySingleOrder=async(product)=>{
+    await expect(page.locator('.er-demand-section .er-demand-name')).toHaveText(product);
+    await expect(page.locator('.er-sales-section > h2')).toHaveText('カテゴリー実績');
+    await expect(page.locator('.er-period-section')).toHaveCount(0);
+    for(const viewport of [{width:1194,height:834},{width:834,height:1194}]){
+      await page.setViewportSize(viewport);
+      const positions=await page.locator('#erResults').evaluate(container=>{
+        const demand=container.querySelector('.er-demand-section'),sales=container.querySelector('.er-sales-section');
+        return {adjacent:demand.nextElementSibling===sales,
+          gap:sales.getBoundingClientRect().top-demand.getBoundingClientRect().bottom};
+      });
+      expect(positions.adjacent).toBe(true);
+      expect(positions.gap).toBeGreaterThanOrEqual(0);
+    }
+  };
+  await verifySingleOrder('単日検証商品');
+  await page.locator('.er-back').click();
+  await page.locator('#erEvent').selectOption({label:'歴史便・特需なし'});
+  await page.locator('.er-occurrence').first().click();
+  await expect(page.locator('.er-demand-section')).toHaveCount(0);
+  await expect(page.locator('.er-sales-section > h2')).toHaveText('カテゴリー実績');
+  await page.locator('.er-kind-btn[data-kind="nearby"]').click();
+  await page.locator('#erLocation').selectOption({label:'検証会場'});
+  await page.locator('#erEvent').selectOption({label:'歴史便・単日近隣'});
+  await page.locator('.er-occurrence').first().click();
+  await verifySingleOrder('近隣検証商品');
   expect(await page.evaluate(()=>localStorage.getItem('insight_v11'))).toBe(setup.saved);
   expect(errors).toEqual([]);
 });
