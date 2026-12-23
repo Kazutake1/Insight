@@ -6,7 +6,7 @@ test.beforeEach(async({page})=>{
     if(!location.pathname.endsWith('-fixture'))return;
     window.__INSIGHT_SHELL_VERSION__=build;
     window.__INSIGHT_FEATURE_SIGNATURE__=features;
-  },{build:'20261223-event-demand-order-build-236',features:'34011b66'});
+  },{build:'20261223-demand-daily-build-237',features:'6b6e737e'});
   await page.route(/https:\/\/(www\.jma\.go\.jp|[^/]*api\.open-meteo\.com)\//,route=>route.abort());
 });
 // The fixture server uses HTTP; keep the rest of the shell's CSP in effect.
@@ -2159,6 +2159,35 @@ for(const fault of ['conflict','quota','lost acknowledgement','tab close']){
   });
 }
 
+test('event preview stores separate daily demand and keeps the legacy snapshot and other stores intact',async({page})=>{
+  const seed=await openQuickInputPreview(page,{followMonthlyInputs:true,manageStoresAndYears:true,seedManagement:true});
+  const original=JSON.parse(seed.raw),editor=await openIsolatedEvent(page,'special','架空の日別特需催事');
+  const start=seed.iso,end=new Date(Date.parse(start+'T12:00:00Z')+86400000).toISOString().slice(0,10);
+  await editor.getByLabel('開始日',{exact:true}).fill(start);
+  await editor.getByLabel('終了日',{exact:true}).fill(end);
+  await editor.getByLabel('終了日',{exact:true}).dispatchEvent('change');
+  await editor.getByRole('button',{name:'カテゴリー管理',exact:true}).click();
+  await editor.getByRole('button',{name:'カテゴリーを追加',exact:true}).click();
+  const row=editor.locator('.ie-demand-row');
+  await row.getByLabel('名称').fill('架空商品');
+  await row.getByRole('button',{name:'決定',exact:true}).click();
+  const dateTabs=editor.locator('.ie-demand-date-tabs');
+  await dateTabs.locator('button[data-date="'+start+'"]').click();
+  await row.getByLabel('用意数').fill('12');await row.getByLabel('販売数').fill('10');
+  await dateTabs.locator('button[data-date="'+end+'"]').click();
+  await row.getByLabel('用意数').fill('0');await row.getByLabel('販売数').fill('0');
+  await editor.getByRole('button',{name:'登録する',exact:true}).click();
+  await expect(editor).toHaveCount(0);
+  const actual=await committedInput(page);
+  expect(actual.revision).toBe(1);
+  const saved=actual.snapshot.stores[seed.active].events.at(-1);
+  expect(saved.snapshot.specialDemand[0]).toMatchObject({name:'架空商品',prepared:null,sold:null,daily:{[start]:{prepared:12,sold:10},[end]:{prepared:0,sold:0}}});
+  original.stores[seed.active].events.push(saved);
+  original.eventManagement={version:1,presets:[],events:[],demandCategories:[]};
+  expect(actual.snapshot).toEqual(original);
+  expect(await page.evaluate(()=>localStorage.getItem('insight_v11'))).toBe(seed.raw);
+});
+
 test('event preview keeps a cancelled deletion and saves shared demand categories in order',async({page})=>{
   const seed=await openQuickInputPreview(page,{followMonthlyInputs:true,manageStoresAndYears:true,seedManagement:true});
   const expected=JSON.parse(seed.raw);
@@ -2166,7 +2195,8 @@ test('event preview keeps a cancelled deletion and saves shared demand categorie
   await page.locator('#insightEvents').getByRole('button',{name:/架空の催事.*を削除/}).click();
   expect(await committedInput(page)).toEqual({revision:0,snapshot:expected});
   const editor=await openIsolatedEvent(page,'special','架空のカテゴリー確認');
-  await editor.getByRole('button',{name:'カテゴリー管理'}).click();
+  await editor.getByRole('button',{name:'カテゴリー管理',exact:true}).click();
+  await editor.getByRole('button',{name:'よく使うカテゴリーを管理',exact:true}).click();
   const manager=page.locator('dialog.ie-preset-editor');
   const names=manager.getByLabel('カテゴリー名',{exact:true});
   const add=manager.getByRole('button',{name:'＋ カテゴリーを追加'});
@@ -3561,8 +3591,8 @@ test('a fully restarted browser keeps the adopted revision and holds the legacy 
       const page=context.pages()[0]??await context.newPage();
       await page.goto(url);
       await page.evaluate(()=>{
-        window.__INSIGHT_SHELL_VERSION__='20261223-event-demand-order-build-236';
-        window.__INSIGHT_FEATURE_SIGNATURE__='34011b66';
+        window.__INSIGHT_SHELL_VERSION__='20261223-demand-daily-build-237';
+        window.__INSIGHT_FEATURE_SIGNATURE__='6b6e737e';
       });
       await page.addScriptTag({url:new URL('/insight_indexeddb_storage_v1.js',url).href});
       return {context,page};
@@ -3598,7 +3628,7 @@ async function openLegacyPwaFixture(page){
     contentType:'text/html',body:'<!doctype html><title>Fictional online migration page</title>'
   }));
   await page.route('**/tests/e2e/fixtures/Index.html?insight_migration_probe=*',route=>route.fulfill({
-    contentType:'text/html',body:'<!doctype html><meta name="insight-shell-version" content="20261223-event-demand-order-build-236">'
+    contentType:'text/html',body:'<!doctype html><meta name="insight-shell-version" content="20261223-demand-daily-build-237">'
   }));
   await page.goto(legacyPwaFixture);
   await page.addScriptTag({url:'/insight_indexeddb_storage_v1.js'});
@@ -3824,7 +3854,7 @@ test('cached legacy shell runs with its origin unavailable and adopted startup s
 });
 
 test('migration enforces the pinned environment before and after backup confirmation',async({page})=>{
-  const fixture='/forced-migration-gate-fixture',build='20261223-event-demand-order-build-236';
+  const fixture='/forced-migration-gate-fixture',build='20261223-demand-daily-build-237';
   await page.route('**'+fixture,route=>route.fulfill({
     contentType:'text/html',body:'<!doctype html><title>Fictional forced migration fixture</title>'
   }));

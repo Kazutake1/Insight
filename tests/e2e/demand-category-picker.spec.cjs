@@ -22,7 +22,8 @@ test('よく使うカテゴリが先頭で、通常は選択欄1つ・他カテ�
     allStores.eventManagement.demandCategories=[{id:'fav_ui_a',name:'お弁当'},{id:'fav_ui_b',name:'パン'}];
     for(let i=0;i<24;i++)allStores.salesCountManagement.categories.push({id:'ui_other_'+i,name:'大量カテゴリ'+i,activeTrips:[true,true,true]});
   });
-  await editor.locator('.ie-demand-head-actions').getByRole('button',{name:'＋追加'}).click();
+  await editor.getByRole('button',{name:'カテゴリー管理',exact:true}).click();
+  await editor.getByRole('button',{name:'カテゴリーを追加',exact:true}).click();
   const row=editor.locator('.ie-demand-row').first(),trigger=row.locator('.ie-demand-picker-trigger'),panel=row.locator('.ie-demand-picker-panel');
   await expect(trigger).toHaveText('未分類');
   await expect(row.locator('select[aria-label="カテゴリー"]')).toBeHidden();

@@ -182,6 +182,12 @@
         specialDemand:(Array.isArray(event.snapshot&&event.snapshot.specialDemand)?event.snapshot.specialDemand:[]).map(function(item){
           var prepared=item&&item.prepared!==undefined&&item.prepared!==null?finite(item.prepared):null;
           var sold=item&&item.sold!==undefined&&item.sold!==null?finite(item.sold):null;
+          if(item&&item.daily){
+            // Do not publish an incomplete period as a complete result to downstream analysis.
+            var total=typeof env.InsightEvents.demandPeriod==='function'?env.InsightEvents.demandPeriod(item,event.startDate,event.endDate):null;
+            prepared=total&&total.days&&total.preparedDays===total.days?total.prepared:null;
+            sold=total&&total.days&&total.soldDays===total.days?total.sold:null;
+          }
           return {id:String(item&&item.id||''),name:String(item&&item.name||''),prepared:prepared,sold:sold,sellThrough:prepared!==null&&prepared>0&&sold!==null?sold/prepared*100:null};
         }).filter(function(item){return item.id&&item.name;})
       };

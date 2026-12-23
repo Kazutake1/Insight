@@ -164,3 +164,14 @@ test('開催回ごとのカテゴリー表示選択は集計結果に引き継�
   assert.notEqual(JSON.stringify(all),before);
   assert.equal(all.stores.a.events[1].snapshot.resultCategoryIds,undefined);
 });
+
+test('日別特需実績と従来の期間合計を混ぜず集計し、元データを保持する',()=>{
+  const all=data(),item=all.stores.a.events[0].snapshot.specialDemand[0];
+  item.daily={'2026-09-10':{prepared:20,sold:15},'2026-09-11':{prepared:30,sold:25}};
+  const before=JSON.stringify(all);
+  const current=results.collect(all,'a','文化フォーラム','秋まつり',analysis).occurrences[0].specialDemand[0];
+  assert.equal(current.prepared,50);assert.equal(current.sold,40);assert.equal(current.sellThrough,80);
+  assert.deepEqual(current.legacy,{prepared:60,sold:52,sellThrough:52/60*100});
+  assert.equal(current.daily['2026-09-11'].sold,25);
+  assert.equal(JSON.stringify(all),before);
+});

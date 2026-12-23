@@ -379,13 +379,13 @@ test('トップページは外部shellと機能manifestの最新版確認をno-s
   expect(source).not.toMatch(/style-src[^;]*'unsafe-inline'/);
   expect(boot).toContain("fetch('./Index.html?insight_probe='+Date.now(),{cache:'no-store'})");
   expect(loader).toContain("fetch('./insight_shell_loader_v1.js?insight_manifest_probe='+Date.now(),{cache:'no-store'})");
-  expect(loader).toContain("fetch('./insight_payload_source_v1.html?v=20261221-analysis-dark-1',{cache:'no-store'})");
+  expect(loader).toContain("fetch('./insight_payload_source_v1.html?v=20261223-demand-daily-1',{cache:'no-store'})");
   expect(loader).toContain('function featureSignature(entries)');
   expect(source).toContain('./vendor/chartjs-4.4.1/chart.umd.min.js?v=4.4.1');
   expect(source).not.toContain('https://cdnjs.cloudflare.com');
   expect(source).toContain('integrity="sha512-CQBWl4fJHWbryGE+Pc7UAxWMUMNMWzWxF4SQo9CgkJIN1kx6djDQZjh3Y8SZ1d+6I+1zze6Z7kHXO7q3UyZAWw=="');
   expect(loader).not.toContain('stripPayloadChartScript');
-  expect(payload).toContain('insight_payload_core_v1.css?v=20261221-analysis-dark-1');
+  expect(payload).toContain('insight_payload_core_v1.css?v=20261223-demand-daily-1');
   expect(payload).toContain('insight_payload_core_v1.js?v=20261221-analysis-dark-1');
   expect(payload).toContain('insight_payload_ai_legacy_v1.js?v=20261020-ai-panel-smooth-1');
   expect(payload).toContain('insight_payload_bindings_v1.js?v=20261030-step4-gate3-ab-1');
@@ -3220,7 +3220,8 @@ test('よく使うイベントの特需商品は自由名で登録・編集で�
   await expect(eventDialog.locator('.ie-demand-row').first().getByLabel('カテゴリー',{exact:true})).toHaveValue('master:'+sharedCategory.id);
   await eventDialog.locator('.ie-demand-row').first().getByLabel('用意数').fill('60');
   await eventDialog.locator('.ie-demand-row').first().getByLabel('販売数').fill('52');
-  await eventDialog.locator('.ie-demand-editor').getByRole('button',{name:'＋追加'}).click();
+  await eventDialog.getByRole('button',{name:'カテゴリー管理',exact:true}).click();
+  await eventDialog.getByRole('button',{name:'カテゴリーを追加',exact:true}).click();
   await eventDialog.locator('.ie-demand-row').nth(1).getByLabel('名称').fill('氷');
   await eventDialog.locator('.ie-demand-row').nth(1).locator('.ie-demand-picker-trigger').click();
   await eventDialog.locator('.ie-demand-row').nth(1).locator('.ie-demand-picker-panel').getByRole('button',{name:'自由入力',exact:true}).click();
@@ -3275,7 +3276,8 @@ test('特需商品のよく使うカテゴリーは管理・並べ替え・共�
   await eventDialog.getByLabel('イベント種別').selectOption('special');
 
   // Open category manager without losing the event editor.
-  await eventDialog.getByRole('button',{name:'カテゴリー管理'}).click();
+  await eventDialog.getByRole('button',{name:'カテゴリー管理',exact:true}).click();
+  await eventDialog.getByRole('button',{name:'よく使うカテゴリーを管理',exact:true}).click();
   let manager=page.locator('.ie-dialog.ie-preset-editor').last();
   await expect(manager.getByRole('heading',{name:'よく使うカテゴリーを管理'})).toBeVisible();
   await manager.getByRole('button',{name:'＋ カテゴリーを追加'}).click();
@@ -3286,7 +3288,9 @@ test('特需商品のよく使うカテゴリーは管理・並べ替え・共�
   await expect(manager).toHaveCount(0);
   expect(await page.evaluate(()=>allStores.eventManagement.demandCategories.map(c=>c.name))).toEqual(['催事グッズ','デザート']);
 
-  await eventDialog.locator('.ie-demand-editor').getByRole('button',{name:'＋追加'}).click();
+  await eventDialog.getByRole('button',{name:'カテゴリー管理',exact:true}).click();
+
+  await eventDialog.getByRole('button',{name:'カテゴリーを追加',exact:true}).click();
   const demandRow=eventDialog.locator('.ie-demand-row').first();
   await demandRow.getByLabel('名称').fill('試食セット');
   await demandRow.locator('.ie-demand-picker-trigger').click();
@@ -3294,7 +3298,8 @@ test('特需商品のよく使うカテゴリーは管理・並べ替え・共�
   await expect(demandRow.getByLabel('カテゴリー',{exact:true})).toHaveValue(/favorite:/);
 
   // Rename and reorder favorites; the editor's other fields stay in place.
-  await eventDialog.getByRole('button',{name:'カテゴリー管理'}).click();
+  await eventDialog.getByRole('button',{name:'カテゴリー管理',exact:true}).click();
+  await eventDialog.getByRole('button',{name:'よく使うカテゴリーを管理',exact:true}).click();
   manager=page.locator('.ie-dialog.ie-preset-editor').last();
   await manager.getByLabel('カテゴリー名').nth(0).fill('イベント用品');
   await manager.locator('.ie-demand-favorite-row').nth(1).getByRole('button',{name:'デザートを上へ移動'}).click();
@@ -3323,7 +3328,8 @@ test('特需商品のよく使うカテゴリーは管理・並べ替え・共�
   await page.getByRole('button',{name:'＋イベントを追加'}).click();
   eventDialog=page.locator('.ie-dialog.ie-event-add');
   await eventDialog.getByLabel('イベント種別').selectOption('special');
-  await eventDialog.locator('.ie-demand-editor').getByRole('button',{name:'＋追加'}).click();
+  await eventDialog.getByRole('button',{name:'カテゴリー管理',exact:true}).click();
+  await eventDialog.getByRole('button',{name:'カテゴリーを追加',exact:true}).click();
   await eventDialog.locator('.ie-demand-row').first().locator('.ie-demand-picker-trigger').click();
   await eventDialog.locator('.ie-demand-row').first().locator('.ie-demand-picker-panel').getByRole('button',{name:'お祝い商品',exact:true}).click();
   await eventDialog.getByRole('button',{name:'キャンセル'}).click();

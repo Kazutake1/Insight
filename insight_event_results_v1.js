@@ -72,11 +72,20 @@
     });
     return Object.keys(latest).sort(function(a,b){return latest[b].localeCompare(latest[a])||a.localeCompare(b,'ja');});
   }
-  function normalizeDemand(items){
+  function demandApi(){return root.InsightEvents||(typeof module!=='undefined'&&module.exports?require('./insight_events_v1.js'):null);}
+  function normalizeDemand(items,start,end){
     return (Array.isArray(items)?items:[]).map(function(item){
       var prepared=item&&item.prepared!==undefined&&item.prepared!==null?finite(item.prepared):null;
       var sold=item&&item.sold!==undefined&&item.sold!==null?finite(item.sold):null;
       var normalized={id:text(item&&item.id),name:text(item&&item.name),prepared:prepared,sold:sold,sellThrough:prepared!==null&&prepared>0&&sold!==null?sold/prepared*100:null};
+      if(item&&item.daily&&typeof item.daily==='object'&&!Array.isArray(item.daily)){
+        var api=demandApi(),total=api&&api.demandPeriod(item,start,end);
+        if(total){
+          normalized.legacy={prepared:prepared,sold:sold,sellThrough:normalized.sellThrough};
+          normalized.daily=copy(item.daily);
+          Object.assign(normalized,total);
+        }
+      }
       if(item&&typeof item.category==='string'&&item.category.trim())normalized.category=item.category.trim();
       if(item&&typeof item.categoryId==='string'&&item.categoryId)normalized.categoryId=item.categoryId;
       return normalized;
@@ -142,7 +151,7 @@
       endDate:event.endDate,
       note:event.snapshot&&event.snapshot.note||'',
       metrics:metrics,
-      specialDemand:normalizeDemand(event.snapshot&&event.snapshot.specialDemand),
+      specialDemand:normalizeDemand(event.snapshot&&event.snapshot.specialDemand,event.startDate,event.endDate),
       resultCategoryIds:Array.isArray(event.snapshot&&event.snapshot.resultCategoryIds)?
         event.snapshot.resultCategoryIds.slice():null,
       days:days
@@ -269,7 +278,7 @@
         button.append(metrics);
         button.onclick=function(){
           state.occurrenceId=occurrence.id;
-          state.selectedDate=occurrence.days.length?occurrence.days[0].date:'';
+          state.selectedDate=occurrence.days.length?occurrence.days[0].date:'';state.demandMode='';
           render();
         };
         list.append(button);
@@ -392,6 +401,39 @@
     function specialDemandSection(data,occurrence){
       var comparisons=demandComparison(data.occurrences,occurrence);if(!comparisons.length)return null;
       var section=el('section',undefined,'er-section er-demand-section');section.append(el('h2','特需商品'));
+      var multi=occurrence.days.length>1,hasDaily=comparisons.some(function(entry){return !!entry.current.daily;});
+      var hasLegacy=comparisons.some(function(entry){
+        var item=entry.current.legacy||entry.current;return item.prepared!==null||item.sold!==null;
+      });
+      var showScope=multi||hasDaily&&hasLegacy;
+      var mode=showScope?(state.demandMode||(hasDaily||!hasLegacy?'day':'period')):'period';
+      if(showScope){
+        if(mode==='legacy'&&!hasLegacy)mode='period';
+        var selector=el('select',undefined,'er-demand-scope');selector.setAttribute('aria-label','特需商品の表示範囲');
+        selector.append(option('day',dateLabel(state.selectedDate,false)+'の日別実績'),option('period',hasDaily||!hasLegacy?'期間合計':'期間合計（従来記録）'));
+        if(hasDaily&&hasLegacy)selector.append(option('legacy','従来の期間合計'));
+        selector.value=mode;selector.onchange=function(){state.demandMode=selector.value;render();var next=doc.querySelector('.er-demand-scope');if(next)next.focus();};
+        section.append(selector);
+      }
+      if(showScope&&(mode==='day'||mode==='legacy'||hasDaily)){
+        comparisons=comparisons.map(function(entry){
+          var item=entry.current,counts;
+          if(mode==='day')counts=demandApi().demandDay(item,state.selectedDate);
+          else if(mode==='legacy')counts=item.legacy||(!item.daily?item:{prepared:null,sold:null,sellThrough:null});
+          else counts=item.daily?item:{prepared:null,sold:null,sellThrough:null};
+          var current=Object.assign({},item,counts);
+          if(mode!=='period')delete current.days;
+          if(mode==='period'&&!item.daily){delete current.days;}
+          var previous=null;
+          if(mode==='period'&&item.daily&&item.preparedDays===item.days&&item.soldDays===item.days&&entry.previous&&
+            (!entry.previous.daily||entry.previous.preparedDays===entry.previous.days&&entry.previous.soldDays===entry.previous.days))previous=entry.previous;
+          if(mode==='legacy'&&entry.previous){
+            var prior=entry.previous.legacy||(!entry.previous.daily?entry.previous:null);
+            if(prior)previous=prior;
+          }
+          return {current:current,previous:previous};
+        });
+      }
       var groups=new Map();
       comparisons.forEach(function(entry){
         var label=entry.current.category||'未分類';
@@ -414,6 +456,9 @@
         entries.forEach(function(entry){
           var item=entry.current,row=el('tr',undefined,'er-demand-row'),product=el('th',undefined,'er-demand-product');
           product.scope='row';product.append(el('span',item.name,'er-demand-name'));
+          if(item.days&& (item.preparedDays<item.days||item.soldDays<item.days)){
+            product.append(el('span','用意 '+item.preparedDays+'/'+item.days+'日・販売 '+item.soldDays+'/'+item.days+'日','er-demand-previous'));
+          }
           if(entry.previous){
             var old=entry.previous,previous='前回：用意 '+(old.prepared===null?'—':numberText(old.prepared,0))+'　販売 '+(old.sold===null?'—':numberText(old.sold,0))+'　消化率 '+(old.sellThrough===null?'—':numberText(old.sellThrough,1)+'%');
             product.append(el('span',previous,'er-demand-previous'));
@@ -439,7 +484,7 @@
         button.append(el('strong',dateLabel(day.date,false)),root.InsightSalesCount.createHistoricalWeatherRow(day.date,currentStoreId()),el('span','売上 '+salesYen(day.metrics.salesYen)),el('span','客数 '+people(day.metrics.customers)));
         button.onclick=function(){
           var scrollLeft=wrap.scrollLeft;
-          state.selectedDate=day.date;render();
+          state.selectedDate=day.date;if(occurrence.specialDemand.some(function(item){return !!item.daily;}))state.demandMode='day';render();
           var next=doc.querySelector('#erResults .er-day-tabs');if(!next)return;
           next.scrollLeft=scrollLeft;
           var active=next.querySelector('.er-day-tab.active');if(!active)return;

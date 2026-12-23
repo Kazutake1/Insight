@@ -13,6 +13,45 @@
     if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v)||v<'1000-01-01')return false;
     var d=new Date(v+'T12:00:00Z');return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===v;
   }
+  // Daily demand is additive. Top-level counts from old records are never allocated to dates.
+  function demandCounts(item){
+    function quantity(value){return Number.isSafeInteger(value)&&value>=0?value:null;}
+    var prepared=quantity(item&&item.prepared),sold=quantity(item&&item.sold);
+    return {prepared:prepared,sold:sold,sellThrough:prepared!==null&&prepared>0&&sold!==null?sold/prepared*100:null};
+  }
+  function demandDays(start,end){
+    if(!validDate(start)||!validDate(end)||start>end)return [];
+    var days=[],date=new Date(start+'T12:00:00Z');
+    while(date.toISOString().slice(0,10)<=end&&days.length<3700){
+      days.push(date.toISOString().slice(0,10));date.setUTCDate(date.getUTCDate()+1);
+      if(date.getUTCFullYear()>9999)break;
+    }
+    return days[days.length-1]===end?days:[];
+  }
+  function demandDay(item,date){
+    return demandCounts(item&&object(item.daily)&&Object.hasOwn(item.daily,date)?item.daily[date]:null);
+  }
+  function demandPeriod(item,start,end){
+    if(!item||!object(item.daily))return demandCounts(item);
+    var days=demandDays(start,end),preparedDays=0,soldDays=0,prepared=0,sold=0,sameCoverage=true;
+    days.forEach(function(date){
+      var day=demandDay(item,date);
+      if(day.prepared!==null){prepared+=day.prepared;preparedDays++;}
+      if(day.sold!==null){sold+=day.sold;soldDays++;}
+      if((day.prepared===null)!==(day.sold===null))sameCoverage=false;
+    });
+    prepared=preparedDays&&Number.isSafeInteger(prepared)?prepared:null;
+    sold=soldDays&&Number.isSafeInteger(sold)?sold:null;
+    return {prepared:prepared,sold:sold,sellThrough:sameCoverage&&prepared!==null&&prepared>0&&sold!==null?sold/prepared*100:null,
+      preparedDays:preparedDays,soldDays:soldDays,days:days.length};
+  }
+  function validateDemandCounts(item){
+    ['prepared','sold'].forEach(function(key){
+      var value=item[key];if(value===undefined||value===null)return;
+      requireValue(Number.isSafeInteger(value)&&value>=0,(key==='prepared'?'用意数':'販売数')+'を確認してください。');
+    });
+    if(item.prepared!=null&&item.sold!=null)requireValue(item.sold<=item.prepared,'販売数は用意数以下にしてください。');
+  }
   function validateSaleCondition(method,params){
     requireValue(typeof method==='string'&&method.trim().length>0,'セール方式を確認してください。');
     requireValue(object(params),'セール条件が不正です。');
@@ -73,11 +112,14 @@
         if(item.categoryId!==undefined){str(item.categoryId,'特需商品カテゴリー識別番号');requireValue(typeof item.category==='string'&&item.category.trim(),'特需商品カテゴリーを確認してください。');}
         requireValue(!demandIds.has(item.id),'特需商品の識別番号が重複しています。');demandIds.add(item.id);
         var nameKey=item.name.trim();requireValue(!demandNames.has(nameKey),'同じ特需商品名が重複しています。');demandNames.add(nameKey);
-        ['prepared','sold'].forEach(function(key){
-          var value=item[key];if(value===undefined||value===null)return;
-          requireValue(Number.isSafeInteger(value)&&value>=0,(key==='prepared'?'用意数':'販売数')+'を確認してください。');
-        });
-        if(item.prepared!==undefined&&item.prepared!==null&&item.sold!==undefined&&item.sold!==null)requireValue(item.sold<=item.prepared,'販売数は用意数以下にしてください。');
+        validateDemandCounts(item);
+        if(item.daily!==undefined){
+          requireValue(object(item.daily),'特需商品の日別実績が不正です。');
+          Object.keys(item.daily).forEach(function(date){
+            requireValue(validDate(date)&&object(item.daily[date]),'特需商品の入力日が不正です。');
+            validateDemandCounts(item.daily[date]);
+          });
+        }
       });
     }
     return s;
@@ -94,6 +136,13 @@
         if(['nearby','special','environment','equipment','staff','bulk'].indexOf(e.type)>=0)requireValue(scope==='store','この種別は店舗ごとに保存します。');
         requireValue(validDate(e.startDate)&&validDate(e.endDate)&&e.startDate<=e.endDate,'開催期間を確認してください。');
         validateSnapshot(e.snapshot);
+        var dailyItems=(e.snapshot.specialDemand||[]).filter(function(item){return item.daily!==undefined;});
+        if(dailyItems.length)requireValue(demandDays(e.startDate,e.endDate).length>0,'日別実績の開催期間を確認してください。');
+        dailyItems.forEach(function(item){
+          Object.keys(item.daily).forEach(function(date){
+            requireValue(date>=e.startDate&&date<=e.endDate,'特需商品の入力日が開催期間外です。開催期間を確認してください。');
+          });
+        });
         if(e.type==='sale')requireValue(!!e.snapshot.sale,'セール条件がありません。');
         if(e.presetId!==undefined)str(e.presetId,'プリセット番号');
       });
@@ -235,7 +284,7 @@
     else{requireValue(!!all.stores[storeId],'対象店舗がありません。');(all.stores[storeId].events||(all.stores[storeId].events=[])).push(e);}
     validate(all);return e.id;
   }
-  var model={validate:validate,validateSnapshot:validateSnapshot,summary:summary,targetForCategory:targetForCategory,segmentsForCategory:segmentsForCategory,segmentSummary:segmentSummary,list:list,presets:presets,specialPresets:specialPresets,nearbyPresets:nearbyPresets,demandCategories:demandCategories,appendDemandFavorites:appendDemandFavorites,demandItems:demandItems,demandTemplate:demandTemplate,syncDemandPreset:syncDemandPreset,findDuplicateSpecial:findDuplicateSpecial,add:add,copy:copy};
+  var model={validate:validate,validateSnapshot:validateSnapshot,summary:summary,targetForCategory:targetForCategory,segmentsForCategory:segmentsForCategory,segmentSummary:segmentSummary,list:list,presets:presets,specialPresets:specialPresets,nearbyPresets:nearbyPresets,demandCategories:demandCategories,appendDemandFavorites:appendDemandFavorites,demandItems:demandItems,demandCounts:demandCounts,demandDays:demandDays,demandDay:demandDay,demandPeriod:demandPeriod,demandTemplate:demandTemplate,syncDemandPreset:syncDemandPreset,findDuplicateSpecial:findDuplicateSpecial,add:add,copy:copy};
   if(typeof module!=='undefined'&&module.exports)module.exports=model;
   if(!root.document)return;
   root.InsightEvents=model;
@@ -337,18 +386,115 @@
       }
       draw();
     }
-    function specialDemandEditor(parent,snapshot,templateOnly){
+    function specialDemandEditor(parent,snapshot,templateOnly,period){
       var section=el('section',undefined,'ie-demand-editor'),head=el('div',undefined,'ie-demand-head'),listBox=el('div',undefined,'ie-demand-list'),rows=[];
-      function refreshAll(){rows.forEach(function(row){row.refreshCategoryOptions();});}
+      var compact=!templateOnly;
+      if(compact)section.classList.add('ie-demand-compact');
+      function refreshAll(){rows.forEach(function(row){row.refreshCategoryOptions();});if(compact)drawGroups();}
+      function categoryKey(row){var choice=row.categorySelect.value;return choice==='custom'?'custom:'+row.customCategory.value.trim():choice;}
+      function categoryName(row){return row.categorySelect.value==='custom'?(row.customCategory.value.trim()||'未分類'):row.picker.textContent;}
+      function openRowCategory(row){row.categoryField.hidden=false;row.categoryConfirm.hidden=false;row.picker.focus();}
+      function chooseRowCategory(members){
+        if(members.length===1){openRowCategory(members[0]);return;}
+        var pickerDialog=dialog('カテゴリーを変更する商品');
+        members.forEach(function(row){pickerDialog.append(button(row.name.value.trim()||'名称未入力',function(){pickerDialog.close();openRowCategory(row);}));});
+      }
+      function drawGroups(){
+        if(!compact)return;
+        var groups=new Map();
+        rows.forEach(function(row){var key=categoryKey(row);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(row);});
+        listBox.replaceChildren();
+        var firstGroup=true;groups.forEach(function(members){
+          var first=members[0],group=el('section',undefined,'ie-demand-group'),header=el('div',undefined,'ie-demand-group-head');
+          var label=button(categoryName(first),function(){chooseRowCategory(members);});label.className='ie-demand-group-name';label.setAttribute('aria-label',categoryName(first)+'のカテゴリーを変更');
+          var add=button('＋商品',function(){var seed={category:first.categorySelect.value?categoryName(first):''};if(first.categorySelect.value.indexOf('master:')===0)seed.categoryId=first.categorySelect.value.slice(7);var row=addRow(seed,false,true);row.categorySelect.value=first.categorySelect.value;row.customCategory.value=first.customCategory.value;row.refreshCategoryOptions();drawGroups();row.name.focus();});
+          add.setAttribute('aria-label',categoryName(first)+'に商品を追加');add.className='ie-demand-group-add';
+          header.append(label,el('span',firstGroup?'用意数':'','ie-demand-quantity-heading'),el('span',firstGroup?'販売数':'','ie-demand-quantity-heading'),add);firstGroup=false;
+          group.append(header);members.forEach(function(row){group.append(row.el);});listBox.append(group);
+        });
+      }
       function closeAllPickers(except){rows.forEach(function(row){if(row!==except)row.closePicker();});}
-      function onOutsidePointer(e){if(!section.contains(e.target))closeAllPickers();else rows.forEach(function(row){if(!row.el.contains(e.target))row.closePicker();});}
+      function onOutsidePointer(e){
+        if(!section.contains(e.target))closeAllPickers();else rows.forEach(function(row){if(!row.el.contains(e.target))row.closePicker();});
+        if(menu&&!controls.contains(e.target))closeMenu();
+      }
       doc.addEventListener('pointerdown',onOutsidePointer);
       var ownerDialog=parent.closest('dialog');if(ownerDialog)ownerDialog.addEventListener('close',function(){doc.removeEventListener('pointerdown',onOutsidePointer);},{once:true});
-      var controls=el('div',undefined,'ie-demand-head-actions');
-      controls.append(button('カテゴリー管理',function(){manageDemandCategories(refreshAll);}),button('＋追加',function(){addRow(null);}));
+      var controls=el('div',undefined,'ie-demand-head-actions'),menu=null,manageButton;
+      function closeMenu(){if(menu){menu.hidden=true;manageButton.setAttribute('aria-expanded','false');}}
+      if(compact){
+        menu=el('div',undefined,'ie-demand-manage-menu');menu.id=id();menu.hidden=true;
+        manageButton=button('カテゴリー管理',function(){var opening=menu.hidden;closeMenu();if(opening){menu.hidden=false;manageButton.setAttribute('aria-expanded','true');}});
+        manageButton.setAttribute('aria-expanded','false');manageButton.setAttribute('aria-controls',menu.id);
+        menu.append(button('カテゴリーを追加',function(){closeMenu();var row=addRow(null,true);row.picker.focus();}),
+          button('よく使うカテゴリーを管理',function(){closeMenu();manageDemandCategories(refreshAll);}));
+        controls.append(manageButton,menu);
+        controls.addEventListener('keydown',function(event){if(event.key==='Escape'&&!menu.hidden){event.stopPropagation();event.preventDefault();closeMenu();manageButton.focus();}});
+      }else controls.append(button('カテゴリー管理',function(){manageDemandCategories(refreshAll);}),button('＋追加',function(){addRow(null);}));
       head.append(el('strong','特需商品'),controls);
-      section.append(head);if(templateOnly)section.append(el('p','商品名とカテゴリーを登録します。用意数と販売数は開催ごとに入力します。','ie-muted'));section.append(listBox);parent.append(section);
-      function addRow(seed){
+      section.append(head);if(templateOnly)section.append(el('p','商品名とカテゴリーを登録します。用意数と販売数は開催ごとに入力します。','ie-muted'));
+      var dateSelect=null,dateLabel=null,dateTabs=null,activeDate='',previousStart='',previousMulti=false,periodReady=false;
+      if(period){
+        dateLabel=el('div',undefined,'ie-demand-date-label');dateLabel.setAttribute('role','group');dateLabel.setAttribute('aria-label','特需商品の入力日');
+        dateSelect=el('select');dateSelect.setAttribute('aria-label','特需商品の入力日');
+        dateTabs=el('div',undefined,'ie-demand-date-tabs');dateLabel.append(dateTabs,dateSelect);dateLabel.hidden=true;
+        var host=period().host;if(host)host.append(dateLabel);else section.insertBefore(dateLabel,head);
+      }
+      function drawDateTabs(){
+        if(!dateTabs)return;
+        var entries=Array.from(dateSelect.options);
+        dateTabs.replaceChildren();dateSelect.hidden=entries.length<=7;dateTabs.hidden=entries.length>7;
+        if(entries.length>7)return;
+        entries.forEach(function(entry){
+          var label=entry.value?String(Number(entry.value.slice(5,7)))+'/'+String(Number(entry.value.slice(8,10)))+'（'+'日月火水木金土'[new Date(entry.value+'T12:00:00Z').getUTCDay()]+'）':entry.textContent;
+          var tab=button(label,function(){capture();activeDate=entry.value;dateSelect.value=activeDate;rows.forEach(showRow);drawDateTabs();var next=Array.from(dateTabs.children).find(function(node){return node.dataset.date===activeDate;});if(next)next.focus();});
+          tab.dataset.date=entry.value;tab.setAttribute('aria-pressed',String(entry.value===activeDate));dateTabs.append(tab);
+        });
+      }
+      section.append(listBox);parent.append(section);
+      function rawCounts(item){return {prepared:item&&item.prepared!=null?String(item.prepared):'',sold:item&&item.sold!=null?String(item.sold):''};}
+      function capture(){
+        if(!periodReady)return;
+        rows.forEach(function(row){
+          var counts={prepared:row.prepared.value,sold:row.sold.value};
+          if(activeDate){
+            if(counts.prepared.trim()||counts.sold.trim())row.daily[activeDate]=counts;
+            else delete row.daily[activeDate];
+          }else row.legacy=counts;
+        });
+      }
+      function showRow(row){
+        if(!row.prepared)return;
+        var counts=activeDate?row.daily[activeDate]||{}:row.legacy;
+        row.prepared.value=counts.prepared||'';row.sold.value=counts.sold||'';
+      }
+      function refreshPeriod(){
+        if(!period)return;
+        capture();
+        var bounds=period(),days=demandDays(bounds.start,bounds.end),multi=days.length>1,
+          hasDaily=rows.some(function(row){return row.hadDaily||Object.keys(row.daily).length>0;});
+        // A draft entered for a newly registered single day keeps its date if the range expands.
+        if(periodReady&&!previousMulti&&multi&&previousStart){
+          rows.forEach(function(row){
+            if(!row.hadLegacy&&(row.legacy.prepared.trim()||row.legacy.sold.trim())){
+              row.daily[previousStart]=row.legacy;row.legacy=rawCounts(null);row.hadDaily=true;
+            }
+          });
+        }
+        var hasLegacy=rows.some(function(row){return row.hadLegacy||row.legacy.prepared.trim()||row.legacy.sold.trim();});
+        dateSelect.replaceChildren();
+        if(multi||hasDaily){
+          if(hasLegacy){var legacy=el('option','期間合計（従来記録）');legacy.value='';dateSelect.append(legacy);}
+          days.forEach(function(day){var option=el('option',day.replace(/-/g,'/'));option.value=day;dateSelect.append(option);});
+          if(!periodReady&&!hasDaily&&hasLegacy)activeDate='';
+          else if(activeDate?!days.includes(activeDate):!hasLegacy)activeDate=days.includes(bounds.selected)?bounds.selected:days[0]||'';
+          if(!activeDate&&hasLegacy)dateSelect.value='';else dateSelect.value=activeDate;
+          dateLabel.hidden=rows.length===0;
+        }else{activeDate='';dateLabel.hidden=true;}
+        previousStart=bounds.start;previousMulti=multi;periodReady=true;rows.forEach(showRow);drawDateTabs();
+      }
+      if(dateSelect)dateSelect.onchange=function(){capture();activeDate=dateSelect.value;rows.forEach(showRow);drawDateTabs();};
+      function addRow(seed,editingCategory,deferDraw){
         seed=seed||{};
         var rowEl=el('div',undefined,'ie-demand-row'),categoryField=el('div',undefined,'ie-demand-category-field'),categorySelect=el('select'),customCategory=el('input');
         categoryField.append(el('span','カテゴリー'));
@@ -367,7 +513,9 @@
         var favoriteLabel=el('label',undefined,'ie-demand-favorite-check'),saveFavorite=el('input');
         saveFavorite.type='checkbox';saveFavorite.setAttribute('aria-label','よく使うカテゴリーに追加する');
         favoriteLabel.append(saveFavorite,el('span','よく使うカテゴリーに追加する'));
-        categoryField.append(picker,pickerPanel,categorySelect,customCategory,favoriteLabel);rowEl.append(categoryField);
+        var categoryConfirm=button('決定',function(){if(categorySelect.value==='custom'&&!customCategory.value.trim()){customCategory.focus();return;}categoryField.hidden=true;categoryConfirm.hidden=true;closePicker();drawGroups();name.focus();});
+        categoryConfirm.className='ie-demand-category-confirm';categoryConfirm.hidden=!compact;categoryField.append(picker,pickerPanel,categorySelect,customCategory,favoriteLabel);if(compact)categoryField.append(categoryConfirm);rowEl.append(categoryField);
+        if(compact)categoryField.hidden=!editingCategory;
         var master=allStores.salesCountManagement&&Array.isArray(allStores.salesCountManagement.categories)?allStores.salesCountManagement.categories:[],knownFavorites=[];
         function updateCategoryInput(){
           var isCustom=categorySelect.value==='custom';
@@ -447,18 +595,29 @@
         categorySelect.value=initialChoice;
         customCategory.value=seed.category||'';
         refreshCategoryOptions();
-        categorySelect.onchange=function(){if(categorySelect.value!=='custom')saveFavorite.checked=false;updateCategoryInput();refreshPicker();};
+        categorySelect.onchange=function(){if(categorySelect.value!=='custom')saveFavorite.checked=false;updateCategoryInput();refreshPicker();if(compact)drawGroups();};
         var name=field(rowEl,'名称','text',seed.name||''),prepared=null,sold=null;
         name.required=true;
         if(!templateOnly){
           prepared=field(rowEl,'用意数','text',seed.prepared==null?'':seed.prepared);prepared.inputMode='numeric';prepared.pattern='[0-9]*';
           sold=field(rowEl,'販売数','text',seed.sold==null?'':seed.sold);sold.inputMode='numeric';sold.pattern='[0-9]*';
         }
-        var remove=button('削除',function(){var at=rows.findIndex(function(row){return row.el===rowEl;});if(at>=0)rows.splice(at,1);rowEl.remove();});remove.className='ie-demand-remove';rowEl.append(remove);listBox.append(rowEl);
-        rows.push({id:seed.id||demandId(),el:rowEl,categorySelect:categorySelect,customCategory:customCategory,saveFavorite:saveFavorite,master:master,refreshCategoryOptions:refreshCategoryOptions,closePicker:closePicker,name:name,prepared:prepared,sold:sold});
+        if(compact)[name,prepared,sold].forEach(function(input){if(input){var label=input.parentNode;Array.from(label.childNodes).filter(function(node){return node.nodeType===3;}).forEach(function(node){node.remove();});}});
+        var remove=button('削除',function(){
+          if(period)capture();
+          if(Object.keys(row.daily).length&&!confirm('この商品の開催期間中の日別実績も削除します。よろしいですか？'))return;
+          var at=rows.findIndex(function(row){return row.el===rowEl;});if(at>=0)rows.splice(at,1);rowEl.remove();if(compact)drawGroups();
+        });remove.className='ie-demand-remove';rowEl.append(remove);if(!compact)listBox.append(rowEl);
+        var row={id:seed.id||demandId(),el:rowEl,categorySelect:categorySelect,customCategory:customCategory,saveFavorite:saveFavorite,master:master,refreshCategoryOptions:refreshCategoryOptions,closePicker:closePicker,name:name,prepared:prepared,sold:sold,
+          legacy:rawCounts(seed),daily:Object.fromEntries(Object.entries(seed.daily||{}).map(function(entry){return [entry[0],rawCounts(entry[1])];})),hadDaily:object(seed.daily),hadLegacy:seed.prepared!=null||seed.sold!=null,
+          categoryField:categoryField,categoryConfirm:categoryConfirm,picker:picker};
+        rows.push(row);if(periodReady){showRow(row);if(dateLabel&&dateSelect.options.length)dateLabel.hidden=false;}
+        if(compact&&!deferDraw)drawGroups();return row;
       }
-      (Array.isArray(snapshot&&snapshot.specialDemand)?snapshot.specialDemand:[]).forEach(function(item){addRow(item);});
-      return function(){
+      (Array.isArray(snapshot&&snapshot.specialDemand)?snapshot.specialDemand:[]).forEach(function(item){addRow(item,false,true);});
+      if(compact)drawGroups();refreshPeriod();
+      function readDemand(){
+        if(period)refreshPeriod();
         var names=new Set();return rows.map(function(row){
           var name=row.name.value.trim();requireValue(name!=='','特需商品名を入力してください。');requireValue(!names.has(name),'同じ特需商品名が重複しています。');names.add(name);
           var item={id:row.id,name:name},categoryChoice=row.categorySelect.value;
@@ -473,12 +632,19 @@
             requireValue(!!selected,'選択したカテゴリーが見つかりません。');item.category=selected.name;item.categoryId=selected.id;
           }
           if(!templateOnly){
-            function num(input,label){var raw=input.value.trim();if(raw==='')return null;var value=Number(raw);requireValue(/^[0-9]+$/.test(raw)&&Number.isSafeInteger(value),label+'を確認してください。');return value;}
-            item.prepared=num(row.prepared,'用意数');item.sold=num(row.sold,'販売数');if(item.prepared!==null&&item.sold!==null)requireValue(item.sold<=item.prepared,'販売数は用意数以下にしてください。');
+            function num(raw,label){raw=raw.trim();if(raw==='')return null;var value=Number(raw);requireValue(/^[0-9]+$/.test(raw)&&Number.isSafeInteger(value),label+'を確認してください。');return value;}
+            function readCounts(counts){var result={prepared:num(counts.prepared,'用意数'),sold:num(counts.sold,'販売数')};validateDemandCounts(result);return result;}
+            var legacy=readCounts(period?row.legacy:{prepared:row.prepared.value,sold:row.sold.value});
+            item.prepared=legacy.prepared;item.sold=legacy.sold;
+            if(period&&(row.hadDaily||Object.keys(row.daily).length||previousMulti&&!row.hadLegacy&&legacy.prepared===null&&legacy.sold===null)){
+              item.daily={};
+              Object.keys(row.daily).forEach(function(date){var counts=readCounts(row.daily[date]);if(counts.prepared!==null||counts.sold!==null)item.daily[date]=counts;});
+            }
           }
           return item;
         });
-      };
+      }
+      readDemand.refreshPeriod=refreshPeriod;return readDemand;
     }
     function resultCategoryEditor(parent,snapshot){
       var categories=allStores.salesCountManagement&&Array.isArray(allStores.salesCountManagement.categories)?
@@ -662,7 +828,9 @@
       var type=select(form,'イベント種別',TYPES,editing?source.type:'sale');
       var dates=el('div',undefined,'ie-dates');form.append(dates);
       var start=field(dates,'開始日','date',editing?source.startDate:selectedDate()),end=field(dates,'終了日','date',editing?source.endDate:selectedDate());start.required=end.required=true;
-      start.onchange=function(){if(validDate(start.value))end.value=start.value;};
+      var refreshDemandPeriod=null;
+      start.onchange=function(){if(validDate(start.value))end.value=start.value;if(refreshDemandPeriod)refreshDemandPeriod();};
+      end.onchange=function(){if(refreshDemandPeriod)refreshDemandPeriod();};
       var content=el('div');form.append(content);var read,scope,showAll=false,eventTemplate=null,templatePresetId=null;
       function replaceRegisteredEvent(next,event){
         var oldTarget=source.scope==='global'?management(next):next.stores[storeId];
@@ -699,7 +867,7 @@
       }
       function draw(){
         if(dates.parentNode!==form)form.insertBefore(dates,content);
-        content.replaceChildren();
+        content.replaceChildren();refreshDemandPeriod=null;
         if(type.value==='sale'){
           var h=el('div',undefined,'ie-head');h.append(el('strong','よく使うセール'),button('編集',function(){managePresets(draw);}));content.append(h);
           var ps=el('div',undefined,'ie-presets'),items=presets(allStores);items.slice(0,showAll?items.length:6).forEach(function(p){ps.append(button(summary(p.snapshot),function(){save(copy(p.snapshot),p.id);}));});
@@ -729,7 +897,13 @@
           basic.append(dates);
           var note=field(basic,'補足（任意）','textarea',initialSnapshot?initialSnapshot.note:'');note.parentNode.classList.add('ie-event-basic-full');
           content.append(basic);
-          var readDemand=(type.value==='nearby'||type.value==='special')?specialDemandEditor(content,initialSnapshot,false):function(){return [];};
+          var dateHost=null;
+          if(type.value==='special'){
+            var nameLabel=title.parentNode,nameLine=el('div',undefined,'ie-demand-name-line ie-event-basic-full');
+            basic.insertBefore(nameLine,nameLabel);nameLine.append(nameLabel);dateHost=nameLine;
+          }
+          var readDemand=(type.value==='nearby'||type.value==='special')?specialDemandEditor(content,initialSnapshot,false,function(){return {start:start.value,end:end.value,selected:selectedDate(),host:dateHost};}):function(){return [];};
+          refreshDemandPeriod=readDemand.refreshPeriod||null;
           var readResultCategories=(type.value==='nearby'||type.value==='special')?resultCategoryEditor(content,initialSnapshot):null;
           read=function(){var snapshot={version:1,title:title.value.trim(),note:note.value.trim()};if(readLocation)snapshot.location=readLocation();if(type.value==='nearby'||type.value==='special'){snapshot.specialDemand=readDemand();var resultIds=readResultCategories();if(resultIds!==undefined)snapshot.resultCategoryIds=resultIds;}validateSnapshot(snapshot);return snapshot;};
         }

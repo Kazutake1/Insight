@@ -2389,3 +2389,49 @@ body.ai-analysis-open #main{margin-right:0!important}
   .dark #aiInputAnalysisCards :is(#issRow .iss-stat strong.up,#iwcRow .iwc-kpi-value.down){color:var(--success)}
   .dark #aiInputAnalysisCards .iwc-weekday-table .iwc-saturday{color:#93c5fd}
 }
+
+/* Date and scope controls for daily special demand. */
+.ie-dialog .ie-demand-date-label[hidden]{display:none!important}
+.er-demand-scope{display:block;margin:0 0 10px auto;max-width:100%;min-height:36px;padding:6px 12px;border:1px solid var(--border);border-radius:9px;background:var(--surface2);color:var(--text);font:inherit}
+
+/* Compact special-demand input: one aligned row per item, grouped by category. */
+.ie-dialog .ie-demand-compact .ie-demand-list{gap:20px}
+.ie-dialog .ie-demand-compact .ie-demand-group{display:grid;gap:10px;min-width:0}
+.ie-dialog .ie-demand-compact .ie-demand-group-head,
+.ie-dialog .ie-demand-compact .ie-demand-row{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(60px,100px) minmax(60px,100px) minmax(48px,66px);gap:12px;align-items:center;min-width:0;padding:0;
+}
+.ie-dialog .ie-demand-compact .ie-demand-group-head{padding:0 4px;background:var(--surface2);border-radius:8px;min-height:44px}
+.ie-dialog .ie-demand-compact .ie-demand-group-name{border:0;background:transparent;text-align:left;overflow-wrap:anywhere;min-width:0;padding:8px;font-weight:700}
+.ie-dialog .ie-demand-compact .ie-demand-quantity-heading{text-align:right;padding-right:10px;color:var(--text3);font-size:12px;font-weight:700}
+.ie-dialog .ie-demand-compact .ie-demand-row{border:0;background:transparent;border-radius:0;padding:0 4px}
+.ie-dialog .ie-demand-compact .ie-demand-row>label{margin:0;min-width:0;gap:0}
+.ie-dialog .ie-demand-compact .ie-demand-row>label input{min-height:44px;padding:9px 10px;margin:0;font-size:14px}
+.ie-dialog .ie-demand-compact .ie-demand-row input[aria-label="用意数"],
+.ie-dialog .ie-demand-compact .ie-demand-row input[aria-label="販売数"]{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.ie-dialog .ie-demand-compact .ie-demand-row .ie-demand-remove{grid-column:4;min-height:44px;justify-self:stretch;padding:6px}
+.ie-dialog .ie-demand-compact .ie-demand-group-add{min-height:36px;padding:6px 4px;white-space:nowrap}
+.ie-dialog .ie-demand-compact .ie-demand-category-field{grid-column:1/-1;padding:10px;background:var(--surface2);border-radius:9px}
+.ie-dialog .ie-demand-compact .ie-demand-category-field[hidden],
+.ie-dialog .ie-demand-compact .ie-demand-category-confirm[hidden],
+.ie-dialog .ie-demand-compact .ie-demand-manage-menu[hidden],
+.ie-dialog .ie-demand-date-tabs[hidden],
+.ie-dialog .ie-demand-date-label select[hidden]{display:none!important}
+.ie-dialog .ie-demand-compact .ie-demand-category-confirm{align-self:flex-end;min-height:40px}
+.ie-dialog .ie-demand-compact .ie-demand-head-actions{position:relative}
+.ie-dialog .ie-demand-compact .ie-demand-manage-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:5;min-width:210px;max-width:calc(100vw - 50px);background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:5px}
+.ie-dialog .ie-demand-compact .ie-demand-manage-menu button{display:block;width:100%;min-height:44px;border:0;text-align:left;white-space:normal;overflow-wrap:anywhere}
+.ie-dialog .ie-demand-name-line{display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:12px;min-width:0}
+.ie-dialog .ie-demand-name-line>label{flex:1 1 160px;min-width:0;margin:0}
+.ie-dialog .ie-demand-date-label{min-width:0;max-width:100%;margin-bottom:8px}
+.ie-dialog .ie-demand-name-line .ie-demand-date-label{margin-bottom:0}
+.ie-dialog .ie-demand-date-tabs{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+.ie-dialog .ie-demand-date-tabs button{min-height:44px;padding:7px 12px}
+.ie-dialog .ie-demand-date-tabs button[aria-pressed="true"]{background:var(--text);color:var(--surface);border-color:var(--text)}
+@media(max-width:520px){
+  .ie-dialog .ie-demand-compact .ie-demand-group-head,.ie-dialog .ie-demand-compact .ie-demand-row{grid-template-columns:minmax(0,1fr) minmax(49px,66px) minmax(49px,66px) 48px;gap:6px;padding:0}
+  .ie-dialog .ie-demand-compact .ie-demand-row>label input{padding-left:6px;padding-right:7px}
+  .ie-dialog .ie-demand-compact .ie-demand-quantity-heading{padding-right:7px}
+  .ie-dialog .ie-demand-compact .ie-demand-group-add{font-size:11px}
+  .ie-dialog .ie-demand-date-tabs{justify-content:flex-start}
+}

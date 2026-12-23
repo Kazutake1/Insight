@@ -545,11 +545,13 @@ test('特需カテゴリーの名前を変更しても開いている催事の�
   const editor=page.locator('dialog.ie-event-add');
   await editor.locator('select[aria-label="イベント種別"]').selectOption('special');
   await editor.locator('input[aria-label="催事名"]').fill('E2E未保存の催事');
-  await editor.locator('.ie-demand-head-actions').getByRole('button',{name:'＋追加'}).click();
+  await editor.getByRole('button',{name:'カテゴリー管理',exact:true}).click();
+  await editor.getByRole('button',{name:'カテゴリーを追加',exact:true}).click();
   await editor.locator('.ie-demand-row input[aria-label="名称"]').fill('E2E未保存の商品');
 
   const manager=page.locator('dialog.ie-preset-editor').filter({has:page.locator('.ie-demand-category-manager')});
-  await editor.getByRole('button',{name:'カテゴリー管理'}).click();
+  await editor.getByRole('button',{name:'カテゴリー管理',exact:true}).click();
+  await editor.getByRole('button',{name:'よく使うカテゴリーを管理',exact:true}).click();
   await expect(manager).toBeVisible();
   await manager.getByRole('button',{name:'＋ カテゴリーを追加'}).click();
   const originalName='E2E特需カテゴリー名称変更前';
@@ -566,7 +568,9 @@ test('特需カテゴリーの名前を変更しても開いている催事の�
   await editor.locator('.ie-demand-row').first().locator('.ie-demand-picker-panel').getByRole('button',{name:originalName,exact:true}).click();
   await expect(selector).toHaveValue('favorite:'+categoryId);
 
-  await editor.getByRole('button',{name:'カテゴリー管理'}).click();
+  await editor.getByRole('button',{name:'カテゴリー管理',exact:true}).click();
+
+  await editor.getByRole('button',{name:'よく使うカテゴリーを管理',exact:true}).click();
   await expect(manager).toBeVisible();
   const renamed='E2E特需カテゴリー名称変更後';
   await manager.locator('.ie-demand-favorite-row input').last().fill(renamed);
@@ -602,7 +606,8 @@ test('削除された特需カテゴリーは自由入力に退避し既存イ�
   await page.getByRole('button',{name:'＋イベントを追加'}).click();
   const editor=page.locator('dialog.ie-event-add');
   await editor.getByLabel('イベント種別').selectOption('special');
-  await editor.getByRole('button',{name:'カテゴリー管理'}).click();
+  await editor.getByRole('button',{name:'カテゴリー管理',exact:true}).click();
+  await editor.getByRole('button',{name:'よく使うカテゴリーを管理',exact:true}).click();
   const manager=page.locator('dialog.ie-preset-editor').filter({has:page.locator('.ie-demand-category-manager')});
   await manager.getByRole('button',{name:'＋ カテゴリーを追加'}).click();
   await manager.getByLabel('カテゴリー名').first().fill('E2E削除対象');
@@ -614,7 +619,8 @@ test('削除された特需カテゴリーは自由入力に退避し既存イ�
   expect(ids.map(c=>c.name)).toEqual(['E2E削除対象','E2E残す対象']);
 
   await editor.getByLabel('催事名').fill('E2E過去イベント保持');
-  await editor.locator('.ie-demand-editor').getByRole('button',{name:'＋追加'}).click();
+  await editor.getByRole('button',{name:'カテゴリー管理',exact:true}).click();
+  await editor.getByRole('button',{name:'カテゴリーを追加',exact:true}).click();
   await editor.locator('.ie-demand-row input[aria-label="名称"]').fill('保存済み特需商品');
   await editor.locator('.ie-demand-row .ie-demand-picker-trigger').click();
   await editor.locator('.ie-demand-row .ie-demand-picker-panel').getByRole('button',{name:'E2E削除対象',exact:true}).click();
@@ -626,13 +632,16 @@ test('削除された特需カテゴリーは自由入力に退避し既存イ�
   await editor.getByLabel('イベント種別').selectOption('nearby');
   await editor.getByLabel('イベント名').fill('E2E編集中の近隣イベント');
   await editor.getByLabel('イベント場所').first().fill('E2E会場');
-  await editor.locator('.ie-demand-editor').getByRole('button',{name:'＋追加'}).click();
+  await editor.getByRole('button',{name:'カテゴリー管理',exact:true}).click();
+  await editor.getByRole('button',{name:'カテゴリーを追加',exact:true}).click();
   await editor.locator('.ie-demand-row input[aria-label="名称"]').fill('編集中の特需商品');
   const selector=editor.locator('.ie-demand-row select[aria-label="カテゴリー"]');
   await editor.locator('.ie-demand-row .ie-demand-picker-trigger').click();
   await editor.locator('.ie-demand-row .ie-demand-picker-panel').getByRole('button',{name:'E2E削除対象',exact:true}).click();
 
-  await editor.getByRole('button',{name:'カテゴリー管理'}).click();
+  await editor.getByRole('button',{name:'カテゴリー管理',exact:true}).click();
+
+  await editor.getByRole('button',{name:'よく使うカテゴリーを管理',exact:true}).click();
   await expect(manager).toBeVisible();
   await manager.locator('.ie-demand-favorite-row').first().getByRole('button',{name:'削除',exact:true}).click();
   await expect(manager.locator('.ie-demand-favorite-row')).toHaveCount(1);
@@ -649,5 +658,117 @@ test('削除された特需カテゴリーは自由入力に退避し既存イ�
   await page.waitForFunction(()=>window.InsightEvents&&typeof allStores==='object');
   expect(await page.evaluate(()=>InsightEvents.demandCategories(allStores))).toEqual([ids[1]]);
   expect(await page.evaluate(()=>JSON.stringify(allStores.stores[allStores.current].events))).toBe(storedEventsBefore);
+  expect(errors).toEqual([]);
+});
+
+test('複数日催事の特需商品を日別に入力し、未入力・期間合計・保存後の保持を確認する',async({page,browserName})=>{
+  const errors=[];page.on('pageerror',error=>errors.push(error.message));
+  if(browserName==='webkit')await page.route('**/Index.html*',async route=>{
+    const response=await route.fetch();
+    await route.fulfill({response,body:(await response.text()).replace(/;?\s*upgrade-insecure-requests/g,'')});
+  });
+  await page.setViewportSize({width:1194,height:834});
+  await page.goto('/Index.html',{waitUntil:'domcontentloaded'});
+  await expect(page.locator('#nav0')).toBeVisible();await page.locator('#nav0').click();
+  await page.getByRole('button',{name:'＋イベントを追加'}).click();
+  const editor=page.locator('dialog.ie-event-add');
+  await editor.getByLabel('イベント種別').selectOption('special');
+  await editor.getByLabel('開始日').fill('2026-09-10');
+  await editor.getByLabel('終了日').fill('2026-09-12');
+  await editor.getByLabel('終了日').dispatchEvent('change');
+  await editor.getByLabel('催事名').fill('E2E日別特需');
+  await editor.getByRole('button',{name:'カテゴリー管理',exact:true}).click();
+  await editor.getByRole('button',{name:'カテゴリーを追加',exact:true}).click();
+  const row=editor.locator('.ie-demand-row');
+  await row.getByLabel('名称').fill('日別商品');
+  const dateTabs=editor.locator('.ie-demand-date-tabs');
+  await dateTabs.locator('button[data-date="2026-09-10"]').click();
+  await row.getByLabel('用意数').fill('30');
+  await row.getByLabel('販売数').fill('24');
+  await dateTabs.locator('button[data-date="2026-09-11"]').click();
+  await expect(row.getByLabel('用意数')).toHaveValue('');
+  await row.getByLabel('用意数').fill('0');
+  await row.getByLabel('販売数').fill('0');
+  await dateTabs.locator('button[data-date="2026-09-10"]').click();
+  await expect(row.getByLabel('販売数')).toHaveValue('24');
+  await editor.getByRole('button',{name:'登録する'}).click();
+  await expect(editor).toHaveCount(0);
+  const initial=await page.evaluate(()=>allStores.stores[allStores.current].events.find(event=>event.snapshot.title==='E2E日別特需').snapshot.specialDemand[0]);
+  expect(initial.daily).toEqual({'2026-09-10':{prepared:30,sold:24},'2026-09-11':{prepared:0,sold:0}});
+  expect(initial.prepared).toBeNull();expect(initial.sold).toBeNull();
+  await page.reload({waitUntil:'domcontentloaded'});
+  await expect(page.locator('#navEventResults')).toBeVisible();await page.locator('#navEventResults').click();
+  await page.locator('.er-kind-btn[data-kind="special"]').click();
+  await page.locator('#erEvent').selectOption({label:'E2E日別特需'});
+  await page.locator('.er-occurrence').first().click();
+  const values=page.locator('.er-demand-row td');
+  await expect(values).toHaveText(['30','24','80.0%']);
+  await page.locator('.er-day-tab').nth(1).click();
+  await expect(values).toHaveText(['0','0','—']);
+  await page.locator('.er-day-tab').nth(2).click();
+  await expect(values).toHaveText(['—','—','—']);
+  await page.getByLabel('特需商品の表示範囲').selectOption('period');
+  await expect(values).toHaveText(['30','24','80.0%']);
+  await expect(page.locator('.er-demand-previous')).toContainText('用意 2/3日・販売 2/3日');
+  expect(await page.evaluate(()=>allStores.stores[allStores.current].events.find(event=>event.snapshot.title==='E2E日別特需').snapshot.specialDemand[0])).toEqual(initial);
+  expect(errors).toEqual([]);
+});
+
+test('特需入力はカテゴリー別の追加・管理とコンパクトな揃った数量欄を維持する',async({page,browserName})=>{
+  const errors=[];page.on('pageerror',error=>errors.push(error.message));
+  if(browserName==='webkit')await page.route('**/Index.html*',async route=>{
+    const response=await route.fetch();
+    await route.fulfill({response,body:(await response.text()).replace(/;?\s*upgrade-insecure-requests/g,'')});
+  });
+  await page.setViewportSize({width:1194,height:834});
+  await page.goto('/Index.html',{waitUntil:'domcontentloaded'});
+  await expect(page.locator('#nav0')).toBeVisible();await page.locator('#nav0').click();
+  await page.getByRole('button',{name:'＋イベントを追加'}).click();
+  const editor=page.locator('dialog.ie-event-add');
+  await editor.getByLabel('イベント種別').selectOption('special');
+  await editor.getByLabel('催事名').fill('E2Eカテゴリー別入力');
+  const addGroup=async(category,name)=>{
+    await editor.getByRole('button',{name:'カテゴリー管理',exact:true}).click();
+    await editor.getByRole('button',{name:'カテゴリーを追加',exact:true}).click();
+    const row=editor.locator('.ie-demand-row').last();
+    await row.locator('.ie-demand-picker-trigger').click();
+    await row.locator('.ie-demand-picker-panel').getByRole('button',{name:'自由入力',exact:true}).click();
+    await row.getByLabel('独自カテゴリー名').fill(category);
+    await row.getByRole('button',{name:'決定',exact:true}).click();
+    await editor.locator('.ie-demand-group').filter({has:page.getByRole('button',{name:category+'のカテゴリーを変更'})}).locator('input[aria-label="名称"]').last().fill(name);
+  };
+  await addGroup('架空ケーキ','商品A');
+  await addGroup('架空焼き菓子','商品B');
+  const groups=editor.locator('.ie-demand-group');
+  await expect(groups).toHaveCount(2);
+  await editor.getByRole('button',{name:'架空ケーキに商品を追加'}).click();
+  await groups.first().locator('input[aria-label="名称"]').last().fill('商品C');
+  await expect(groups.first().locator('.ie-demand-row')).toHaveCount(2);
+  await expect(groups.nth(1).locator('.ie-demand-row')).toHaveCount(1);
+  await expect(groups.first().locator('.ie-demand-row select[aria-label="カテゴリー"]')).toHaveCount(2);
+  await expect(groups.first().locator('.ie-demand-row .ie-demand-category-field').first()).toBeHidden();
+  await expect(editor.getByRole('button',{name:'カテゴリーを追加',exact:true})).toBeHidden();
+  for(const viewport of [{width:1194,height:834},{width:834,height:1194},{width:460,height:850}]){
+    await page.setViewportSize(viewport);
+    const layout=await groups.first().evaluate(group=>{
+      const heading=[...group.querySelectorAll('.ie-demand-quantity-heading')],row=group.querySelector('.ie-demand-row');
+      const inputs=[row.querySelector('input[aria-label="用意数"]'),row.querySelector('input[aria-label="販売数"]')];
+      function right(edge){const rect=edge.getBoundingClientRect(),css=getComputedStyle(edge);return rect.right-parseFloat(css.paddingRight)-parseFloat(css.borderRightWidth);}
+      return {rightDelta:inputs.map((v,i)=>Math.abs(right(v)-right(heading[i]))),
+        align:inputs.map(input=>getComputedStyle(input).textAlign),border:getComputedStyle(row).borderTopWidth,
+        overflow:group.scrollWidth-group.clientWidth};
+    });
+    expect(layout.rightDelta.every(delta=>delta<=2)).toBe(true);
+    expect(layout.align).toEqual(['right','right']);
+    expect(layout.border).toBe('0px');expect(layout.overflow).toBeLessThanOrEqual(1);
+  }
+  await page.setViewportSize({width:1194,height:834});
+  await groups.first().locator('.ie-demand-row').first().getByLabel('用意数').fill('2');
+  await groups.first().locator('.ie-demand-row').first().getByLabel('販売数').fill('1');
+  await editor.getByRole('button',{name:'登録する'}).click();
+  await expect(editor).toHaveCount(0);
+  const actual=await page.evaluate(()=>allStores.stores[allStores.current].events.find(event=>event.snapshot.title==='E2Eカテゴリー別入力').snapshot.specialDemand);
+  expect(actual.map(item=>[item.name,item.category])).toEqual([['商品A','架空ケーキ'],['商品B','架空焼き菓子'],['商品C','架空ケーキ']]);
+  expect(actual[0].prepared).toBe(2);expect(actual[0].sold).toBe(1);
   expect(errors).toEqual([]);
 });
