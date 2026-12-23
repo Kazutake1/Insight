@@ -113,7 +113,7 @@ test('過去便の推定・手動確定はセール実績と単日／複数日�
     delete store.tripHistoryOverrides;
     store.events=[
       {id:'historical_trip_event_period',type:'special',scope:'store',startDate:'2026-09-15',endDate:'2026-09-16',
-        snapshot:{version:1,title:'歴史便・複数日催事'}},
+        snapshot:{version:1,title:'歴史便・複数日催事',specialDemand:[{id:'test_demand',name:'検証商品',prepared:20,sold:18}]}},
       {id:'historical_trip_event_single',type:'special',scope:'store',startDate:'2026-09-20',endDate:'2026-09-20',
         snapshot:{version:1,title:'歴史便・単日催事'}}
     ];
@@ -153,6 +153,23 @@ test('過去便の推定・手動確定はセール実績と単日／複数日�
   await page.locator('.er-kind-btn[data-kind="special"]').click();
   await page.locator('#erEvent').selectOption({label:'歴史便・複数日催事'});
   await page.locator('.er-occurrence').first().click();
+  await expect(page.locator('.er-demand-section > h2')).toHaveText('特需商品');
+  await expect(page.locator('.er-demand-section .er-demand-name')).toHaveText('検証商品');
+  const periodHeading=page.locator('.er-period-section > h2');
+  await expect(periodHeading).toHaveText('開催期間のカテゴリー実績');
+  for(const viewport of [{width:1194,height:834},{width:834,height:1194}]){
+    await page.setViewportSize(viewport);
+    const positions=await page.locator('#erResults').evaluate(container=>{
+      const demand=container.querySelector('.er-demand-section'),period=container.querySelector('.er-period-section');
+      return {adjacent:demand.nextElementSibling===period,
+        gap:period.getBoundingClientRect().top-demand.getBoundingClientRect().bottom};
+    });
+    expect(positions.adjacent).toBe(true);
+    expect(positions.gap).toBeGreaterThanOrEqual(0);
+  }
+  await page.locator('.er-day-tab').nth(1).click();
+  await expect(page.locator('#erResults > .er-demand-section + .er-period-section')).toHaveCount(1);
+  await page.locator('.er-day-tab').first().click();
   const periodCard=page.locator('.er-period-day-grid .sc-day').first();
   await expect.poll(()=>periodCard.locator('.sc-sales-row input').evaluateAll(inputs=>inputs.map(i=>i.value))).toEqual(['0','18','／']);
   await expect(periodCard.locator('.sc-total-sales')).toHaveText('18');

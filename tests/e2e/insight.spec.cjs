@@ -2572,6 +2572,7 @@ test('イベント実績は過去開催→複数日→カテゴリー便別実�
   expect(sectionOrder.dayTabs).toBeGreaterThan(0);
   expect(sectionOrder.dayTabs).toBeLessThan(sectionOrder.hourly);
   expect(sectionOrder.hourly).toBeLessThan(sectionOrder.period);
+  await expect(page.locator('#erResults > .er-hourly-section + .er-demand-section + .er-period-section')).toHaveCount(1);
   await expect(periodSection.locator('.er-period-category')).toHaveCount(2);
   const periodGrids=periodSection.locator('.er-period-day-grid');
   await expect(periodGrids).toHaveCount(2);
