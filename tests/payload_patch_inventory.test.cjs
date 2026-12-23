@@ -33,7 +33,7 @@ test('Index shellはinline script/styleを持たず外部assetへ分離する',(
   assert.match(boot,/fetch\('\.\/Index\.html\?insight_probe='/);
   assert.match(loader,/fetch\('\.\/insight_shell_loader_v1\.js\?insight_manifest_probe='/);
   assert.match(loader,/document\.open\(\);document\.write\(html\);document\.close\(\)/);
-  assert.match(loader,/fetch\('\.\/insight_payload_source_v1\.html\?v=20261221-analysis-dark-1'/);
+  assert.match(loader,/fetch\('\.\/insight_payload_source_v1\.html\?v=20261223-demand-daily-1'/);
   assert.doesNotMatch(index+loader,/pako|insight_payload_v1_part0/);
   assert.match(css,/#loading\{/);
 });
@@ -45,7 +45,7 @@ test('canonical payloadはinline script/styleを持たず外部assetを順序固
   const aiPresentation=read('insight_ai_presentation_v1.js');
   const readability=read('insight_readability_v1.js');
   const css=read('insight_payload_core_v1.css');
-  assert.match(payload,/insight_payload_core_v1\.css\?v=20261221-analysis-dark-1/);
+  assert.match(payload,/insight_payload_core_v1\.css\?v=20261223-demand-daily-1/);
   assert.match(payload,/insight_payload_core_v1\.js\?v=20261221-analysis-dark-1/);
   assert.doesNotMatch(core,/label\.style\.color/);
   assert.doesNotMatch(core,/msg\.style\.display/);
@@ -904,8 +904,8 @@ test('イベント実績は過去開催・日付カード・時間帯グラフ�
   const index=readShell();
   const eventResults=read('insight_event_results_v1.js');
   const events=read('insight_events_v1.js');
-  assert.match(index,/insight_events_v1\.js\?v=20261124-indexeddb-preview-7/);
-  assert.match(index,/insight_event_results_v1\.js\?v=20261223-event-demand-order-1/);
+  assert.match(index,/insight_events_v1\.js\?v=20261223-demand-daily-1/);
+  assert.match(index,/insight_event_results_v1\.js\?v=20261223-demand-daily-1/);
   assert.ok(index.indexOf('insight_analysis_context_v1.js')<index.indexOf('insight_event_results_v1.js'));
   assert.ok(index.indexOf('insight_event_results_v1.js')<index.indexOf('insight_daily_anomaly_v1.js'));
   assert.match(css,/\.ie-dialog\.ie-event-add \.ie-presets\{margin-top:10px\}/);
@@ -1204,7 +1204,7 @@ test('販売数カテゴリーの対象便設定を全関連層で共有する',
   const pageAI=read('insight_ai_page_comments_v1.js');
   assert.match(index,/insight_sales_count_v1\.js\?v=20261213-card-pdf-1/);
   assert.match(index,/insight_sale_results_v1\.js\?v=20261128-analysis-wording-1/);
-  assert.match(index,/insight_analysis_context_v1\.js\?v=20261004-special-demand/);
+  assert.match(index,/insight_analysis_context_v1\.js\?v=20261223-demand-daily-1/);
   assert.match(index,/insight_ai_page_comments_v1\.js\?v=20261220-customer-weekday-1/);
   assert.match(sales,/activeTrips:\[true,true,true\]/);
   assert.match(sales,/対象便を1つ以上選択してください/);

@@ -43,7 +43,8 @@ test('イベント基本情報は横向き2列・狭い画面1列で、種別切
   });
   expect(aligned.presetGap).toBeGreaterThanOrEqual(15);
   expect(aligned.locationRight).toBeLessThanOrEqual(1);
-  await dialog.locator('.ie-demand-head-actions').getByRole('button',{name:'＋追加'}).click();
+  await dialog.getByRole('button',{name:'カテゴリー管理',exact:true}).click();
+  await dialog.getByRole('button',{name:'カテゴリーを追加',exact:true}).click();
   const demandGap=await dialog.evaluate(node=>{
     const head=node.querySelector('.ie-demand-head').getBoundingClientRect();
     const row=node.querySelector('.ie-demand-row').getBoundingClientRect();

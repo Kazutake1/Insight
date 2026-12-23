@@ -64,7 +64,8 @@ test('客数と特需商品の数量入力も左タップ時に末尾へ移動�
   await page.getByRole('button',{name:'＋イベントを追加'}).click();
   const dialog=page.locator('dialog.ie-event-add');
   await dialog.getByLabel('イベント種別').selectOption('special');
-  await dialog.locator('.ie-demand-head-actions').getByRole('button',{name:'＋追加'}).click();
+  await dialog.getByRole('button',{name:'カテゴリー管理',exact:true}).click();
+  await dialog.getByRole('button',{name:'カテゴリーを追加',exact:true}).click();
   const row=dialog.locator('.ie-demand-row').first();
   await checkTapAtLeftMovesCaretToRight(row.getByLabel('用意数'),'37');
   await checkTapAtLeftMovesCaretToRight(row.getByLabel('販売数'),'25');
