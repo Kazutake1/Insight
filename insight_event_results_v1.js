@@ -401,81 +401,91 @@
       return section;
     }
     function specialDemandSection(data,occurrence){
-      var comparisons=demandComparison(data.occurrences,occurrence);if(!comparisons.length)return null;
+      var sourceComparisons=demandComparison(data.occurrences,occurrence);if(!sourceComparisons.length)return null;
       var section=el('section',undefined,'er-section er-demand-section');section.append(el('h2','特需商品'));
-      var multi=occurrence.days.length>1,hasDaily=comparisons.some(function(entry){return !!entry.current.daily;});
-      var hasLegacy=comparisons.some(function(entry){
+      var multi=occurrence.days.length>1,hasDaily=sourceComparisons.some(function(entry){return !!entry.current.daily;});
+      var hasLegacy=sourceComparisons.some(function(entry){
         var item=entry.current.legacy||entry.current;return item.prepared!==null||item.sold!==null;
       });
       var showScope=multi||hasDaily&&hasLegacy;
       var mode=showScope?(state.demandMode||(hasDaily||!hasLegacy?'day':'period')):'period';
       if(showScope){
+        var scopeHeader=el('div',undefined,'er-demand-scope-header');scopeHeader.append(section.querySelector('h2'));section.append(scopeHeader);
         if(mode==='legacy'&&!hasLegacy)mode='period';
         var selector=el('select',undefined,'er-demand-scope');selector.setAttribute('aria-label','特需商品の表示範囲');
         selector.append(option('day',dateLabel(state.selectedDate,false)+'の日別実績'),option('period',hasDaily||!hasLegacy?'期間合計':'期間合計（従来記録）'));
         if(hasDaily&&hasLegacy)selector.append(option('legacy','従来の期間合計'));
-        selector.value=mode;selector.onchange=function(){state.demandMode=selector.value;render();var next=doc.querySelector('.er-demand-scope');if(next)next.focus();};
-        section.append(selector);
+        selector.value=mode;selector.onchange=function(){
+          // Keep the native select mounted: replacing and refocusing it can reopen the iOS picker.
+          if(selector.value===mode)return;
+          state.demandMode=mode=selector.value;
+          var next=buildRows();section.querySelector('.er-demand-scroll').replaceWith(next);
+        };
+        scopeHeader.append(selector);
       }
-      if(showScope&&(mode==='day'||mode==='legacy'||hasDaily)){
-        comparisons=comparisons.map(function(entry){
-          var item=entry.current,counts;
-          if(mode==='day')counts=demandApi().demandDay(item,state.selectedDate);
-          else if(mode==='legacy')counts=item.legacy||(!item.daily?item:{prepared:null,sold:null,sellThrough:null});
-          else counts=item.daily?item:{prepared:null,sold:null,sellThrough:null};
-          var current=Object.assign({},item,counts);
-          if(mode!=='period')delete current.days;
-          if(mode==='period'&&!item.daily){delete current.days;}
-          var previous=null;
-          if(mode==='period'&&item.daily&&item.preparedDays===item.days&&item.soldDays===item.days&&entry.previous&&
-            (!entry.previous.daily||entry.previous.preparedDays===entry.previous.days&&entry.previous.soldDays===entry.previous.days))previous=entry.previous;
-          if(mode==='legacy'&&entry.previous){
-            var prior=entry.previous.legacy||(!entry.previous.daily?entry.previous:null);
-            if(prior)previous=prior;
-          }
-          return {current:current,previous:previous};
-        });
-      }
-      var groups=new Map();
-      comparisons.forEach(function(entry){
-        var label=entry.current.category||'未分類';
-        if(!groups.has(label))groups.set(label,[]);
-        groups.get(label).push(entry);
-      });
-      var scroll=el('div',undefined,'er-demand-scroll');
-      scroll.tabIndex=0;scroll.setAttribute('role','region');scroll.setAttribute('aria-label','特需商品一覧');
-      groups.forEach(function(entries,category){
-        var group=el('section',undefined,'er-demand-category');group.append(el('h3',category));
-        var list=el('div',undefined,'er-demand-category-scroll');
-        list.tabIndex=0;list.setAttribute('role','region');list.setAttribute('aria-label',category+'の特需商品');
-        var table=el('table',undefined,'er-demand-table'),thead=el('thead'),header=el('tr');
-        table.setAttribute('aria-label',category+'の特需商品一覧');
-        ['商品名','用意数','販売数','消化率'].forEach(function(label){
-          var column=el('th',label);column.scope='col';header.append(column);
-        });
-        thead.append(header);table.append(thead);
-        var body=el('tbody');
-        entries.forEach(function(entry){
-          var item=entry.current,row=el('tr',undefined,'er-demand-row'),product=el('th',undefined,'er-demand-product');
-          product.scope='row';product.append(el('span',item.name,'er-demand-name'));
-          if(item.days&& (item.preparedDays<item.days||item.soldDays<item.days)){
-            product.append(el('span','用意 '+item.preparedDays+'/'+item.days+'日・販売 '+item.soldDays+'/'+item.days+'日','er-demand-previous'));
-          }
-          if(entry.previous){
-            var old=entry.previous,previous='前回：用意 '+(old.prepared===null?'—':numberText(old.prepared,0))+'　販売 '+(old.sold===null?'—':numberText(old.sold,0))+'　消化率 '+(old.sellThrough===null?'—':numberText(old.sellThrough,1)+'%');
-            product.append(el('span',previous,'er-demand-previous'));
-          }
-          row.append(product);
-          [item.prepared===null?'—':numberText(item.prepared,0),
-           item.sold===null?'—':numberText(item.sold,0),
-           item.sellThrough===null?'—':numberText(item.sellThrough,1)+'%'].forEach(function(value){
-            row.append(el('td',value,'er-demand-value'));
+      function buildRows(){
+        var comparisons=sourceComparisons;
+        if(showScope&&(mode==='day'||mode==='legacy'||hasDaily)){
+          comparisons=comparisons.map(function(entry){
+            var item=entry.current,counts;
+            if(mode==='day')counts=demandApi().demandDay(item,state.selectedDate);
+            else if(mode==='legacy')counts=item.legacy||(!item.daily?item:{prepared:null,sold:null,sellThrough:null});
+            else counts=item.daily?item:{prepared:null,sold:null,sellThrough:null};
+            var current=Object.assign({},item,counts);
+            if(mode!=='period')delete current.days;
+            if(mode==='period'&&!item.daily){delete current.days;}
+            var previous=null;
+            if(mode==='period'&&item.daily&&item.preparedDays===item.days&&item.soldDays===item.days&&entry.previous&&
+              (!entry.previous.daily||entry.previous.preparedDays===entry.previous.days&&entry.previous.soldDays===entry.previous.days))previous=entry.previous;
+            if(mode==='legacy'&&entry.previous){
+              var prior=entry.previous.legacy||(!entry.previous.daily?entry.previous:null);
+              if(prior)previous=prior;
+            }
+            return {current:current,previous:previous};
           });
-          body.append(row);
+        }
+        var groups=new Map();
+        comparisons.forEach(function(entry){
+          var label=entry.current.category||'未分類';
+          if(!groups.has(label))groups.set(label,[]);
+          groups.get(label).push(entry);
         });
-        table.append(body);list.append(table);group.append(list);scroll.append(group);
-      });
-      section.append(scroll);
+        var scroll=el('div',undefined,'er-demand-scroll');
+        scroll.tabIndex=0;scroll.setAttribute('role','region');scroll.setAttribute('aria-label','特需商品一覧');
+        groups.forEach(function(entries,category){
+          var group=el('section',undefined,'er-demand-category');group.append(el('h3',category));
+          var list=el('div',undefined,'er-demand-category-scroll');
+          list.tabIndex=0;list.setAttribute('role','region');list.setAttribute('aria-label',category+'の特需商品');
+          var table=el('table',undefined,'er-demand-table'),thead=el('thead'),header=el('tr');
+          table.setAttribute('aria-label',category+'の特需商品一覧');
+          ['商品名','用意数','販売数','消化率'].forEach(function(label){
+            var column=el('th',label);column.scope='col';header.append(column);
+          });
+          thead.append(header);table.append(thead);
+          var body=el('tbody');
+          entries.forEach(function(entry){
+            var item=entry.current,row=el('tr',undefined,'er-demand-row'),product=el('th',undefined,'er-demand-product');
+            product.scope='row';product.append(el('span',item.name,'er-demand-name'));
+            if(item.days&& (item.preparedDays<item.days||item.soldDays<item.days)){
+              product.append(el('span','用意 '+item.preparedDays+'/'+item.days+'日・販売 '+item.soldDays+'/'+item.days+'日','er-demand-previous'));
+            }
+            if(entry.previous){
+              var old=entry.previous,previous='前回：用意 '+(old.prepared===null?'—':numberText(old.prepared,0))+'　販売 '+(old.sold===null?'—':numberText(old.sold,0))+'　消化率 '+(old.sellThrough===null?'—':numberText(old.sellThrough,1)+'%');
+              product.append(el('span',previous,'er-demand-previous'));
+            }
+            row.append(product);
+            [item.prepared===null?'—':numberText(item.prepared,0),
+             item.sold===null?'—':numberText(item.sold,0),
+             item.sellThrough===null?'—':numberText(item.sellThrough,1)+'%'].forEach(function(value){
+              row.append(el('td',value,'er-demand-value'));
+            });
+            body.append(row);
+          });
+          table.append(body);list.append(table);group.append(list);scroll.append(group);
+        });
+        return scroll;
+      }
+      section.append(buildRows());
       return section;
     }
     function renderDayTabs(occurrence){

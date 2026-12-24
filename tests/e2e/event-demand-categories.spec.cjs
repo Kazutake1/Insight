@@ -157,7 +157,7 @@ test('過去便の推定・手動確定はセール実績と単日／複数日�
   await page.locator('.er-kind-btn[data-kind="special"]').click();
   await page.locator('#erEvent').selectOption({label:'歴史便・複数日催事'});
   await page.locator('.er-occurrence').first().click();
-  await expect(page.locator('.er-demand-section > h2')).toHaveText('特需商品');
+  await expect(page.locator('.er-demand-section > .er-demand-scope-header > h2')).toHaveText('特需商品');
   await expect(page.locator('.er-demand-section .er-demand-name')).toHaveText('検証商品');
   const periodHeading=page.locator('.er-period-section > h2');
   await expect(periodHeading).toHaveText('開催期間のカテゴリー実績');
@@ -742,9 +742,47 @@ test('複数日催事の特需商品を日別に入力し、未入力・期間�
   await expect(values).toHaveText(['0','0','—']);
   await page.locator('.er-day-tab').nth(3).click();
   await expect(values).toHaveText(['—','—','—']);
-  await page.getByLabel('特需商品の表示範囲').selectOption('period');
-  await expect(values).toHaveText(['32','29','90.6%']);
+  const scope=page.getByLabel('特需商品の表示範囲');
+  const section=page.locator('.er-demand-section');
+  for(const view of [{width:1194,height:834},{width:834,height:1194},{width:600,height:900},{width:390,height:844}]){
+    await page.setViewportSize(view);
+    const layout=await section.evaluate(node=>{
+      const title=node.querySelector('h2').getBoundingClientRect(),select=node.querySelector('select').getBoundingClientRect(),table=node.querySelector('.er-demand-scroll').getBoundingClientRect(),outer=node.getBoundingClientRect();
+      return {center:Math.abs((title.top+title.bottom-select.top-select.bottom)/2),gap:select.left-title.right,
+        right:outer.right-select.right,below:table.top-Math.max(title.bottom,select.bottom),overflow:node.scrollWidth-node.clientWidth,
+        stackedGap:select.top-title.bottom,selectWidth:select.width,headerWidth:node.querySelector('.er-demand-scope-header').clientWidth};
+    });
+    if(view.width>=600){
+      expect(layout.center).toBeLessThanOrEqual(1);
+      expect(layout.gap).toBeGreaterThanOrEqual(8);
+    }else{
+      // The existing fixed sidebar leaves only 110px here. Keep the chooser usable instead of shrinking it to an arrow.
+      expect(layout.stackedGap).toBeGreaterThanOrEqual(8);
+      expect(Math.abs(layout.selectWidth-layout.headerWidth)).toBeLessThanOrEqual(1);
+    }
+    expect(layout.right).toBeGreaterThanOrEqual(0);
+    expect(layout.below).toBeGreaterThanOrEqual(8);
+    expect(layout.overflow).toBeLessThanOrEqual(1);
+  }
+  await scope.selectOption('period');await expect(values).toHaveText(['32','29','90.6%']);
+  await scope.selectOption('day');await expect(values).toHaveText(['—','—','—']);
+  await page.setViewportSize({width:1194,height:834});
+  const originalScope=await scope.elementHandle(),originalTabs=await page.locator('.er-day-tabs').elementHandle();
+  await scope.focus();
+  // A native picker selection must not replace/refocus the control or rebuild unrelated sections.
+  await scope.evaluate(node=>{window.__scopeRefocus=0;node.addEventListener('focus',()=>window.__scopeRefocus++);});
+  for(const [mode,expected] of [['period',['32','29','90.6%']],['day',['—','—','—']],['period',['32','29','90.6%']]]){
+    await scope.selectOption(mode);
+    await expect(values).toHaveText(expected);
+    await expect(scope).toHaveValue(mode);
+    expect(await scope.evaluate((node,original)=>node===original,originalScope)).toBe(true);
+    expect(await page.locator('.er-day-tabs').evaluate((node,original)=>node===original,originalTabs)).toBe(true);
+    expect(await page.evaluate(()=>window.__scopeRefocus)).toBe(0);
+    await expect(page.locator('.er-day-tab.active')).toHaveAttribute('data-date','2026-09-13');
+  }
+  await expect(scope).toBeFocused();
   await expect(page.locator('.er-demand-previous')).toContainText('用意 3/4日・販売 3/4日');
+  await originalScope.dispose();await originalTabs.dispose();
   expect(await page.evaluate(()=>allStores.stores[allStores.current].events.find(event=>event.snapshot.title==='E2E日別特需').snapshot.specialDemand[0])).toEqual(initial);
   expect(errors).toEqual([]);
 });
