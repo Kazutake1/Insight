@@ -157,7 +157,7 @@ test('過去便の推定・手動確定はセール実績と単日／複数日�
   await page.locator('.er-kind-btn[data-kind="special"]').click();
   await page.locator('#erEvent').selectOption({label:'歴史便・複数日催事'});
   await page.locator('.er-occurrence').first().click();
-  await expect(page.locator('.er-demand-section > h2')).toHaveText('特需商品');
+  await expect(page.locator('.er-demand-section > .er-demand-scope-header > h2')).toHaveText('特需商品');
   await expect(page.locator('.er-demand-section .er-demand-name')).toHaveText('検証商品');
   const periodHeading=page.locator('.er-period-section > h2');
   await expect(periodHeading).toHaveText('開催期間のカテゴリー実績');
