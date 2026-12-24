@@ -2393,9 +2393,9 @@ body.ai-analysis-open #main{margin-right:0!important}
 /* Date and scope controls for daily special demand. */
 .ie-dialog .ie-demand-date-label[hidden]{display:none!important}
 /* Align only the two header controls; keep the table in its original block layout. */
-.er-demand-scope-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px;min-width:0;width:100%;box-sizing:border-box}
+.er-demand-scope-header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;margin-bottom:10px;min-width:0;width:100%;box-sizing:border-box}
 .er-demand-scope-header>h2{flex:0 0 auto;margin:0;white-space:nowrap}
-.er-demand-scope{display:block;flex:0 1 auto;margin:0;min-width:0;max-width:100%;min-height:36px;padding:6px 12px;border:1px solid var(--border);border-radius:9px;box-sizing:border-box;background:var(--surface2);color:var(--text);font:inherit}
+.er-demand-scope{display:block;flex:0 1 auto;margin:0 0 0 auto;min-width:min(100%,180px);max-width:100%;min-height:36px;contain:paint;overflow:hidden;text-overflow:ellipsis;padding:6px 12px;border:1px solid var(--border);border-radius:9px;box-sizing:border-box;background:var(--surface2);color:var(--text);font:inherit}
 .er-demand-scope-header+.er-demand-scroll{width:100%}
 
 /* Compact special-demand input: one aligned row per item, grouped by category. */
