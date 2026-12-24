@@ -816,6 +816,36 @@ test('独立した単品別時間帯販売数を今日の入力から日別保�
   await page.setViewportSize({width:1194,height:834});
   await page.goto('/Index.html',{waitUntil:'domcontentloaded'});
   await expect(page.locator('#nav0')).toBeVisible();await page.locator('#nav0').click();
+  // The sales editor must reuse the actual customer input layout, not a look-alike.
+  const views=[{width:1194,height:834,dark:false,columns:4},{width:834,height:1194,dark:true,columns:4},{width:600,height:900,dark:false,columns:2}];
+  async function applyView(view){
+    await page.setViewportSize({width:view.width,height:view.height});
+    await page.evaluate(dark=>{document.documentElement.classList.toggle('dark',dark);document.body.classList.toggle('dark',dark);},view.dark);
+  }
+  async function layout(dialog){
+    return dialog.evaluate(d=>{
+      const pick=(sel,keys)=>{const css=getComputedStyle(sel?d.querySelector(sel):d);return keys.map(k=>css[k]);};
+      const grid=d.querySelector('.hourly-input-grid');
+      return {dialog:pick(null,['width','padding','borderRadius','fontSize','backgroundColor']),
+        heading:pick('h2',['fontSize','fontWeight']),
+        summary:pick('.hourly-dialog-summary',['fontSize','color','gap']),
+        grid:pick('.hourly-input-grid',['display','gap']),
+        columns:getComputedStyle(grid).gridTemplateColumns.split(' ').length,
+        group:pick('.hourly-input-group',['padding','borderRadius','backgroundColor','borderColor']),
+        groupTitle:pick('.hourly-input-group h3',['fontSize','color','marginBottom']),
+        label:pick('.hourly-input-group label',['display','margin','gap']),
+        caption:pick('.hourly-input-group label span',['fontSize','fontWeight','color']),
+        input:pick('.hourly-input-group input',['padding','borderRadius','backgroundColor','borderColor','fontSize','fontWeight','textAlign','height']),
+        save:pick('.hourly-primary',['padding','borderRadius','fontSize','fontWeight','color','backgroundColor','height']),
+        cancel:pick('.hourly-actions button:first-child',['padding','borderRadius','fontSize','fontWeight','height'])};
+    });
+  }
+  const customer=page.locator('dialog.hourly-dialog:not(.ie-hourly-demand-dialog)');
+  await page.locator('#hourlyCustomersQuick .hourly-quick-button').click();await expect(customer).toBeVisible();
+  const reference=[];
+  for(const view of views){await applyView(view);const actual=await layout(customer);expect(actual.columns).toBe(view.columns);reference.push(actual);}
+  await customer.getByRole('button',{name:'キャンセル'}).click();await expect(customer).toHaveCount(0);
+  await applyView(views[0]);
   const start=await page.evaluate(()=>InsightDateContext.getSelectedIso());
   const end=new Date(Date.parse(start+'T12:00:00Z')+86400000).toISOString().slice(0,10);
   await page.getByRole('button',{name:'＋イベントを追加'}).click();
@@ -834,7 +864,23 @@ test('独立した単品別時間帯販売数を今日の入力から日別保�
   await editor.getByRole('button',{name:'戻る'}).click();
   const picker=editor.getByLabel('時間帯別販売数の商品');
   await picker.selectOption({label:'架空商品A'});
+  await expect(editor.locator('header .hourly-dialog-summary strong')).toHaveText(['入力 0/24','合計 0個']);
+  await expect(editor.locator('.hourly-input-group h3')).toHaveText(['0〜5時','6〜11時','12〜17時','18〜23時']);
+  await expect(editor.locator('.hourly-input-group input[type=number]')).toHaveCount(24);
+  for(const [index,view] of views.entries()){
+    await applyView(view);
+    expect(await layout(editor)).toEqual(reference[index]);
+    expect(await editor.evaluate(d=>d.scrollWidth-d.clientWidth)).toBeLessThanOrEqual(1);
+  }
+  await applyView(views[0]);
   await editor.getByLabel('9時台の販売数',{exact:true}).fill('0');
+  await editor.getByLabel('9時台の販売数',{exact:true}).press('Enter');
+  await expect(editor.getByLabel('10時台の販売数',{exact:true})).toBeFocused();
+  await expect(editor.locator('header .hourly-dialog-summary strong')).toHaveText(['入力 1/24','合計 0個']);
+  await editor.getByLabel('10時台の販売数',{exact:true}).fill('-1');
+  const invalid=page.waitForEvent('dialog').then(async dialog=>{expect(dialog.message()).toContain('0以上の整数');await dialog.dismiss();});
+  await editor.getByRole('button',{name:'保存する'}).click();await invalid;await expect(editor).toBeVisible();
+  await editor.getByLabel('10時台の販売数',{exact:true}).fill('');
   await editor.getByLabel('20時台の販売数',{exact:true}).fill('12');
   await editor.getByLabel('23時台の販売数',{exact:true}).fill('3');
   await editor.getByRole('button',{name:end,exact:true}).click();
