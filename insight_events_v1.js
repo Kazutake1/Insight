@@ -846,11 +846,12 @@
       if(!days.length){alert('開催期間を確認してください。');return;}
       var date=days.indexOf(selectedDate())>=0?selectedDate():days[0],draft=copy(source.hourlyDemandSales||[]);
       var productId=draft.length?draft[0].id:'',inputs=[],d=dialog('特需商品の時間帯別販売数');activeDialog=d;
-      d.classList.add('ie-hourly-demand-dialog');d.querySelector('header button').remove();
+      d.classList.add('ie-hourly-demand-dialog','hourly-dialog');var header=d.querySelector('header');header.querySelector('button').remove();
       var content=el('div');d.append(content);
       function product(){return draft.find(function(item){return item.id===productId;});}
       function parseHours(){
         return inputs.map(function(input){
+          requireValue(!input.validity.badInput,'時間帯別販売数は0以上の整数で入力してください。');
           var raw=input.value.trim();if(!raw)return null;
           var n=Number(raw);requireValue(/^[0-9]+$/.test(raw)&&Number.isSafeInteger(n),'時間帯別販売数は0以上の整数で入力してください。');return n;
         });
@@ -863,7 +864,7 @@
       function guarded(fn){try{capture();fn();}catch(err){alert(err.message);}}
       function uniqueName(name,except){str(name,'商品名');requireValue(!draft.some(function(item){return item.id!==except&&item.name.trim()===name.trim();}),'同じ商品名が登録されています。');}
       function showManagement(){
-        inputs=[];content.replaceChildren();
+        inputs=[];content.replaceChildren();var previousStats=header.querySelector('.hourly-dialog-summary');if(previousStats)previousStats.remove();
         content.append(el('h3','商品管理'));
         var listBox=el('div',undefined,'ie-hd-management');
         draft.forEach(function(item){
@@ -880,10 +881,10 @@
         function addProduct(){try{var name=newName.value.trim();uniqueName(name,'');var item={id:'hourly_'+demandId(),name:name,daily:{}};draft.push(item);productId=item.id;showManagement();}catch(e){alert(e.message);}}
         newName.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();addProduct();}});
         addRow.append(newName,button('＋商品を追加',addProduct));content.append(addRow);
-        var actions=el('div',undefined,'ie-actions');actions.append(button('戻る',draw));content.append(actions);
+        var actions=el('div',undefined,'hourly-actions');actions.append(button('戻る',draw));content.append(actions);
       }
       function draw(){
-        inputs=[];content.replaceChildren();
+        inputs=[];content.replaceChildren();var previousStats=header.querySelector('.hourly-dialog-summary');if(previousStats)previousStats.remove();
         var top=el('div',undefined,'ie-hd-top');top.append(el('strong',source.snapshot.title));
         var dateWrap=el('div',undefined,'ie-hd-dates');dateWrap.setAttribute('role','group');dateWrap.setAttribute('aria-label','時間帯別販売数の入力日');
         if(days.length<=7){days.forEach(function(day){
@@ -901,27 +902,29 @@
         picker.append(selectEl,button('商品管理',function(){guarded(showManagement);}));content.append(picker);
         var item=product();
         if(item){
-          var saved=hourlyDemandDay(item,date),stats=el('div',undefined,'ie-hd-stats'),count=el('strong'),total=el('strong');
-          stats.append(count,total);content.append(stats);
-          var grid=el('div',undefined,'ie-hd-grid');content.append(grid);
-          function updateStats(){try{var values=parseHours().filter(function(v){return v!==null;}),sum=values.reduce(function(a,b){return a+b;},0);count.textContent='入力済み '+values.length+' / 24時間';total.textContent='販売数合計 '+(values.length&&Number.isSafeInteger(sum)?sum.toLocaleString('ja-JP')+'個':'—');}catch(_){count.textContent='入力を確認';total.textContent='販売数合計 —';}}
+          var saved=hourlyDemandDay(item,date),stats=el('div',undefined,'hourly-dialog-summary'),count=el('strong'),total=el('strong');
+          stats.append(count,total);header.append(stats);
+          var grid=el('div',undefined,'hourly-input-grid');content.append(grid);
+          function updateStats(){try{var values=parseHours().filter(function(v){return v!==null;}),sum=values.reduce(function(a,b){return a+b;},0);count.textContent='入力 '+values.length+'/24';total.textContent='合計 '+(Number.isSafeInteger(sum)?sum.toLocaleString('ja-JP')+'個':'—');}catch(_){count.textContent='入力を確認';total.textContent='合計 —';}}
           for(var g=0;g<4;g++){
-            var group=el('div',undefined,'ie-hd-group');group.append(el('span',String(g*6).padStart(2,'0')+'〜'+String(g*6+5).padStart(2,'0')+'時台'));grid.append(group);
+            var group=el('section',undefined,'hourly-input-group');group.append(el('h3',(g*6)+'〜'+(g*6+5)+'時'));grid.append(group);
             for(var j=0;j<6;j++){
-              var h=g*6+j,label=el('label',String(h).padStart(2,'0')+'時'),input=el('input');input.type='text';input.inputMode='numeric';
-              input.setAttribute('aria-label',h+'時台の販売数');input.value=saved.hours[h]===null?'':String(saved.hours[h]);input.placeholder='—';
-              input.oninput=updateStats;label.append(input);group.append(label);inputs.push(input);
+              var h=g*6+j,label=el('label'),caption=el('span',h+'時'),input=el('input');
+              input.type='number';input.min='0';input.step='1';input.inputMode='numeric';input.enterKeyHint=h===23?'done':'next';
+              input.dataset.hour=String(h);input.setAttribute('aria-label',h+'時台の販売数');input.value=saved.hours[h]===null?'':String(saved.hours[h]);
+              input.oninput=updateStats;label.append(caption,input);group.append(label);inputs.push(input);
             }
           }
+          inputs.forEach(function(input,index){input.addEventListener('keydown',function(event){if(event.key==='Enter'){event.preventDefault();var next=inputs[index+1];if(next){next.focus();next.select();}else input.blur();}});});
           updateStats();
         }
-        var actions=el('div',undefined,'ie-actions'),saveButton=button('保存する',function(){
+        var actions=el('div',undefined,'hourly-actions'),saveButton=button('保存する',function(){
           guarded(function(){
             if(storeId!==allStores.current){alert('店舗が変更されています。画面を開き直してください。');return;}
             if(JSON.stringify(draft)===JSON.stringify(source.hourlyDemandSales||[])){d.close();return;}
             transaction(function(next){setHourlyDemand(next,storeId,source.id,source,draft);},function(){d.close();});
           });
-        });saveButton.className='ie-primary';actions.append(button('キャンセル',function(){d.close();}),saveButton);content.append(actions);
+        });saveButton.className='hourly-primary';actions.append(button('キャンセル',function(){d.close();}),saveButton);content.append(actions);
       }
       draw();
     }
