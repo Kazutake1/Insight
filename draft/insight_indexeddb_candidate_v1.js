@@ -31,7 +31,8 @@
     let stage='controls';
     try{
       for(let attempt=0;!document.getElementById('insightSettingsYearSection')||
-        typeof root.InsightHourlyCustomers?.connectIndexedDBPreview!=='function';attempt++){
+        typeof root.InsightHourlyCustomers?.connectIndexedDBPreview!=='function'||
+        typeof root.InsightEvents?.connectIndexedDBPreview!=='function';attempt++){
         if(attempt>=100)throw new Error('Adopted controls did not load');
         await new Promise(resolve=>root.setTimeout(resolve,50));
       }

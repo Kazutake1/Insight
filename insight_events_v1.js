@@ -1160,5 +1160,8 @@
     }
     render();
   }
-  if(document.readyState==='complete')init();else root.addEventListener('load',init,{once:true});
+  // The events bridge is required before adopted IndexedDB controls are connected.
+  // DOM readiness is sufficient; do not wait for unrelated images or other window-load resources.
+  if(document.readyState==='loading')root.document.addEventListener('DOMContentLoaded',init,{once:true});
+  else init();
 })(typeof window!=='undefined'?window:globalThis);
