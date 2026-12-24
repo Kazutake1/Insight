@@ -2394,7 +2394,7 @@ body.ai-analysis-open #main{margin-right:0!important}
 .ie-dialog .ie-demand-date-label[hidden]{display:none!important}
 /* Keep the heading and native scope control in a single, aligned row. */
 .er-demand-section.er-demand-has-scope{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:10px 12px}
-.er-demand-has-scope>h2{white-space:nowrap}
+.er-demand-has-scope>h2{margin:0;white-space:nowrap}
 .er-demand-scope{display:block;justify-self:end;margin:0;min-width:0;max-width:100%;min-height:36px;padding:6px 12px;border:1px solid var(--border);border-radius:9px;background:var(--surface2);color:var(--text);font:inherit}
 .er-demand-has-scope>.er-demand-scroll{grid-column:1/-1;align-self:start}
 
