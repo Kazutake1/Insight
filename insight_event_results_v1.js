@@ -466,10 +466,12 @@
           entries.forEach(function(entry){
             var item=entry.current,row=el('tr',undefined,'er-demand-row'),product=el('th',undefined,'er-demand-product');
             product.scope='row';product.append(el('span',item.name,'er-demand-name'));
-            if(item.days&& (item.preparedDays<item.days||item.soldDays<item.days)){
+            // Period totals show only the product name and the three numeric columns.
+            var showSupplement=!showScope||mode==='day';
+            if(showSupplement&&item.days&& (item.preparedDays<item.days||item.soldDays<item.days)){
               product.append(el('span','用意 '+item.preparedDays+'/'+item.days+'日・販売 '+item.soldDays+'/'+item.days+'日','er-demand-previous'));
             }
-            if(entry.previous){
+            if(showSupplement&&entry.previous){
               var old=entry.previous,previous='前回：用意 '+(old.prepared===null?'—':numberText(old.prepared,0))+'　販売 '+(old.sold===null?'—':numberText(old.sold,0))+'　消化率 '+(old.sellThrough===null?'—':numberText(old.sellThrough,1)+'%');
               product.append(el('span',previous,'er-demand-previous'));
             }

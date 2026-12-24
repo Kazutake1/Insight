@@ -151,14 +151,24 @@ test('店舗イベントの種別・名称・補足・操作は1行に揃い、�
         const fields=[...node.querySelectorAll('small,.ie-summary,.ie-note,.ie-edit,button[aria-label$="を削除"]')];
         const bounds=fields.map(el=>el.getBoundingClientRect());
         const textFields=fields.slice(0,4);
-        const lineCounts=textFields.map(el=>{const range=document.createRange();range.selectNodeContents(el);return range.getClientRects().length;});
+        // Chromium may return separate rectangles for the text and its ellipsis on the same line.
+        const lineCounts=textFields.map(el=>{
+          const range=document.createRange();range.selectNodeContents(el);
+          const centers=[];
+          for(const rect of range.getClientRects()){
+            if(rect.height<=0)continue;
+            const center=rect.top+rect.height/2;
+            if(!centers.some(y=>Math.abs(y-center)<=2))centers.push(center);
+          }
+          return centers.length;
+        });
         const card=node.getBoundingClientRect();
         return {lineCounts,centers:bounds.map(b=>b.top+b.height/2),widths:bounds.map(b=>b.width),
           contained:bounds.every(b=>b.left>=card.left-1&&b.right<=card.right+1),
           noOverlap:[...bounds].sort((a,b)=>a.left-b.left).every((b,i,a)=>i===0||b.left>=a[i-1].right-1),
           clipping:textFields.map(el=>el.scrollWidth>el.clientWidth+1)};
       });
-      expect(layout.lineCounts.every(n=>n===1)).toBe(true);
+      expect(layout.lineCounts,JSON.stringify({size,index,layout})).toEqual([1,1,1,1]);
       expect(Math.max(...layout.centers)-Math.min(...layout.centers)).toBeLessThanOrEqual(1);
       expect(layout.contained&&layout.noOverlap).toBe(true);
       expect(layout.widths.every(w=>w>0)).toBe(true);

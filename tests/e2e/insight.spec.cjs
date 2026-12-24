@@ -379,13 +379,13 @@ test('トップページは外部shellと機能manifestの最新版確認をno-s
   expect(source).not.toMatch(/style-src[^;]*'unsafe-inline'/);
   expect(boot).toContain("fetch('./Index.html?insight_probe='+Date.now(),{cache:'no-store'})");
   expect(loader).toContain("fetch('./insight_shell_loader_v1.js?insight_manifest_probe='+Date.now(),{cache:'no-store'})");
-  expect(loader).toContain("fetch('./insight_payload_source_v1.html?v=20261224-demand-scope-1',{cache:'no-store'})");
+  expect(loader).toContain("fetch('./insight_payload_source_v1.html?v=20261224-event-chip-1',{cache:'no-store'})");
   expect(loader).toContain('function featureSignature(entries)');
   expect(source).toContain('./vendor/chartjs-4.4.1/chart.umd.min.js?v=4.4.1');
   expect(source).not.toContain('https://cdnjs.cloudflare.com');
   expect(source).toContain('integrity="sha512-CQBWl4fJHWbryGE+Pc7UAxWMUMNMWzWxF4SQo9CgkJIN1kx6djDQZjh3Y8SZ1d+6I+1zze6Z7kHXO7q3UyZAWw=="');
   expect(loader).not.toContain('stripPayloadChartScript');
-  expect(payload).toContain('insight_payload_core_v1.css?v=20261224-demand-scope-1');
+  expect(payload).toContain('insight_payload_core_v1.css?v=20261224-event-chip-1');
   expect(payload).toContain('insight_payload_core_v1.js?v=20261221-analysis-dark-1');
   expect(payload).toContain('insight_payload_ai_legacy_v1.js?v=20261020-ai-panel-smooth-1');
   expect(payload).toContain('insight_payload_bindings_v1.js?v=20261030-step4-gate3-ab-1');
@@ -2751,14 +2751,14 @@ test('イベント実績は過去開催→複数日→カテゴリー便別実�
   await expect(page.locator('.er-demand-row')).toHaveCount(2);
   await expect(page.locator('.er-demand-row').first().locator('.er-demand-name')).toHaveText('低価格アイス');
   await expect(page.locator('.er-demand-row').first().locator('td')).toHaveText(['60','52','86.7%']);
-  await expect(page.locator('.er-demand-row').first().locator('.er-demand-previous')).toHaveText('前回：用意 50　販売 45　消化率 90.0%');
-  await expect(page.locator('.er-demand-row').last().locator('.er-demand-previous')).toHaveCount(0);
+  // 期間合計は、前回開催の比較実績が存在しても商品名だけ表示する。
+  await expect(page.locator('.er-demand-product')).toHaveText(['低価格アイス','冷たい飲料']);
+  await expect(page.locator('.er-demand-previous')).toHaveCount(0);
   const cardTypography=await page.evaluate(()=>({
     category:getComputedStyle(document.querySelector('.er-period-category > h3')).fontSize,
-    demand:getComputedStyle(document.querySelector('.er-demand-name')).fontSize,
-    previous:getComputedStyle(document.querySelector('.er-demand-previous')).fontSize
+    demand:getComputedStyle(document.querySelector('.er-demand-name')).fontSize
   }));
-  expect(cardTypography).toEqual({category:'15px',demand:'13px',previous:'11px'});
+  expect(cardTypography).toEqual({category:'15px',demand:'13px'});
   const sparseScroll=await page.locator('.er-demand-category-scroll').first().evaluate(el=>({
     height:el.getBoundingClientRect().height,scrollHeight:el.scrollHeight,clientHeight:el.clientHeight,
     role:el.getAttribute('role'),label:el.getAttribute('aria-label')

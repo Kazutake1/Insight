@@ -781,7 +781,8 @@ test('複数日催事の特需商品を日別に入力し、未入力・期間�
     await expect(page.locator('.er-day-tab.active')).toHaveAttribute('data-date','2026-09-13');
   }
   await expect(scope).toBeFocused();
-  await expect(page.locator('.er-demand-previous')).toContainText('用意 3/4日・販売 3/4日');
+  await expect(page.locator('.er-demand-product')).toHaveText('日別商品');
+  await expect(page.locator('.er-demand-previous')).toHaveCount(0);
   await originalScope.dispose();await originalTabs.dispose();
   expect(await page.evaluate(()=>allStores.stores[allStores.current].events.find(event=>event.snapshot.title==='E2E日別特需').snapshot.specialDemand[0])).toEqual(initial);
   expect(errors).toEqual([]);
@@ -950,4 +951,37 @@ test('独立した単品別時間帯販売数を今日の入力から日別保�
   await page.locator('.er-day-tab').nth(1).click();
   await expect(rows.locator('.er-hd-total')).toHaveText(['4','—']);
   expect(errors).toEqual([]);
+});
+
+test('特需商品の期間合計・従来の期間合計は比較記録があっても商品名だけ表示する',async({page,browserName})=>{
+  await page.setViewportSize({width:1194,height:834});
+  if(browserName==='webkit')await page.route('**/Index.html*',async route=>{
+    const response=await route.fetch();
+    await route.fulfill({response,body:(await response.text()).replace(/;?\s*upgrade-insecure-requests/g,'')});
+  });
+  await page.goto('/Index.html',{waitUntil:'domcontentloaded'});
+  await expect(page.locator('#navEventResults')).toBeVisible();
+  const before=await page.evaluate(()=>{
+    const store=allStores.stores[allStores.current];
+    store.events=store.events||[];
+    store.events.push(
+      {id:'period-no-supplement-old',type:'special',scope:'store',startDate:'2025-09-10',endDate:'2025-09-11',snapshot:{version:1,title:'架空催事',specialDemand:[{id:'item-a',name:'商品A',prepared:20,sold:15}]}},
+      {id:'period-no-supplement-new',type:'special',scope:'store',startDate:'2026-09-10',endDate:'2026-09-11',snapshot:{version:1,title:'架空催事',specialDemand:[{id:'item-a',name:'商品A',prepared:40,sold:35,daily:{'2026-09-10':{prepared:30,sold:24},'2026-09-11':{prepared:10,sold:8}}}]}}
+    );
+    InsightEventResults.render();
+    return JSON.stringify(store.events);
+  });
+  await page.locator('#navEventResults').click();
+  await page.locator('.er-kind-btn[data-kind="special"]').click();
+  await page.locator('#erEvent').selectOption({label:'架空催事'});
+  await page.locator('.er-occurrence').first().click();
+  const scope=page.getByLabel('特需商品の表示範囲');
+  const values=page.locator('.er-demand-row td');
+  for(const [mode,expected] of [['day',['30','24','80.0%']],['period',['40','32','80.0%']],['legacy',['40','35','87.5%']],['period',['40','32','80.0%']]]){
+    await scope.selectOption(mode);
+    await expect(values).toHaveText(expected);
+    await expect(page.locator('.er-demand-product')).toHaveText('商品A');
+    await expect(page.locator('.er-demand-previous')).toHaveCount(0);
+  }
+  expect(await page.evaluate(()=>JSON.stringify(allStores.stores[allStores.current].events))).toBe(before);
 });
