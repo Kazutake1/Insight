@@ -742,9 +742,23 @@ test('複数日催事の特需商品を日別に入力し、未入力・期間�
   await expect(values).toHaveText(['0','0','—']);
   await page.locator('.er-day-tab').nth(3).click();
   await expect(values).toHaveText(['—','—','—']);
-  await page.getByLabel('特需商品の表示範囲').selectOption('period');
-  await expect(values).toHaveText(['32','29','90.6%']);
+  const scope=page.getByLabel('特需商品の表示範囲');
+  const originalScope=await scope.elementHandle(),originalTabs=await page.locator('.er-day-tabs').elementHandle();
+  await scope.focus();
+  // A native picker selection must not replace/refocus the control or rebuild unrelated sections.
+  await scope.evaluate(node=>{window.__scopeRefocus=0;node.addEventListener('focus',()=>window.__scopeRefocus++);});
+  for(const [mode,expected] of [['period',['32','29','90.6%']],['day',['—','—','—']],['period',['32','29','90.6%']]]){
+    await scope.selectOption(mode);
+    await expect(values).toHaveText(expected);
+    await expect(scope).toHaveValue(mode);
+    expect(await scope.evaluate((node,original)=>node===original,originalScope)).toBe(true);
+    expect(await page.locator('.er-day-tabs').evaluate((node,original)=>node===original,originalTabs)).toBe(true);
+    expect(await page.evaluate(()=>window.__scopeRefocus)).toBe(0);
+    await expect(page.locator('.er-day-tab.active')).toHaveAttribute('data-date','2026-09-13');
+  }
+  await expect(scope).toBeFocused();
   await expect(page.locator('.er-demand-previous')).toContainText('用意 3/4日・販売 3/4日');
+  await originalScope.dispose();await originalTabs.dispose();
   expect(await page.evaluate(()=>allStores.stores[allStores.current].events.find(event=>event.snapshot.title==='E2E日別特需').snapshot.specialDemand[0])).toEqual(initial);
   expect(errors).toEqual([]);
 });
