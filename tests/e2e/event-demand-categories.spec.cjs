@@ -743,6 +743,21 @@ test('複数日催事の特需商品を日別に入力し、未入力・期間�
   await page.locator('.er-day-tab').nth(3).click();
   await expect(values).toHaveText(['—','—','—']);
   const scope=page.getByLabel('特需商品の表示範囲');
+  const section=page.locator('.er-demand-section');
+  for(const view of [{width:1194,height:834},{width:834,height:1194},{width:390,height:844}]){
+    await page.setViewportSize(view);
+    const layout=await section.evaluate(node=>{
+      const title=node.querySelector('h2').getBoundingClientRect(),select=node.querySelector('select').getBoundingClientRect(),table=node.querySelector('.er-demand-scroll').getBoundingClientRect(),outer=node.getBoundingClientRect();
+      return {center:Math.abs((title.top+title.bottom-select.top-select.bottom)/2),gap:select.left-title.right,
+        right:outer.right-select.right,below:table.top-Math.max(title.bottom,select.bottom),overflow:node.scrollWidth-node.clientWidth};
+    });
+    expect(layout.center).toBeLessThanOrEqual(1);
+    expect(layout.gap).toBeGreaterThanOrEqual(8);
+    expect(layout.right).toBeGreaterThanOrEqual(0);
+    expect(layout.below).toBeGreaterThanOrEqual(8);
+    expect(layout.overflow).toBeLessThanOrEqual(1);
+  }
+  await page.setViewportSize({width:1194,height:834});
   const originalScope=await scope.elementHandle(),originalTabs=await page.locator('.er-day-tabs').elementHandle();
   await scope.focus();
   // A native picker selection must not replace/refocus the control or rebuild unrelated sections.

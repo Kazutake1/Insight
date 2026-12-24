@@ -410,6 +410,7 @@
       var showScope=multi||hasDaily&&hasLegacy;
       var mode=showScope?(state.demandMode||(hasDaily||!hasLegacy?'day':'period')):'period';
       if(showScope){
+        section.classList.add('er-demand-has-scope');
         if(mode==='legacy'&&!hasLegacy)mode='period';
         var selector=el('select',undefined,'er-demand-scope');selector.setAttribute('aria-label','特需商品の表示範囲');
         selector.append(option('day',dateLabel(state.selectedDate,false)+'の日別実績'),option('period',hasDaily||!hasLegacy?'期間合計':'期間合計（従来記録）'));
