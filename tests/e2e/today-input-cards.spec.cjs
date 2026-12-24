@@ -119,3 +119,71 @@ for(const dark of [false,true]){
     await expect(memo).toHaveValue('');
   });
 }
+
+test('店舗イベントの種別・名称・補足・操作は1行に揃い、長文は詳細で確認できる',async({page,browserName})=>{
+  await page.setViewportSize({width:1194,height:834});
+  await page.clock.setFixedTime(new Date(2026,11,26,12));
+  if(browserName==='webkit')await page.route('**/Index.html*',async route=>{
+    const response=await route.fetch();
+    await route.fulfill({response,body:(await response.text()).replace(/;?\s*upgrade-insecure-requests/g,'')});
+  });
+  await page.goto('/Index.html',{waitUntil:'domcontentloaded'});
+  const create=page.getByRole('button',{name:'＋イベントを追加'});
+  const add=async(title,note)=>{
+    await create.click();
+    const dialog=page.locator('.ie-dialog.ie-event-add');
+    await dialog.getByLabel('イベント種別').selectOption('bulk');
+    await dialog.getByLabel('イベント名',{exact:true}).fill(title);
+    await dialog.getByLabel('補足（任意）').fill(note);
+    await dialog.getByRole('button',{name:'登録する'}).click();
+    await expect(dialog).toHaveCount(0);
+  };
+  const short='商品A ×32個', shortNote='架空の団体予約';
+  const long='長い商品名と数量'.repeat(12), longNote='長い補足情報'.repeat(25)+'\n続きの情報';
+  await add(short,shortNote);
+  await add(long,longNote);
+  const chips=page.locator('#insightEvents .ie-chip');
+  await expect(chips).toHaveCount(2);
+  for(const size of [{width:1194,height:834},{width:834,height:1194},{width:600,height:850}]){
+    await page.setViewportSize(size);
+    for(const [index,chip] of [[0,chips.first()],[1,chips.last()]]){
+      const layout=await chip.evaluate(node=>{
+        const fields=[...node.querySelectorAll('small,.ie-summary,.ie-note,.ie-edit,button[aria-label$="を削除"]')];
+        const bounds=fields.map(el=>el.getBoundingClientRect());
+        const textFields=fields.slice(0,4);
+        // Chromium may return separate rectangles for the text and its ellipsis on the same line.
+        const lineCounts=textFields.map(el=>{
+          const range=document.createRange();range.selectNodeContents(el);
+          const centers=[];
+          for(const rect of range.getClientRects()){
+            if(rect.height<=0)continue;
+            const center=rect.top+rect.height/2;
+            if(!centers.some(y=>Math.abs(y-center)<=2))centers.push(center);
+          }
+          return centers.length;
+        });
+        const card=node.getBoundingClientRect();
+        return {lineCounts,centers:bounds.map(b=>b.top+b.height/2),widths:bounds.map(b=>b.width),
+          contained:bounds.every(b=>b.left>=card.left-1&&b.right<=card.right+1),
+          noOverlap:[...bounds].sort((a,b)=>a.left-b.left).every((b,i,a)=>i===0||b.left>=a[i-1].right-1),
+          clipping:textFields.map(el=>el.scrollWidth>el.clientWidth+1)};
+      });
+      expect(layout.lineCounts,JSON.stringify({size,index,layout})).toEqual([1,1,1,1]);
+      expect(Math.max(...layout.centers)-Math.min(...layout.centers)).toBeLessThanOrEqual(1);
+      expect(layout.contained&&layout.noOverlap).toBe(true);
+      expect(layout.widths.every(w=>w>0)).toBe(true);
+      if(index===0&&size.width===1194)expect(layout.clipping).toEqual([false,false,false,false]);
+    }
+  }
+  await chips.last().locator('.ie-summary').click();
+  const details=page.locator('.ie-dialog');
+  await expect(details.getByText(long,{exact:true})).toBeVisible();
+  await expect(details.locator('.ie-note-prewrap')).toHaveText(longNote);
+  await details.getByRole('button',{name:'閉じる'}).click();
+  await chips.first().locator('.ie-edit').click();
+  await expect(page.locator('.ie-event-add').getByLabel('イベント名',{exact:true})).toHaveValue(short);
+  await page.locator('.ie-event-add').getByRole('button',{name:'閉じる'}).click();
+  await page.reload({waitUntil:'domcontentloaded'});
+  await expect(chips).toHaveCount(2);
+  await expect(chips.first().locator('.ie-note')).toHaveText('補足：'+shortNote);
+});
