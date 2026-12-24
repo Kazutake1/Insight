@@ -904,7 +904,7 @@ test('イベント実績は過去開催・日付カード・時間帯グラフ�
   const index=readShell();
   const eventResults=read('insight_event_results_v1.js');
   const events=read('insight_events_v1.js');
-  assert.match(index,/insight_events_v1\.js\?v=20261224-hourly-design-1/);
+  assert.match(index,/insight_events_v1\.js\?v=20261224-startup-events-1/);
   assert.match(index,/insight_event_results_v1\.js\?v=20261224-demand-scope-1/);
   assert.ok(index.indexOf('insight_analysis_context_v1.js')<index.indexOf('insight_event_results_v1.js'));
   assert.ok(index.indexOf('insight_event_results_v1.js')<index.indexOf('insight_daily_anomaly_v1.js'));

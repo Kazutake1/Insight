@@ -6,7 +6,7 @@ test.beforeEach(async({page})=>{
     if(!location.pathname.endsWith('-fixture'))return;
     window.__INSIGHT_SHELL_VERSION__=build;
     window.__INSIGHT_FEATURE_SIGNATURE__=features;
-  },{build:'20261224-demand-scope-build-242',features:'6a1091a8'});
+  },{build:'20261224-startup-events-build-243',features:'0b7a8083'});
   await page.route(/https:\/\/(www\.jma\.go\.jp|[^/]*api\.open-meteo\.com)\//,route=>route.abort());
 });
 // The fixture server uses HTTP; keep the rest of the shell's CSP in effect.
@@ -3609,8 +3609,8 @@ test('a fully restarted browser keeps the adopted revision and holds the legacy 
       const page=context.pages()[0]??await context.newPage();
       await page.goto(url);
       await page.evaluate(()=>{
-        window.__INSIGHT_SHELL_VERSION__='20261224-demand-scope-build-242';
-        window.__INSIGHT_FEATURE_SIGNATURE__='6a1091a8';
+        window.__INSIGHT_SHELL_VERSION__='20261224-startup-events-build-243';
+        window.__INSIGHT_FEATURE_SIGNATURE__='0b7a8083';
       });
       await page.addScriptTag({url:new URL('/insight_indexeddb_storage_v1.js',url).href});
       return {context,page};
@@ -3646,7 +3646,7 @@ async function openLegacyPwaFixture(page){
     contentType:'text/html',body:'<!doctype html><title>Fictional online migration page</title>'
   }));
   await page.route('**/tests/e2e/fixtures/Index.html?insight_migration_probe=*',route=>route.fulfill({
-    contentType:'text/html',body:'<!doctype html><meta name="insight-shell-version" content="20261224-demand-scope-build-242">'
+    contentType:'text/html',body:'<!doctype html><meta name="insight-shell-version" content="20261224-startup-events-build-243">'
   }));
   await page.goto(legacyPwaFixture);
   await page.addScriptTag({url:'/insight_indexeddb_storage_v1.js'});
@@ -3872,7 +3872,7 @@ test('cached legacy shell runs with its origin unavailable and adopted startup s
 });
 
 test('migration enforces the pinned environment before and after backup confirmation',async({page})=>{
-  const fixture='/forced-migration-gate-fixture',build='20261224-demand-scope-build-242';
+  const fixture='/forced-migration-gate-fixture',build='20261224-startup-events-build-243';
   await page.route('**'+fixture,route=>route.fulfill({
     contentType:'text/html',body:'<!doctype html><title>Fictional forced migration fixture</title>'
   }));
@@ -4261,6 +4261,7 @@ for(const connectionFails of [false,true]){
       section.id='insightSettingsYearSection';
       document.body.append(section);
       window.InsightHourlyCustomers={connectIndexedDBPreview(){}};
+      window.InsightEvents={connectIndexedDBPreview(){}};
       window.shellReadyState=document.readyState;
       window.lateSnapshot=InsightIndexedDBCandidateV1.initializeAdopted();`}));
     await page.route(/\/insight_indexeddb_(?:quick_input|recovery|sales_input)_preview_v1\.js\?v=[\w-]+$/,route=>route.fulfill({
@@ -4360,12 +4361,22 @@ httpsTest('Draft Index rehearses migration, editing and recovery at the release 
   await routeMigrationPage(page,'http://127.0.0.1:4173/Index.html*');
   const release='https://kazutake1.github.io/Insight';
   const fixture=release+'/Index.html';
-  let manualMigration=false;
+  let manualMigration=false,delayAdoptedLoad=false,delayedResourceRequested=false;
   await context.route(release+'/**',async route=>{
     const url=new URL(route.request().url());
     const path=url.pathname.slice('/Insight/'.length)||'Index.html';
     // Serve the Draft files from the test fixture and never contact GitHub Pages.
+    // A pending image delays window.load but must not prevent the storage bridge from connecting.
+    if(path==='startup-delay.png'){
+      delayedResourceRequested=true;
+      await new Promise(resolve=>setTimeout(resolve,5000));
+      return route.fulfill({status:404,body:''});
+    }
     const response=await route.fetch({url:httpsInsight+'/'+path+url.search,maxRedirects:0,maxRetries:route.request().method()==='GET'?1:0});
+    if(delayAdoptedLoad&&path==='insight_payload_source_v1.html'){
+      delayAdoptedLoad=false;
+      return route.fulfill({response,body:(await response.text()).replace('</body>','<img src="startup-delay.png" alt="" hidden></body>')});
+    }
     if(path!=='Index.html'||manualMigration)return route.fulfill({response});
     await route.fulfill({response,body:(await response.text()).replace(' data-indexeddb-migration="manual"','')});
   });
@@ -4508,11 +4519,15 @@ httpsTest('Draft Index rehearses migration, editing and recovery at the release 
   const file=await downloaded(await start());
   expect(JSON.parse(file.buffer.toString()).format).toBe('InsightEncryptedBackup');
   await confirmSaved();
+  delayAdoptedLoad=true;
   await selectFile(file,password);
   await expect(button).toHaveCount(0);
   await waitForMigrationChecks(page);
   await page.waitForFunction(()=>window.InsightIndexedDBCandidateV1?.isAdopted()&&!document.body.inert&&
     !!document.getElementById('insightIndexedDBBackupDialog'));
+  expect(delayedResourceRequested).toBe(true);
+  await expect(page.getByText(/起動コード：/)).toHaveCount(0);
+  expect(await page.evaluate(()=>typeof InsightEvents.connectIndexedDBPreview)).toBe('function');
   expect(JSON.parse(await marker()).state).toBe('active');
   expect(await committedInput(page)).toEqual({revision:0,snapshot:JSON.parse(raw)});
   await expect(page.locator('#storeSel')).toHaveValue(seed.id);
