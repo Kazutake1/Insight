@@ -224,6 +224,7 @@ test('店舗イベントの種別・名称・補足・操作は1行に揃い、�
 // layout: it inserts the live event-save announcement that caused the gap.
 test('公開相当の入力4ページは同じ下端と10pxの余白を維持する',async({page,context})=>{
   test.setTimeout(90000);
+  await page.setViewportSize({width:1363,height:936});
   const release='https://kazutake1.github.io/Insight/';
   const {resolve}=require('node:path');
   await page.clock.setFixedTime(new Date(2026,11,26,12));
@@ -240,6 +241,30 @@ test('公開相当の入力4ページは同じ下端と10pxの余白を維持す
   const status=page.locator('#insightEventSaveStatus');
   await expect(status).toHaveCount(1);
   await expect(status).toBeEmpty();
+  // Verify the initial render before navigation: the existing quick-page renderer
+  // rebuilds its grid on screen changes, including removing this initial node.
+  const gapWithStatus=()=>page.locator('#pageQuick').evaluate(p=>{
+    const grid=p.querySelector('#quickGrid');
+    grid.scrollTop=grid.scrollHeight;
+    const footer=p.querySelector('.payload-quick-actions').getBoundingClientRect();
+    const event=p.querySelector('#insightEvents').getBoundingClientRect();
+    return {gap:footer.top-event.bottom,delta:Math.abs(footer.bottom-document.getElementById('sidebar').getBoundingClientRect().bottom)};
+  });
+  const checkInitialGap=async()=>{const result=await gapWithStatus();expect(Math.abs(result.gap-10)).toBeLessThanOrEqual(1);expect(result.delta).toBeLessThanOrEqual(1);};
+  await checkInitialGap();
+  // A non-empty live announcement must remain visible and fully scrollable;
+  // CSS hides only the layout footprint of the empty status.
+  await status.evaluate(node=>node.textContent='架空の保存エラー');
+  await expect(status).toBeVisible();
+  await status.scrollIntoViewIfNeeded();
+  expect(await status.evaluate(node=>{
+    const box=node.getBoundingClientRect(),grid=node.parentElement.getBoundingClientRect();
+    return getComputedStyle(node).position!=='absolute'&&
+      box.height>0&&box.bottom<=grid.bottom+1&&box.left>=grid.left-1;
+  })).toBe(true);
+  await status.evaluate(node=>node.textContent='');
+  await expect(status).toBeEmpty();
+  await checkInitialGap();
 
   const screens=[
     ['#nav0','#pageQuick','.payload-quick-actions'],
@@ -280,17 +305,5 @@ test('公開相当の入力4ページは同じ下端と10pxの余白を維持す
       }
     }
   }
-  // A non-empty live announcement must remain visible and fully scrollable;
-  // CSS hides only the layout footprint of the empty status.
-  await page.locator('#nav0').click();
-  await status.evaluate(node=>node.textContent='架空の保存エラー');
-  await expect(status).toBeVisible();
-  await status.scrollIntoViewIfNeeded();
-  expect(await status.evaluate(node=>{
-    const box=node.getBoundingClientRect(),grid=node.parentElement.getBoundingClientRect();
-    return getComputedStyle(node).position!=='absolute'&&
-      box.height>0&&box.bottom<=grid.bottom+1&&box.left>=grid.left-1;
-  })).toBe(true);
-  await status.evaluate(node=>node.textContent='');
-  await expect(status).toBeEmpty();
+
 });
