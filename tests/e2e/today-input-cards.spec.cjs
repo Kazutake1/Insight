@@ -72,7 +72,7 @@ for(const dark of [false,true]){
     const clear=quickBar.getByRole('button',{name:'クリア',exact:true});
     await expect(state).toHaveText('保存済み');
     if(dark)await expect(state).toHaveCSS('color','rgb(134, 239, 172)');
-    for(const size of [{width:1194,height:834},{width:834,height:1194},{width:1440,height:900},{width:1024,height:650}]){
+    for(const size of [{width:1194,height:834},{width:834,height:1194},{width:1440,height:900},{width:1024,height:650},{width:1117,height:747}]){
       await page.setViewportSize(size);
       const box=await quickBar.evaluate(bar=>{
         const grid=document.getElementById('quickGrid');
@@ -83,12 +83,21 @@ for(const dark of [false,true]){
         const sidebar=document.getElementById('sidebar').getBoundingClientRect();
         const memo=document.getElementById('qi_storeMemo').getBoundingClientRect();
         const css=element=>getComputedStyle(element);
+        const pageBounds=document.getElementById('pageQuick').getBoundingClientRect();
+        const mainBounds=document.getElementById('main').getBoundingClientRect();
+        const bottomPoint=document.elementFromPoint(bounds.left+bounds.width/2,bounds.bottom-1);
+        const innerLeft=document.elementFromPoint(bounds.left+10,bounds.bottom-1);
+        const innerRight=document.elementFromPoint(bounds.right-10,bounds.bottom-1);
         return {
           aligned:Math.abs(bounds.left-card.left)<=1&&Math.abs(bounds.right-card.right)<=1,
           matched:css(bar).backgroundColor===css(last).backgroundColor&&
             css(bar).borderTopColor===css(last).borderTopColor,
           gap:bounds.top-card.bottom,
           bottomDelta:Math.abs(bounds.bottom-sidebar.bottom),memoHeight:memo.height,
+          fullyContained:bounds.bottom<=pageBounds.bottom+0.1&&bounds.bottom<=mainBounds.bottom+0.1,
+          bottomBorderHit:[bottomPoint,innerLeft,innerRight].every(element=>element&&bar.contains(element)),
+          paddingTop:save.top-bounds.top,paddingBottom:bounds.bottom-save.bottom,
+          bottomRadii:[css(bar).borderBottomLeftRadius,css(bar).borderBottomRightRadius],
           height:bounds.height,saveWidth:save.width,saveHeight:save.height,clearHeight:clear.height,
           left:state.left-bounds.left,between:save.left-clear.right,right:bounds.right-save.right,
           separated:state.right<clear.left,visible:bounds.bottom<=innerHeight,
@@ -97,6 +106,11 @@ for(const dark of [false,true]){
       });
       expect(box.aligned&&box.matched&&box.separated&&box.visible).toBe(true);
       expect(box.bottomDelta).toBeLessThanOrEqual(1);
+      expect(box.fullyContained&&box.bottomBorderHit).toBe(true);
+      expect(box.bottomRadii).toEqual(['8px','8px']);
+      expect(box.paddingTop).toBeGreaterThanOrEqual(8);
+      expect(box.paddingBottom).toBeGreaterThanOrEqual(8);
+      expect(Math.abs(box.paddingTop-box.paddingBottom)).toBeLessThanOrEqual(1);
       expect(box.memoHeight).toBeGreaterThanOrEqual(84);
       expect(box.gap).toBeGreaterThanOrEqual(10);
       expect(box.gap).toBeLessThanOrEqual(18);

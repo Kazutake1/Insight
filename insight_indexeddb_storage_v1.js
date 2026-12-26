@@ -8,7 +8,7 @@
   const recordKey='current';
   const storeName='snapshots';
   // Pin the version exercised by the Draft migration. It must be updated with the release that enables it.
-  const migrationBuild='20261226-quick-memo-build-245';
+  const migrationBuild='20261226-quick-footer-build-246';
   const migrationFeatures='12e43634';
 
   function parse(raw){
