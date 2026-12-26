@@ -112,8 +112,7 @@ for(const dark of [false,true]){
       expect(box.paddingBottom).toBeGreaterThanOrEqual(8);
       expect(Math.abs(box.paddingTop-box.paddingBottom)).toBeLessThanOrEqual(1);
       expect(box.memoHeight).toBeGreaterThanOrEqual(84);
-      expect(box.gap).toBeGreaterThanOrEqual(10);
-      expect(box.gap).toBeLessThanOrEqual(18);
+      expect(Math.abs(box.gap-10)).toBeLessThanOrEqual(1);
       expect(box.height).toBeLessThanOrEqual(68);
       expect(box.saveWidth).toBe(124);
       expect([box.saveHeight,box.clearHeight]).toEqual([44,44]);
@@ -215,8 +214,83 @@ test('店舗イベントの種別・名称・補足・操作は1行に揃い、�
   });
   expect(scrolled.overflow&&scrolled.visible).toBe(true);
   expect(scrolled.bottomDelta).toBeLessThanOrEqual(1);
-  expect(scrolled.gap).toBeGreaterThanOrEqual(10);
+  expect(Math.abs(scrolled.gap-10)).toBeLessThanOrEqual(1);
   await page.reload({waitUntil:'domcontentloaded'});
   await expect(chips).toHaveCount(8);
   await expect(chips.filter({hasText:short}).locator('.ie-note')).toHaveText('補足：'+shortNote);
+});
+
+// Exercise the deployed IndexedDB entry path, not just the legacy localhost
+// layout: it inserts the live event-save announcement that caused the gap.
+test('公開相当の入力4ページは同じ下端と10pxの余白を維持する',async({page,context})=>{
+  test.setTimeout(90000);
+  const release='https://kazutake1.github.io/Insight/';
+  const {resolve}=require('node:path');
+  await page.clock.setFixedTime(new Date(2026,11,26,12));
+  await context.route(release+'**',async route=>{
+    const url=new URL(route.request().url());
+    await route.fulfill({path:resolve(__dirname,'../..',url.pathname.slice('/Insight/'.length)||'Index.html')});
+  });
+  await page.goto(release+'Index.html');
+  await expect(page.getByRole('heading',{name:'暗号化バックアップから復元'})).toBeVisible();
+  await page.getByRole('checkbox',{name:'旧版のInsightをすべて閉じました'}).check();
+  page.once('dialog',dialog=>dialog.accept());
+  await page.getByRole('button',{name:'スキップ',exact:true}).click();
+  await page.waitForFunction(()=>window.InsightIndexedDBCandidateV1?.isAdopted()&&!document.body.inert);
+  const status=page.locator('#insightEventSaveStatus');
+  await expect(status).toHaveCount(1);
+  await expect(status).toBeEmpty();
+
+  const screens=[
+    ['#nav0','#pageQuick','.payload-quick-actions'],
+    ['#nav2','#pageSales','.sales-calendar'],
+    ['#nav3','#pageKyaku','#kyakuGridWrap'],
+    ['#nav4','#pageHaiki','.table-card']
+  ];
+  for(const dark of [false,true]){
+    await page.evaluate(enabled=>{
+      document.documentElement.classList.toggle('dark',enabled);
+      document.body.classList.toggle('dark',enabled);
+    },dark);
+    for(const size of [{width:1194,height:834},{width:834,height:1194},{width:1024,height:650},{width:1363,height:936}]){
+      await page.setViewportSize(size);
+      for(const [nav,screen,selector] of screens){
+        await page.locator(nav).click();
+        const panel=page.locator(screen);
+        await expect(panel).toBeVisible();
+        const result=await panel.evaluate((p,selector)=>{
+          const target=p.querySelector(selector);
+          const grid=p.querySelector('#quickGrid');
+          if(grid)grid.scrollTop=grid.scrollHeight;
+          const box=target.getBoundingClientRect();
+          const sidebar=document.getElementById('sidebar').getBoundingClientRect();
+          const pageBox=p.getBoundingClientRect();
+          const main=document.getElementById('main').getBoundingClientRect();
+          const last=p.querySelector('#insightEvents');
+          const e=document.elementFromPoint(box.left+box.width/2,box.bottom-1);
+          return {delta:Math.abs(box.bottom-sidebar.bottom),height:box.height,
+            inside:box.bottom<=Math.min(pageBox.bottom,main.bottom,innerHeight)+0.1,
+            hit:!!e&&target.contains(e),gap:last?box.top-last.getBoundingClientRect().bottom:null};
+        },selector);
+        const label=JSON.stringify({dark,size,screen,result});
+        expect(result.delta,label).toBeLessThanOrEqual(1);
+        expect(result.height,label).toBeGreaterThan(0);
+        expect(result.inside&&result.hit,label).toBe(true);
+        if(screen==='#pageQuick')expect(Math.abs(result.gap-10),label).toBeLessThanOrEqual(1);
+      }
+    }
+  }
+  // A non-empty live announcement must remain visible and fully scrollable;
+  // CSS hides only the layout footprint of the empty status.
+  await page.locator('#nav0').click();
+  await status.evaluate(node=>node.textContent='架空の保存エラー');
+  await expect(status).toBeVisible();
+  await status.scrollIntoViewIfNeeded();
+  expect(await status.evaluate(node=>{
+    const box=node.getBoundingClientRect(),grid=node.parentElement.getBoundingClientRect();
+    return getComputedStyle(node).position!=='absolute'&&
+      box.height>0&&box.bottom<=grid.bottom+1&&box.left>=grid.left-1;
+  })).toBe(true);
+  await status.evaluate(node=>node.textContent='');
+  await expect(status).toBeEmpty();
 });
