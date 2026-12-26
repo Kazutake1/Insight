@@ -291,9 +291,9 @@ input[type=number]{-moz-appearance:textfield;}
 
 /* Quick input page */
 .quick-page{padding:14px 18px 0;}
-/* Give Today's Input a definite height and reserve a separate footer row.
+/* Share the visible viewport with the sidebar on all four requested input pages.
    Avoid flex rounding/shrink clipping the bottom border on Safari. */
-#app:has(> #main > #pageQuick.show){height:100dvh;}
+#app:has(> #main > :is(#pageQuick,#pageSales,#pageKyaku,#pageHaiki).show){height:100dvh;}
 #pageQuick.show{
   display:grid;grid-template-columns:minmax(0,1fr);
   grid-template-rows:max-content minmax(0,1fr) max-content;
@@ -332,6 +332,9 @@ input[type=number]{-moz-appearance:textfield;}
 
 /* Input pages */
 .input-pg{padding:16px 18px 12px;}
+/* Align the existing bottom content areas to the sidebar without moving the header actions. */
+:is(#pageSales,#pageKyaku,#pageHaiki).show{padding-bottom:0;min-height:0;}
+:is(#pageSales,#pageHaiki) > .table-card,#pageKyaku > .kyaku-grid-wrap{min-height:0;}
 .input-year-row{display:flex;align-items:center;gap:7px;margin-bottom:10px;flex-shrink:0;flex-wrap:wrap;}
 .iytab{padding:6px 14px;border-radius:10px;font-size:12px;font-weight:600;border:none;cursor:pointer;
   font-family:inherit;transition:all .15s;background:var(--surface);color:var(--text3);box-shadow:0 1px 6px var(--shadow2);}
@@ -684,9 +687,15 @@ body.ai-analysis-open .ai-analysis-toggle{display:none;}
   grid-template-rows:max-content max-content minmax(min-content,1fr);
   grid-auto-rows:max-content;
 }
+/* The empty event save announcement must not create an extra grid row/gap.
+   Keep it in the accessibility tree and let non-empty messages occupy their own row. */
+#quickGrid > #insightEventSaveStatus{grid-column:1/-1;}
+#quickGrid > #insightEventSaveStatus:empty{
+  position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);
+}
 .payload-quick-actions{
   display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;
-  column-gap:12px;flex:none;margin-top:12px;padding:8px 12px;
+  column-gap:12px;flex:none;margin-top:10px;padding:8px 12px;
   background:var(--surface);border:1px solid var(--border);border-radius:8px;
 }
 .payload-quick-actions > #quickSaveState{grid-area:1/1;text-align:left;justify-self:start;}
