@@ -222,7 +222,7 @@ test('店舗イベントの種別・名称・補足・操作は1行に揃い、�
 
 // Exercise the deployed IndexedDB entry path, not just the legacy localhost
 // layout: it inserts the live event-save announcement that caused the gap.
-test('公開相当の入力4ページは同じ下端と10pxの余白を維持する',async({page,context})=>{
+test('公開相当の入力4ページはダッシュボードと同じ外周・下端と10pxの余白を維持する',async({page,context})=>{
   test.setTimeout(90000);
   await page.setViewportSize({width:1363,height:936});
   const release='https://kazutake1.github.io/Insight/';
@@ -279,6 +279,24 @@ test('公開相当の入力4ページは同じ下端と10pxの余白を維持す
     },dark);
     for(const size of [{width:1194,height:834},{width:834,height:1194},{width:1024,height:650},{width:1363,height:936}]){
       await page.setViewportSize(size);
+      // Compare the sidebar and app shell against the unchanged dashboard and
+      // sales-count views, not just the lower boxes within each input screen.
+      const shellBounds=()=>page.locator('#app').evaluate(app=>{
+        const rect=node=>node.getBoundingClientRect();
+        const a=rect(app),s=rect(document.getElementById('sidebar')),m=rect(document.getElementById('main'));
+        return [a.top,a.bottom,a.height,s.top,s.bottom,s.height,m.top,m.bottom,m.height];
+      });
+      await page.locator('#nav1').click();
+      await expect(page.locator('#pageDash')).toBeVisible();
+      const dashboard=await shellBounds();
+      const checkShell=async(label)=>{
+        const actual=await shellBounds();
+        expect(actual.length).toBe(dashboard.length);
+        actual.forEach((value,i)=>expect(Math.abs(value-dashboard[i]),label+' geometry '+i).toBeLessThanOrEqual(1));
+      };
+      await page.locator('#navSalesCount').click();
+      await expect(page.locator('#pageSalesCount')).toBeVisible();
+      await checkShell(JSON.stringify({dark,size,screen:'#pageSalesCount'}));
       for(const [nav,screen,selector] of screens){
         await page.locator(nav).click();
         const panel=page.locator(screen);
@@ -298,6 +316,7 @@ test('公開相当の入力4ページは同じ下端と10pxの余白を維持す
             hit:!!e&&target.contains(e),gap:last?box.top-last.getBoundingClientRect().bottom:null};
         },selector);
         const label=JSON.stringify({dark,size,screen,result});
+        await checkShell(label);
         expect(result.delta,label).toBeLessThanOrEqual(1);
         expect(result.height,label).toBeGreaterThan(0);
         expect(result.inside&&result.hit,label).toBe(true);

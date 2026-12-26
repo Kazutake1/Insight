@@ -8,7 +8,7 @@
   const recordKey='current';
   const storeName='snapshots';
   // Pin the version exercised by the Draft migration. It must be updated with the release that enables it.
-  const migrationBuild='20261226-input-alignment-build-247';
+  const migrationBuild='20261226-shell-spacing-build-248';
   const migrationFeatures='12e43634';
 
   function parse(raw){

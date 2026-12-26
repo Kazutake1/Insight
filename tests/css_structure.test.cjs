@@ -381,3 +381,14 @@ test('sales count 1200px inherits identical base number font sizes',()=>{
   assert.ok(!scoped.includes('.sc-average-row b{font-size:'),
     'average row inherits 12px base (subject to existing page-specific important rule)');
 });
+
+test('app shell height is page-independent even where vh and dvh differ',()=>{
+  // iPad screenshots showed extra bottom whitespace only on the input pages.
+  // A desktop viewport often makes vh and dvh identical, masking the regression.
+  const source=css.replace(/\/\*[\s\S]*?\*\//g,'');
+  const rules=[...source.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .filter(([,selector,body])=>/#app\b/.test(selector)&&/(?:^|;)\s*(?:height|block-size|min-height|max-height|min-block-size|max-block-size)\s*:/.test(body));
+  assert.equal(rules.length,1,'the shell must not change height based on the active page');
+  assert.equal(rules[0][1].trim(),'#app');
+  assert.match(rules[0][2],/(?:^|;)\s*height:100vh;/);
+});

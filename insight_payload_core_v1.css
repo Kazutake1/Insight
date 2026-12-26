@@ -291,9 +291,8 @@ input[type=number]{-moz-appearance:textfield;}
 
 /* Quick input page */
 .quick-page{padding:14px 18px 0;}
-/* Share the visible viewport with the sidebar on all four requested input pages.
-   Avoid flex rounding/shrink clipping the bottom border on Safari. */
-#app:has(> #main > :is(#pageQuick,#pageSales,#pageKyaku,#pageHaiki).show){height:100dvh;}
+/* Keep the same #app viewport height as the dashboard on every page.
+   Constrain only the active input page and its internal scroll regions. */
 #pageQuick.show{
   display:grid;grid-template-columns:minmax(0,1fr);
   grid-template-rows:max-content minmax(0,1fr) max-content;
