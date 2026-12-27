@@ -129,7 +129,7 @@
     }
     if(types.has('waste'))checks.push('廃棄増加カテゴリーと、納品数－販売数の差を確認してください。');
     if(types.has('grossMargin')||types.has('laborRate')||types.has('costs'))checks.push('粗利率・人件費率の前年差と売上変化を合わせて確認してください。');
-    if(types.has('salesCount'))checks.push('便別の納品・販売差と曜日別平均を確認してください。');
+    if(types.has('salesCount'))checks.push('日別の納品・販売差と曜日別平均');
     if(review&&review.current&&review.current.conditions&&Array.isArray(review.current.conditions.events)&&review.current.conditions.events.length){
       checks.push('イベント実施日の前後で客数・販売数・廃棄がどう動いたか確認してください。');
     }
@@ -241,7 +241,7 @@
     var checks=[];
     if(display.some(function(i){return i.type==='sales'||i.type==='customers';}))checks.push('同曜日の客数と客単価を比較してください。');
     if(display.some(function(i){return i.type==='waste';}))checks.push('廃棄カテゴリーと納品・販売差を確認してください。');
-    if(display.some(function(i){return i.type==='salesCount';}))checks.push('便別の納品・販売差を確認してください。');
+    if(display.some(function(i){return i.type==='salesCount';}))checks.push('日別の納品・販売差');
     (panel&&panel.checks||[]).filter(function(line){return /店舗メモ|店舗イベント|データ不足/.test(line);}).slice(0,2).forEach(function(line){checks.push(line);});
     if(relations.length)checks.push('関連性は因果関係の断定ではありません。必要な実績を追加確認してください。');
     var conclusionLine=display.length?'【結論】選択日は「'+display.slice(0,2).map(function(i){return i.title;}).join('」「')+'」を優先確認してください。':

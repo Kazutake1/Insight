@@ -260,26 +260,26 @@
     return out;
   }
 
-  function totalRecord(record,key,mask){
+  function totalRecord(record,key,mask,completeOnly){
     mask=Array.isArray(mask)&&mask.length===3?mask:[true,true,true];
     var indexes=[0,1,2].filter(function(i){return mask[i]!==false;});
     var values=indexes.map(function(i){return record.trips[i][key];});
-    return values.every(function(value){return value===null;})?null:values.reduce(function(sum,value){return sum+(value===null?0:value);},0);
+    return (completeOnly?values.some(function(value){return value===null;}):values.every(function(value){return value===null;}))?null:values.reduce(function(sum,value){return sum+(value===null?0:value);},0);
   }
 
-  function aggregateSalesRecords(records,key,mask){
+  function aggregateSalesRecords(records,key,mask,perTrip){
     mask=Array.isArray(mask)&&mask.length===3?mask:[true,true,true];
-    var trips=[0,1,2].map(function(index){
+    var trips=perTrip?[0,1,2].map(function(index){
       if(mask[index]===false)return {sum:null,count:0,average:null};
       var values=records.map(function(record){return record.trips[index][key];}).filter(function(value){return value!==null;});
       var sum=values.reduce(function(total,value){return total+value;},0);
       return {sum:values.length?sum:null,count:values.length,average:values.length?sum/values.length:null};
-    });
+    }):null;
     var active=[0,1,2].filter(function(index){return mask[index]!==false;});
     var complete=records.filter(function(record){return active.every(function(index){return record.trips[index][key]!==null;});});
     var totals=complete.map(function(record){return active.reduce(function(sum,index){return sum+record.trips[index][key];},0);});
     var total=totals.reduce(function(sum,value){return sum+value;},0);
-    return {trips:trips,total:{sum:totals.length?total:null,count:totals.length,average:totals.length?total/totals.length:null}};
+    return {...(perTrip?{trips:trips}:{}),total:{sum:totals.length?total:null,count:totals.length,average:totals.length?total/totals.length:null}};
   }
 
   function salesCountSnapshot(env,all,store,scope){
@@ -298,8 +298,8 @@
           daily.push({
             date:date,
             trips:copy(record.trips),
-            deliveryTotal:totalRecord(record,'delivery',mask),
-            salesTotal:totalRecord(record,'sales',mask)
+            deliveryTotal:totalRecord(record,'delivery',mask,category.id!=='cat_onigiri'),
+            salesTotal:totalRecord(record,'sales',mask,category.id!=='cat_onigiri')
           });
         });
         return {
@@ -308,8 +308,8 @@
           hidden:!!category.hidden,
           activeTrips:copy(mask),
           inputDays:daily.length,
-          delivery:aggregateSalesRecords(records,'delivery',mask),
-          sales:aggregateSalesRecords(records,'sales',mask),
+          delivery:aggregateSalesRecords(records,'delivery',mask,category.id==='cat_onigiri'),
+          sales:aggregateSalesRecords(records,'sales',mask,category.id==='cat_onigiri'),
           daily:daily
         };
       })

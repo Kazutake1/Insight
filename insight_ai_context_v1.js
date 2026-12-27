@@ -145,13 +145,13 @@
     return categories.filter(function(c){return !c.hidden||Number(c.inputDays)>0;}).map(function(c){
       return {
         id:c.id,name:c.name,hidden:!!c.hidden,inputDays:Number(c.inputDays)||0,
-        delivery:copy(c.delivery||null),sales:copy(c.sales||null),
+        delivery:copy(c.id==='cat_onigiri'?c.delivery||null:c.delivery?{total:c.delivery.total}:null),sales:copy(c.id==='cat_onigiri'?c.sales||null:c.sales?{total:c.sales.total}:null),
         daily:(Array.isArray(c.daily)?c.daily:[]).slice(-31).map(function(d){
           return {
             date:d.date,
             deliveryTotal:d.deliveryTotal==null?null:Number(d.deliveryTotal),
             salesTotal:d.salesTotal==null?null:Number(d.salesTotal),
-            trips:copy(d.trips||[])
+            ...(c.id==='cat_onigiri'?{trips:copy(d.trips||[])}:{})
           };
         })
       };

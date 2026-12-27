@@ -7,12 +7,12 @@ const normal={holiday:false,event:'noRegistration',sale:'noRegistration'};
 const day=n=>new Date(Date.UTC(2026,10,2+n)).toISOString().slice(0,10);
 function fixture(){
   return {snapshot:{stores:{a:{years:['2026'],data:{},salesCounts:{},wasteCounts:{}},b:{years:['2026'],data:{},salesCounts:{},wasteCounts:{}}},
-    salesCountManagement:{categories:[{id:'x',name:'fictional',activeTrips:[true,true,true]},{id:'y',hidden:true,activeTrips:[true,true,true]}]}},
-    readiness:{...ready},storeIds:['a'],categoryIds:['x'],condition:'weather',baseline:'晴',target:'雨',
+    salesCountManagement:{categories:[{id:'cat_onigiri',name:'fictional',activeTrips:[true,true,true]},{id:'y',hidden:true,activeTrips:[true,true,true]}]}},
+    readiness:{...ready},storeIds:['a'],categoryIds:['cat_onigiri'],condition:'weather',baseline:'晴',target:'雨',
     startDate:day(0),endDate:day(27),nowMs:Date.parse('2026-11-30T00:00:00+09:00'),
     calendar:{a:{},b:{}}};
 }
-function add(q,n,weather,sales,delivery,waste=0,id='a',cat='x',e=normal){
+function add(q,n,weather,sales,delivery,waste=0,id='a',cat='cat_onigiri',e=normal){
   const d=typeof n==='string'?n:day(n),s=q.snapshot.stores[id],y=d.slice(0,4),m=Number(d.slice(5,7)),dd=Number(d.slice(8,10));
   const rows=(s.data[y]??={})[m+'月']??=[];
   if(!rows.some(r=>r.d===dd))rows.push({d:dd,weather});
@@ -20,7 +20,7 @@ function add(q,n,weather,sales,delivery,waste=0,id='a',cat='x',e=normal){
   (s.wasteCounts[d]??={})[cat]={trips:[waste,waste,waste]};
   q.calendar[id][d]={...e};
 }
-function six(q,id='a',cat='x'){
+function six(q,id='a',cat='cat_onigiri'){
   // Three matched weekdays in each condition, within the current month.
   for(const n of [0,1,2])add(q,n,'晴',10+n,20+n,0,id,cat);
   for(const n of [7,8,9])add(q,n,'雨',20+n-7,30+n-7,1,id,cat);
@@ -41,8 +41,8 @@ test('matches category and trip counts, daily totals and paired delivery/sales w
 });
 test('missing and invalid counts are not zero; paired and complete totals require the same eligible data',()=>{
   const q=fixture();six(q);
-  q.snapshot.stores.a.salesCounts[day(0)].x.trips[1].sales=null;
-  q.snapshot.stores.a.salesCounts[day(1)].x.trips[1].sales=false;
+  q.snapshot.stores.a.salesCounts[day(0)].cat_onigiri.trips[1].sales=null;
+  q.snapshot.stores.a.salesCounts[day(1)].cat_onigiri.trips[1].sales=false;
   const r=result(q);
   assert.equal(r.daily.sales.counts.baseline.missing,1);
   assert.equal(r.daily.sales.counts.baseline.invalid,1);
@@ -53,8 +53,8 @@ test('missing and invalid counts are not zero; paired and complete totals requir
 });
 test('category identity and explicit store selection isolate results, including hidden categories',()=>{
   const q=fixture();six(q);six(q,'b');six(q,'a','y');
-  q.snapshot.stores.b.salesCounts[day(7)].x.trips[0].sales=500;
-  q.storeIds=['a','b'];q.categoryIds=['x','y'];const r=compare(q);
+  q.snapshot.stores.b.salesCounts[day(7)].cat_onigiri.trips[0].sales=500;
+  q.storeIds=['a','b'];q.categoryIds=['cat_onigiri','y'];const r=compare(q);
   assert.equal(r.stores[0].categories[0].daily.sales.target.average,63);
   assert.equal(r.stores[0].categories[1].hidden,true);
   assert.ok(r.stores[1].categories[0].daily.sales.target.average>63);
@@ -62,8 +62,8 @@ test('category identity and explicit store selection isolate results, including 
 });
 test('does not infer historical inactive trips from current settings, even for daily totals',()=>{
   const q=fixture();six(q);q.snapshot.salesCountManagement.categories[0].activeTrips=[true,true,false];
-  for(const rec of Object.values(q.snapshot.stores.a.salesCounts))rec.x.trips[2]={delivery:null,sales:null};
-  for(const rec of Object.values(q.snapshot.stores.a.wasteCounts))rec.x.trips[2]=null;
+  for(const rec of Object.values(q.snapshot.stores.a.salesCounts))rec.cat_onigiri.trips[2]={delivery:null,sales:null};
+  for(const rec of Object.values(q.snapshot.stores.a.wasteCounts))rec.cat_onigiri.trips[2]=null;
   const r=result(q);
   assert.equal(r.daily.sales.status,'insufficient');
   assert.equal(r.daily.sales.counts.baseline.unverifiedTrip,3);
@@ -95,7 +95,7 @@ test('matches event identity and treats unverified sale targeting as unknown',()
 });
 test('compares category-targeted sale versus confirmed no category-targeted sale',()=>{
   const q=fixture();six(q);q.condition='sale';q.baseline='noRegistration';q.target='registered';
-  for(const n of [7,8,9])q.calendar.a[day(n)]={...normal,sale:'registered',saleCategoryIds:['x']};
+  for(const n of [7,8,9])q.calendar.a[day(n)]={...normal,sale:'registered',saleCategoryIds:['cat_onigiri']};
   assert.equal(result(q).daily.sales.status,'descriptive');
   q.calendar.a[day(9)].saleCategoryIds=['y'];
   assert.equal(result(q).daily.sales.status,'insufficient');
@@ -117,14 +117,14 @@ function historicalOctober(q){
       const d='2026-10-'+date;
       add(q,d,kind,kind==='晴'?10:20,30);
       const shop=q.snapshot.stores.a;
-      shop.salesCounts[d].x.trips[2]={delivery:null,sales:null};
-      shop.wasteCounts[d].x.trips[2]=null;
+      shop.salesCounts[d].cat_onigiri.trips[2]={delivery:null,sales:null};
+      shop.wasteCounts[d].cat_onigiri.trips[2]=null;
     }
   }
 }
 
 function setOctoberThirdTripInactive(q){
-  q.snapshot.stores.a.tripHistoryOverrides={version:1,categories:{x:{'2026-10':{3:'inactive'}}}};
+  q.snapshot.stores.a.tripHistoryOverrides={version:1,categories:{cat_onigiri:{'2026-10':{3:'inactive'}}}};
 }
 
 test('historical manual inactivity permits like-for-like daily totals and excludes the inactive trip',()=>{
@@ -144,10 +144,10 @@ test('historically inferred inactivity does not establish a complete daily total
   const q=fixture();historicalOctober(q);
   const extra='2026-10-19';
   add(q,extra,'くもり',10,30);
-  q.snapshot.stores.a.salesCounts[extra].x.trips[2]={delivery:null,sales:null};
-  q.snapshot.stores.a.wasteCounts[extra].x.trips[2]=null;
+  q.snapshot.stores.a.salesCounts[extra].cat_onigiri.trips[2]={delivery:null,sales:null};
+  q.snapshot.stores.a.wasteCounts[extra].cat_onigiri.trips[2]=null;
   const resolver=require('../insight_trip_history_resolver_v1.js');
-  const decision=resolver.resolveDate(q.snapshot,'a','x','2026-10-05',{today:'2026-11-30'});
+  const decision=resolver.resolveDate(q.snapshot,'a','cat_onigiri','2026-10-05',{today:'2026-11-30'});
   assert.equal(decision.trips[2].status,'inactive');
   assert.equal(decision.trips[2].source,'inference');
   assert.equal(decision.trips[2].tentative,true);
@@ -160,9 +160,9 @@ test('historically inferred inactivity does not establish a complete daily total
 
 test('a saved historical zero conflicting with a manual override requires review',()=>{
   const q=fixture();historicalOctober(q);setOctoberThirdTripInactive(q);
-  q.snapshot.stores.a.salesCounts['2026-10-05'].x.trips[2].sales=0;
+  q.snapshot.stores.a.salesCounts['2026-10-05'].cat_onigiri.trips[2].sales=0;
   const resolver=require('../insight_trip_history_resolver_v1.js');
-  const decision=resolver.resolveDate(q.snapshot,'a','x','2026-10-05',{today:'2026-11-30'});
+  const decision=resolver.resolveDate(q.snapshot,'a','cat_onigiri','2026-10-05',{today:'2026-11-30'});
   assert.equal(decision.trips[2].conflict,true);
   const r=result(q);
   assert.equal(r.daily.sales.status,'insufficient');
@@ -226,7 +226,7 @@ test('STEP4 uses the confirmed snapshot, six matched dates, and bounded per-stor
       assert.equal(c.storeId,store.id);assert.equal(c.baselineDays,7);assert.equal(c.targetDays,7);
       assert.equal(c.condition,'weather');assert.equal(c.endDate,day(27));
     }
-    assert.equal(store.candidates[2].categoryId,'x');
+    assert.equal(store.candidates[2].categoryId,'cat_onigiri');
   }
   q.readiness.dirty=true;
   assert.deepEqual(discover(q),{status:'unavailableSnapshot'});
@@ -236,15 +236,15 @@ test('STEP4 uses the confirmed snapshot, six matched dates, and bounded per-stor
 });
 
 test('STEP4 respects category sale scope and explicit zero sales',()=>{
-  const q=fixture();q.categoryIds=['y','x'];
+  const q=fixture();q.categoryIds=['y','cat_onigiri'];
   for(let i=0;i<14;i++){
     const sale=i>=7;
-    const evidence=sale?{...normal,sale:'registered',saleCategoryIds:['x'],saleKeysByCategory:{x:['discount']}}:normal;
+    const evidence=sale?{...normal,sale:'registered',saleCategoryIds:['cat_onigiri'],saleKeysByCategory:{cat_onigiri:['discount']}}:normal;
     for(const cat of q.categoryIds)add(q,i,'晴',sale?5:0,20,0,'a',cat,evidence);
   }
   const candidates=discover(q).stores[0].candidates;
   assert.equal(candidates.length,1);
-  assert.deepEqual([candidates[0].condition,candidates[0].categoryId,candidates[0].difference],['sale','x',15]);
+  assert.deepEqual([candidates[0].condition,candidates[0].categoryId,candidates[0].difference],['sale','cat_onigiri',15]);
   delete q.snapshot.stores.a.years;
   assert.deepEqual(discover(q).stores[0].candidates,[]);
 });
@@ -284,4 +284,11 @@ test('84 days: sunny and rainy Saturday families preserve exact labels and six d
     saturday.weather=label;
     assert.ok(discover(q).stores[0].candidates.every(c=>c.commonWeekday!==6),label);
   }
+});
+
+test('日別分析はおにぎり以外のカテゴリーに限定せず、便別結果をおにぎりだけに返す',()=>{
+  const q=fixture();six(q);six(q,'a','y');q.categoryIds=['cat_onigiri','y'];
+  const [onigiri,other]=compare(q).stores[0].categories;
+  assert.equal(onigiri.trips.length,3);assert.deepEqual(other.trips,[]);
+  assert.equal(other.daily.sales.baseline.average,33);assert.equal(other.daily.sales.target.average,63);
 });

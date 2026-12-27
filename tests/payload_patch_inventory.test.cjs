@@ -33,7 +33,7 @@ test('Index shellはinline script/styleを持たず外部assetへ分離する',(
   assert.match(boot,/fetch\('\.\/Index\.html\?insight_probe='/);
   assert.match(loader,/fetch\('\.\/insight_shell_loader_v1\.js\?insight_manifest_probe='/);
   assert.match(loader,/document\.open\(\);document\.write\(html\);document\.close\(\)/);
-  assert.match(loader,/fetch\('\.\/insight_payload_source_v1\.html\?v=20261226-shell-spacing-1'/);
+  assert.match(loader,/fetch\('\.\/insight_payload_source_v1\.html\?v=20261227-daily-analysis-1'/);
   assert.doesNotMatch(index+loader,/pako|insight_payload_v1_part0/);
   assert.match(css,/#loading\{/);
 });
@@ -45,7 +45,7 @@ test('canonical payloadはinline script/styleを持たず外部assetを順序固
   const aiPresentation=read('insight_ai_presentation_v1.js');
   const readability=read('insight_readability_v1.js');
   const css=read('insight_payload_core_v1.css');
-  assert.match(payload,/insight_payload_core_v1\.css\?v=20261226-shell-spacing-1/);
+  assert.match(payload,/insight_payload_core_v1\.css\?v=20261227-daily-analysis-1/);
   assert.match(payload,/insight_payload_core_v1\.js\?v=20261221-analysis-dark-1/);
   assert.doesNotMatch(core,/label\.style\.color/);
   assert.doesNotMatch(core,/msg\.style\.display/);
@@ -442,7 +442,7 @@ test('STEP5で今月タブを月次レビューへ接続する',()=>{
   const pageAI=read('insight_ai_page_comments_v1.js');
   const monthly=read('insight_monthly_review_v1.js');
   assert.match(index,/insight_monthly_review_v1\.js\?v=20261001-step5/);
-  assert.match(index,/insight_ai_page_comments_v1\.js\?v=20261220-customer-weekday-1/);
+  assert.match(index,/insight_ai_page_comments_v1\.js\?v=20261227-daily-analysis-1/);
   assert.match(pageAI,/function monthlyPanel\(/);
   assert.match(pageAI,/function monthlyQuestionAnswer\(/);
   assert.match(pageAI,/periodMode==='month'/);
@@ -458,7 +458,7 @@ test('STEP6で履歴タブ・週次月次切替・過去レビュー再表示を
   const pageAI=read('insight_ai_page_comments_v1.js');
   const history=read('insight_analysis_history_v1.js');
   assert.match(index,/insight_analysis_history_v1\.js\?v=20261001-step6/);
-  assert.match(index,/insight_ai_page_comments_v1\.js\?v=20261220-customer-weekday-1/);
+  assert.match(index,/insight_ai_page_comments_v1\.js\?v=20261227-daily-analysis-1/);
   assert.match(presentation,/aiHistoryToolbar/);
   assert.match(presentation,/aiHistoryPeriodList/);
   assert.match(presentation,/historySelected/);
@@ -487,7 +487,7 @@ test('分析AIの対象年月をサイドバー切替後も固定し各ページ
   assert.ok(!tripInference.includes('localStorage.setItem')&&!tripInference.includes('InsightStorage.writeSnapshot')&&!tripInference.includes('persist('));
   assert.doesNotThrow(()=>new vm.Script(tripInference),'trip inference module should parse as JavaScript');
   assert.match(index,/insight_analysis_period_lock_v1\.js\?v=20261001-sync-owner/);
-  assert.match(index,/insight_sales_count_v1\.js\?v=20261213-card-pdf-1/);
+  assert.match(index,/insight_sales_count_v1\.js\?v=20261227-daily-analysis-1/);
   assert.match(index,/insight_numeric_caret_v1\.js\?v=20261018-caret-end-1/);
   assert.match(presentation,/aiAnalysisTarget/);
   assert.match(css,/\.ai-workspace-period-label\{display:none!important\}/);
@@ -511,7 +511,7 @@ test('分析AIの対象年月をサイドバー切替後も固定し各ページ
 test('STEP7で将来AI接続用の共通analysisContext境界を追加する',()=>{
   const index=readShell();
   const aiContext=read('insight_ai_context_v1.js');
-  assert.match(index,/insight_ai_context_v1\.js\?v=20261003-ai-pipeline-1/);
+  assert.match(index,/insight_ai_context_v1\.js\?v=20261227-daily-analysis-1/);
   assert.ok(index.indexOf('insight_analysis_history_v1.js')<index.indexOf('insight_ai_interpretation_v1.js'));
   assert.ok(index.indexOf('insight_ai_interpretation_v1.js')<index.indexOf('insight_ai_context_v1.js'));
   assert.ok(index.indexOf('insight_ai_context_v1.js')<index.indexOf('insight_ai_page_comments_v1.js'));
@@ -1019,7 +1019,7 @@ test('セール実績ページは販売数入力直後に読み込み同一日�
   const index=readShell();
   const saleResults=read('insight_sale_results_v1.js');
   const sales=read('insight_sales_count_v1.js');
-  assert.match(index,/insight_sales_count_v1\.js\?v=20261213-card-pdf-1/);
+  assert.match(index,/insight_sales_count_v1\.js\?v=20261227-daily-analysis-1/);
   assert.match(index,/insight_sale_results_v1\.js\?v=20261128-analysis-wording-1/);
   assert.ok(index.indexOf('insight_sales_count_v1.js')<index.indexOf('insight_sale_results_v1.js'));
   assert.ok(index.indexOf('insight_sale_results_v1.js')<index.indexOf('insight_page_period_sync_v1.js'));
@@ -1081,8 +1081,8 @@ test('分析AIはダッシュボード再掲ではなく4ブロックの意思�
   const interpretation=read('insight_ai_interpretation_v1.js');
   const pageAI=read('insight_ai_page_comments_v1.js');
   const presentation=read('insight_ai_presentation_v1.js');
-  assert.match(index,/insight_ai_interpretation_v1\.js\?v=20261001-decision-analysis/);
-  assert.match(index,/insight_ai_page_comments_v1\.js\?v=20261220-customer-weekday-1/);
+  assert.match(index,/insight_ai_interpretation_v1\.js\?v=20261227-daily-analysis-1/);
+  assert.match(index,/insight_ai_page_comments_v1\.js\?v=20261227-daily-analysis-1/);
   assert.match(index,/insight_ai_presentation_v1\.js\?v=20261220-customer-weekday-1/);
   assert.match(index,/insight_ai_visual_v1\.js\?v=20261205-ai-checks-title-1/);
   assert.ok(index.indexOf('insight_analysis_history_v1.js')<index.indexOf('insight_ai_interpretation_v1.js'));
@@ -1202,10 +1202,10 @@ test('販売数カテゴリーの対象便設定を全関連層で共有する',
   const analysis=read('insight_analysis_context_v1.js');
   const saleResults=read('insight_sale_results_v1.js');
   const pageAI=read('insight_ai_page_comments_v1.js');
-  assert.match(index,/insight_sales_count_v1\.js\?v=20261213-card-pdf-1/);
+  assert.match(index,/insight_sales_count_v1\.js\?v=20261227-daily-analysis-1/);
   assert.match(index,/insight_sale_results_v1\.js\?v=20261128-analysis-wording-1/);
-  assert.match(index,/insight_analysis_context_v1\.js\?v=20261223-demand-daily-1/);
-  assert.match(index,/insight_ai_page_comments_v1\.js\?v=20261220-customer-weekday-1/);
+  assert.match(index,/insight_analysis_context_v1\.js\?v=20261227-daily-analysis-1/);
+  assert.match(index,/insight_ai_page_comments_v1\.js\?v=20261227-daily-analysis-1/);
   assert.match(sales,/activeTrips:\[true,true,true\]/);
   assert.match(sales,/対象便を1つ以上選択してください/);
   assert.match(sales,/sc-not-applicable/);

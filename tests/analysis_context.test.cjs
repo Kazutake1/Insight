@@ -219,3 +219,14 @@ test('対象外便は分析contextの日合計・完全入力判定から除外�
   assert.equal(onigiri.daily[0].deliveryTotal,75);
   assert.equal(onigiri.daily[1].deliveryTotal,90);
 });
+
+test('日別専用カテゴリーは対象便の未入力と明示0を区別する',()=>{
+ const {allStores,deps}=setup();
+ const category=allStores.salesCountManagement.categories.find(c=>c.id==='cat_bento');
+ category.activeTrips=[true,true,false];
+ const store=allStores.stores.storeA;
+ store.salesCounts['2026-10-01'].cat_bento={trips:[{delivery:0,sales:5},{delivery:10,sales:null},{delivery:null,sales:null}]};
+ const c=model.buildDay('2026-10-01','storeA',deps).salesCount.categories.find(c=>c.id==='cat_bento');
+ assert.equal(c.daily[0].deliveryTotal,10);assert.equal(c.daily[0].salesTotal,null);
+ assert.equal(c.daily[0].trips[0].delivery,0);
+});

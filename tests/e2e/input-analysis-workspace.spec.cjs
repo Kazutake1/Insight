@@ -199,3 +199,39 @@ for(const dark of [false,true]){
     expect(errors).toEqual([]);
   });
 }
+
+test('分析AIはおにぎり以外を日別平均のみに切り替え、入力カードは便別のまま',async({page,browserName})=>{
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.clock.setFixedTime(new Date(2026,1,15,12));
+  if(browserName==='webkit')await page.route('**/Index.html*',async route=>{
+    const response=await route.fetch();
+    await route.fulfill({response,body:(await response.text()).replace(/;?\s*upgrade-insecure-requests/g,'')});
+  });
+  await page.goto('/Index.html');
+  await page.waitForFunction(()=>window.InsightSalesCount&&window.InsightAIPageComments);
+
+  await page.locator('#navSalesCount').click();
+  await page.locator('#scCategory').selectOption('cat_sandwich');
+  await page.evaluate(()=>{
+    const api=InsightSalesCount,period=api.getPeriod();
+    const prefix=period.year+'-'+String(period.month).padStart(2,'0');
+    const shop=allStores.stores[allStores.current];
+    shop.salesCounts[prefix+'-01']={cat_sandwich:{trips:[{delivery:0,sales:5},{delivery:12,sales:4},{delivery:3,sales:8}]}};
+    shop.salesCounts[prefix+'-02']={cat_sandwich:{trips:[{delivery:100,sales:100},{delivery:null,sales:null},{delivery:0,sales:0}]}};
+    api.reloadFromStore();
+  });
+  await page.locator('#aiAnalysisToggle').click();
+  const summary=page.locator('#aiAnalysisSummary');
+  await expect(summary.locator('table.ai-sales-daily-table')).toBeVisible();
+  await expect(summary.locator('table.ai-sales-daily-table tbody tr')).toHaveCount(8);
+  await expect(summary.locator('table.ai-sales-daily-table tbody tr').first().locator('td')).toHaveText(['15','17']);
+  await expect(summary.locator('.sc-col-head')).toHaveCount(0);
+  await expect(page.locator('#aiAnalysisChecks')).not.toContainText(/[123]便 納品/);
+  await page.locator('.ai-workspace-close').click();
+  await expect(page.locator('#scCalendar .sc-day:not(.empty)').first().locator('.sc-col-head')).toContainText('1便');
+  await page.locator('#scCategory').selectOption('cat_onigiri');
+  await page.locator('#aiAnalysisToggle').click();
+  await expect(summary.locator('.ai-sales-count-overall .sc-day')).toHaveCount(1);
+  await expect(summary.locator('table.ai-sales-daily-table')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
