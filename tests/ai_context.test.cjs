@@ -224,3 +224,14 @@ test('Evidence契約が不正でも既存の横断分析コンテキストを維
   assert.equal(context.analysis.evidence,null);
   assert.equal(context.analysis.crossAnalysis.signals.count,2);
 });
+
+test('分析用の集計はおにぎりだけ便別、他は日別',()=>{
+ const input=facts();const other=input.salesCount.categories[0];
+ other.delivery.trips=[{sum:10,count:1,average:10}];
+ const rice=structuredClone(other);rice.id='cat_onigiri';rice.name='名称変更後';
+ input.salesCount.categories.push(rice);
+ const [daily,trip]=ai.compactFacts(input).salesCount.categories;
+ assert.equal(daily.delivery.trips,undefined);assert.equal(daily.daily[0].trips,undefined);
+ assert.equal(daily.daily[0].salesTotal,90);assert.equal(trip.delivery.trips[0].sum,10);
+ assert.equal(trip.daily[0].trips[0].sales,35);
+});

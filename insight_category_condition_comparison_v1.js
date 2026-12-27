@@ -240,7 +240,7 @@ function createCategoryComparison(resolver) {
     }
     const metrics=index=>Object.fromEntries(Object.keys(METRICS).map(m=>[m,compareMetric(days,m,index,q.captureStrata&&m==='sales'&&index===null)]));
     return {id,name:String(category.name??id),hidden:category.hidden===true,exclusions,
-      daily:metrics(null),trips:[0,1,2].map(i=>({trip:i+1,metrics:metrics(i)}))};
+      daily:metrics(null),trips:id==='cat_onigiri'?[0,1,2].map(i=>({trip:i+1,metrics:metrics(i)})):[]};
   }
   function compare({snapshot,readiness,storeIds,categoryIds,condition,baseline,target,startDate,endDate,nowMs,calendar={},commonWeekday,weatherLabels,historicalWindow,captureStrata}={}) {
     if(readiness?.confirmed!==true||['pending','held','conflict','dirty'].some(f=>readiness[f]!==false))

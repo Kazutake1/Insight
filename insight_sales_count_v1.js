@@ -490,7 +490,7 @@
     function averageTable(title,key){var box=el('section',undefined,'sc-card'),h=el('h3',title),table=el('table'),mask=activeTrips(selectedCategory());table.innerHTML='<thead><tr><th>曜日</th><th>1便平均</th><th>2便平均</th><th>3便平均</th><th>1日合計平均</th></tr></thead>';var body=el('tbody'),values=weekdayRecords(key);values.forEach(function(a,i){var tr=el('tr');tr.innerHTML='<th>'+WEEKDAYS[i]+'</th><td>'+(mask[0]===false?'／':a.trips[0]===null?'':fmt(a.trips[0]))+'</td><td>'+(mask[1]===false?'／':a.trips[1]===null?'':fmt(a.trips[1]))+'</td><td>'+(mask[2]===false?'／':a.trips[2]===null?'':fmt(a.trips[2]))+'</td><td>'+fmt(a.total)+'</td>';body.append(tr);});table.append(body);box.append(h,table);return box;}
     function eventMatches(e){if(!e||e.type!=='sale'||!e.snapshot||!e.snapshot.sale)return false;return categoriesForSale(allStores,e.snapshot.sale).some(function(c){return c.id===state.categoryId;});}
     function eventsFor(storeId,date){try{return root.InsightEvents?root.InsightEvents.list(allStores,storeId,date).filter(eventMatches):[];}catch(_){return [];}}
-    function analysisData(){var saleRows=[],normal=[],saleWeekdays=new Set(),days=daysInMonth(),storeId=allStores.current,st=allStores.stores[storeId];if(!st)return {sales:saleRows,normal:normal};for(var d=1;d<=days;d++){var date=monthPrefix()+'-'+pad(d),evs=eventsFor(storeId,date),r=st.salesCounts&&st.salesCounts[date]&&st.salesCounts[date][state.categoryId]?normalizeRecord(st.salesCounts[date][state.categoryId]):null;if(evs.length){saleWeekdays.add(new Date(date+'T12:00:00').getDay());evs.forEach(function(e){saleRows.push({date:date,store:st.name,event:e,record:r||emptyRecord()});});}}for(var n=1;n<=days;n++){var normalDate=monthPrefix()+'-'+pad(n),wd=new Date(normalDate+'T12:00:00').getDay();if(saleWeekdays.has(wd)&&eventsFor(storeId,normalDate).length===0){var normalRecord=st.salesCounts&&st.salesCounts[normalDate]&&st.salesCounts[normalDate][state.categoryId];if(normalRecord)normal.push(normalizeRecord(normalRecord));}}return {sales:saleRows,normal:normal};}
+    function analysisData(){var saleRows=[],normal=[],saleWeekdays=new Set(),days=daysInMonth(),storeId=allStores.current,st=allStores.stores[storeId];if(!st)return {sales:saleRows,normal:normal};for(var d=1;d<=days;d++){var date=monthPrefix()+'-'+pad(d),evs=eventsFor(storeId,date),r=st.salesCounts&&st.salesCounts[date]&&st.salesCounts[date][state.categoryId]?normalizeRecord(st.salesCounts[date][state.categoryId]):null;if(evs.length){saleWeekdays.add(new Date(date+'T12:00:00').getDay());evs.forEach(function(e){saleRows.push({date:date,store:st.name,event:e,record:r||emptyRecord()});});}}for(var n=1;n<=days;n++){var normalDate=monthPrefix()+'-'+pad(n),wd=new Date(normalDate+'T12:00:00').getDay();if(saleWeekdays.has(wd)&&eventsFor(storeId,normalDate).length===0){var normalRecord=st.salesCounts&&st.salesCounts[normalDate]&&st.salesCounts[normalDate][state.categoryId];if(normalRecord)normal.push({date:normalDate,record:normalizeRecord(normalRecord)});}}return {sales:saleRows,normal:normal};}
 
     function reloadFromStore(){
       if(preview&&(!preview.canEdit()||categoryDialog?.open||state.dirty))return false;
@@ -529,19 +529,24 @@
     model.hasUnsavedInput=function(){return state.dirty||!!categoryDraftChanged?.();};
     model.getCategoryDialog=function(){return categoryDialog;};
     model.getAnalysisContext=function(){
-      var data=analysisData(),records=Object.keys(state.draft).sort().map(function(date){
+      var perTrip=selectedCategory()?.id==='cat_onigiri';
+      var data=analysisData(),dated=Object.keys(state.draft).sort().map(date=>({date,record:state.draft[date]}));
+      var records=dated.map(function(row){
+        var date=row.date;
         var r=state.draft[date],mask=activeTrips(selectedCategory());
-        return {date:date,delivery:total(r,'delivery',mask),sales:total(r,'sales',mask)};
+        return {date:date,delivery:perTrip?total(r,'delivery',mask):datedAverage([{date:date,record:r}],'delivery').total,sales:perTrip?total(r,'sales',mask):datedAverage([{date:date,record:r}],'sales').total};
       });
-      var saleRecords=uniqueSaleRecords(data.sales);
+      var seen=new Set(),datedSale=data.sales.filter(row=>{if(seen.has(row.date))return false;seen.add(row.date);return true;});
+      var avg=(rows,key)=>perTrip?average(rows.map(row=>row.record),key,activeTrips(selectedCategory())):{total:datedAverage(rows,key).total};
+      var weekday=key=>weekdayRecords(key).map(value=>perTrip?value:{total:value.total});
       return copy({
         year:state.year,month:state.month,category:selectedCategory(),dirty:state.dirty,
         activeTrips:activeTrips(selectedCategory()),
-        daily:records,delivery:average(Object.values(state.draft),'delivery',activeTrips(selectedCategory())),
-        sales:average(Object.values(state.draft),'sales',activeTrips(selectedCategory())),
-        weekdays:{delivery:weekdayRecords('delivery'),sales:weekdayRecords('sales')},
-        sale:{delivery:average(saleRecords,'delivery',activeTrips(selectedCategory())),sales:average(saleRecords,'sales',activeTrips(selectedCategory()))},
-        normal:{delivery:average(data.normal,'delivery',activeTrips(selectedCategory())),sales:average(data.normal,'sales',activeTrips(selectedCategory()))},
+        daily:records,delivery:avg(dated,'delivery'),
+        sales:avg(dated,'sales'),
+        weekdays:{delivery:weekday('delivery'),sales:weekday('sales')},
+        sale:{delivery:avg(datedSale,'delivery'),sales:avg(datedSale,'sales')},
+        normal:{delivery:avg(data.normal,'delivery'),sales:avg(data.normal,'sales')},
         events:data.sales.map(function(row){return {date:row.date,summary:root.InsightEvents.summary(row.event.snapshot)};})
       });
     };

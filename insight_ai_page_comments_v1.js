@@ -221,27 +221,32 @@
     if(!c||!c.category){p.caution.push('選択カテゴリーまたは販売数データが不足しています。');return p;}
     p.period=c.year+'年 '+c.month+'月 / '+c.category.name;
     function fmt(v){return v==null?'データ不足':Number(v).toFixed(1).replace(/\.0$/,'');}
-    p.summary.push(c.category.name+'の入力済み平均（便ごとに集計）：');
+    var perTrip=c.category.id==='cat_onigiri';
+    if(perTrip)p.summary.push(c.category.name+'の入力済み平均（便ごとに集計）：');
     var active=Array.isArray(c.activeTrips)&&c.activeTrips.length===3?c.activeTrips:[true,true,true];
-    for(var i=0;i<3;i++)if(active[i]!==false)p.summary.push((i+1)+'便 納品 '+fmt(c.delivery.trips[i])+' / 販売 '+fmt(c.sales.trips[i])+'。');
-    p.summary.push('日合計平均：納品 '+fmt(c.delivery.total)+' / 販売 '+fmt(c.sales.total)+'（3便すべて入力済みの日）。');
+    if(perTrip)for(var i=0;i<3;i++)if(active[i]!==false)p.summary.push((i+1)+'便 納品 '+fmt(c.delivery.trips[i])+' / 販売 '+fmt(c.sales.trips[i])+'。');
+    p.summary.push('日合計平均：納品 '+fmt(c.delivery.total)+' / 販売 '+fmt(c.sales.total)+'（対象便すべて入力済みの日）。');
     var days=c.daily.filter(function(d){return d.delivery!=null||d.sales!=null;});
     if(days.length)p.summary.push('日合計（直近の入力済み日）：'+days.slice(-3).map(function(d){return d.date.slice(8)+'日 納品 '+fmt(d.delivery)+' / 販売 '+fmt(d.sales);}).join(' / ')+'。');
     else p.caution.push('このカテゴリーの納品数・販売数はデータ不足です。');
     var weekdays=c.weekdays.sales.map(function(s,i){var d=c.weekdays.delivery[i];return s.total!=null||d.total!=null?DAYS[i]+'曜 納品 '+fmt(d.total)+' / 販売 '+fmt(s.total):null;}).filter(Boolean);
     if(weekdays.length)p.summary.push('曜日別の日合計平均：'+weekdays.join(' / ')+'。');
     p.checks.push('セール日平均 / 同曜日通常日平均（保存済み）：');
-    for(var t=0;t<3;t++){
+    if(perTrip)for(var t=0;t<3;t++){
       if(active[t]===false)continue;
       p.checks.push((t+1)+'便 納品 '+fmt(c.sale.delivery.trips[t])+' / '+fmt(c.normal.delivery.trips[t])+'、販売 '+fmt(c.sale.sales.trips[t])+' / '+fmt(c.normal.sales.trips[t])+'。');
     }
     p.checks.push('日合計 納品 '+fmt(c.sale.delivery.total)+' / '+fmt(c.normal.delivery.total)+'、販売 '+fmt(c.sale.sales.total)+' / '+fmt(c.normal.sales.total)+'。');
-    var diffs=[0,1,2].map(function(t){if(active[t]===false)return null;return c.sale.sales.trips[t]!=null&&c.normal.sales.trips[t]!=null?{trip:t+1,value:c.sale.sales.trips[t]-c.normal.sales.trips[t]}:null;}).filter(Boolean).sort(function(a,b){return Math.abs(b.value)-Math.abs(a.value);});
-    if(diffs.length&&diffs[0].value!==0)p.summary.push('販売数の比較差は'+diffs[0].trip+'便が最大（セール日平均−同曜日通常日平均 '+signed(diffs[0].value,fmt)+'）です。');
+    var diffs=perTrip?[0,1,2].map(function(t){if(active[t]===false)return null;return c.sale.sales.trips[t]!=null&&c.normal.sales.trips[t]!=null?{trip:t+1,value:c.sale.sales.trips[t]-c.normal.sales.trips[t]}:null;}).filter(Boolean).sort(function(a,b){return Math.abs(b.value)-Math.abs(a.value);}):[];
+    if(!perTrip){
+      var sale=c.sale.sales.total,normal=c.normal.sales.total;
+      if(sale!=null&&normal!=null)p.summary.push('日合計販売数の比較差（セール日平均−同曜日通常日平均）：'+signed(sale-normal,fmt)+'。');
+      else p.caution.push('セール日と同曜日通常日の比較データが不足しています。');
+    }else if(diffs.length&&diffs[0].value!==0)p.summary.push('販売数の比較差は'+diffs[0].trip+'便が最大（セール日平均−同曜日通常日平均 '+signed(diffs[0].value,fmt)+'）です。');
     else if(!diffs.length)p.caution.push('セール日と同曜日通常日の比較データが不足しています。');
     var descriptions=Array.from(new Set(c.events.map(function(e){return e.summary;})));
     if(descriptions.length)p.checks.push('対象カテゴリーのイベント：'+descriptions.slice(0,3).join(' / ')+'。');
-    p.checks.push('セールとの因果関係は断定せず、比較値として確認してください。販売数は前便の在庫を含む可能性があります。');
+    p.checks.push('セールとの因果関係は断定せず、比較値として確認してください。販売数は'+(perTrip?'前便':'前日')+'の在庫を含む可能性があります。');
     if(c.dirty)p.checks.push('入力済み平均・日合計には未保存の入力を含みます。セール比較は保存済みの値です。');
     return p;
   }
@@ -634,6 +639,24 @@
     var visual=document.createElement('div');
     visual.className='ai-sales-count-visual';
 
+    if(c.category.id!=='cat_onigiri'){
+      var table=document.createElement('table');
+      table.className='iwc-weekday-table ai-sales-daily-table';
+      table.createCaption().textContent=c.category.name+' 日別平均';
+      var head=table.createTHead().insertRow(),body=table.createTBody();
+      function heading(row,text,scope){
+        var cell=document.createElement('th');cell.scope=scope;cell.textContent=text;row.appendChild(cell);
+      }
+      function addRow(label,delivery,sales){
+        var tr=body.insertRow();
+        heading(tr,label,'row');
+        [delivery,sales].forEach(function(value){tr.insertCell().textContent=value==null?'—':Number(value).toLocaleString('ja-JP',{maximumFractionDigits:1});});
+      }
+      ['曜日','納品数','販売数'].forEach(function(label){heading(head,label,'col');});
+      addRow('全日',c.delivery.total,c.sales.total);
+      [1,2,3,4,5,6,0].forEach(function(i){addRow(DAYS[i],c.weekdays.delivery[i].total,c.weekdays.sales[i].total);});
+      visual.appendChild(table);
+    }else{
     var overallBlock=document.createElement('section');
     overallBlock.className='ai-sales-count-block';
     var overallTitle=document.createElement('div');
@@ -662,6 +685,7 @@
     });
     weekdayBlock.append(weekdayTitle,weekdayGrid);
     visual.appendChild(weekdayBlock);
+    }
     host.appendChild(visual);
 
     var extra=salesCountCardLines(panel&&panel.summary);
