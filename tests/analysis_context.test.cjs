@@ -107,6 +107,7 @@ function setup(){
     allStores,
     deps:{
       allStores,
+      analysisToday:"2026-10-15",
       KPIEngine,
       InsightEvents,
       InsightSalesCount,
@@ -229,4 +230,64 @@ test('日別専用カテゴリーは対象便の未入力と明示0を区別す�
  const c=model.buildDay('2026-10-01','storeA',deps).salesCount.categories.find(c=>c.id==='cat_bento');
  assert.equal(c.daily[0].deliveryTotal,10);assert.equal(c.daily[0].salesTotal,null);
  assert.equal(c.daily[0].trips[0].delivery,0);
+});
+
+test('過去の対象便が現在と違っても日合計と週次判定が一致する',()=>{
+  const {allStores,deps}=setup();
+  const weekly=require('../insight_weekly_review_v1.js');
+  const resolver=require('../insight_trip_history_resolver_v1.js');
+  deps.analysisToday='2026-12-27';
+  deps.AnalysisContext=model;
+  const category=allStores.salesCountManagement.categories.find(c=>c.id==='cat_bento');
+  category.hidden=false;category.activeTrips=[true,true,false];
+  const store=allStores.stores.storeA;
+  for(let week=0;week<4;week++)for(let day=0;day<4;day++){
+    const date=new Date(Date.UTC(2026,9,5+7*week+day)).toISOString().slice(0,10);
+    const trips=week===3?[{delivery:30,sales:30},{delivery:30,sales:30},{delivery:0,sales:0}]:
+      [{delivery:30,sales:20},{delivery:30,sales:30},{delivery:0,sales:10}];
+    store.salesCounts[date]={cat_bento:{trips}};
+  }
+  const before=JSON.stringify(allStores);
+  const review=weekly.review('2026-10-29','storeA',deps);
+  for(const ctx of [review.current,review.previous]){
+    const cat=ctx.salesCount.categories.find(c=>c.id==='cat_bento');
+    const rows=cat.daily.map(d=>({date:d.date,record:{trips:d.trips}}));
+    assert.equal(cat.sales.total.average,60);
+    assert.equal(cat.sales.total.count,4);
+    assert.ok(cat.daily.every(d=>d.salesTotal===60));
+    assert.equal(cat.sales.total.average,resolver.averageByDate(allStores,'storeA','cat_bento',rows,'sales',{today:deps.analysisToday}).total);
+    assert.equal(cat.sales.trips,undefined);
+  }
+  assert.ok(!review.items.some(i=>i.key==='salesCount:cat_bento:demand'));
+  assert.equal(JSON.stringify(allStores),before);
+});
+
+test('過去の対象外と不明・未入力・明示0は区別し、おにぎりの便別集計も過去の対象便を使う',()=>{
+  const {allStores,deps}=setup();
+  deps.analysisToday='2026-12-27';
+  const category=allStores.salesCountManagement.categories.find(c=>c.id==='cat_bento');
+  category.activeTrips=[true,true,false];
+  const store=allStores.stores.storeA;
+  store.salesCounts['2026-10-01'].cat_bento={trips:[{delivery:0,sales:0},{delivery:10,sales:5},{delivery:null,sales:null}]};
+  store.salesCounts['2026-10-02'].cat_bento={trips:[{delivery:0,sales:0},{delivery:10,sales:null},{delivery:null,sales:null}]};
+  // A month-level unknown cannot be assumed inactive. Use the same resolver
+  // contract as production here to exercise all statuses deterministically.
+  deps.TripHistoryResolver={resolveDate(_all,_store,id,date){
+    return {mask:id==='cat_onigiri'?[true,true,true]:date.endsWith('01')?[true,true,false]:[true,true,null]};
+  }};
+  const c=model.buildMonth(2026,10,2,'storeA',deps).salesCount.categories.find(c=>c.id==='cat_bento');
+  assert.deepEqual(c.daily.map(d=>d.deliveryTotal),[10,null]);
+  assert.deepEqual(c.daily.map(d=>d.salesTotal),[5,null]);
+  assert.deepEqual(c.sales.total,{sum:5,count:1,average:5});
+  // With a confirmed inactive third trip, missing required sales is still not zero.
+  deps.TripHistoryResolver={resolveDate(){return {mask:[true,true,false]};}};
+  const b=model.buildMonth(2026,10,2,'storeA',deps).salesCount.categories.find(c=>c.id==='cat_bento');
+  assert.deepEqual(b.daily.map(d=>d.deliveryTotal),[10,10]);
+  assert.deepEqual(b.daily.map(d=>d.salesTotal),[5,null]);
+  deps.TripHistoryResolver={resolveDate(){return {mask:[true,true,true]};}};
+  allStores.salesCountManagement.categories[0].activeTrips=[true,true,false];
+  const o=model.buildMonth(2026,10,2,'storeA',deps).salesCount.categories.find(c=>c.id==='cat_onigiri');
+  assert.equal(o.daily[0].salesTotal,null);
+  assert.equal(o.daily[1].salesTotal,80);
+  assert.equal(o.sales.trips[2].sum,25);
 });

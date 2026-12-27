@@ -1204,7 +1204,7 @@ test('販売数カテゴリーの対象便設定を全関連層で共有する',
   const pageAI=read('insight_ai_page_comments_v1.js');
   assert.match(index,/insight_sales_count_v1\.js\?v=20261227-daily-analysis-1/);
   assert.match(index,/insight_sale_results_v1\.js\?v=20261128-analysis-wording-1/);
-  assert.match(index,/insight_analysis_context_v1\.js\?v=20261227-daily-analysis-1/);
+  assert.match(index,/insight_analysis_context_v1\.js\?v=20261227-history-analysis-1/);
   assert.match(index,/insight_ai_page_comments_v1\.js\?v=20261227-daily-analysis-1/);
   assert.match(sales,/activeTrips:\[true,true,true\]/);
   assert.match(sales,/対象便を1つ以上選択してください/);
