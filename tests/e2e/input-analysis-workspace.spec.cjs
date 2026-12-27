@@ -235,3 +235,45 @@ test('分析AIはおにぎり以外を日別平均のみに切り替え、入力
   await expect(summary.locator('table.ai-sales-daily-table')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test('販売数入力の分析AI今週は過去の対象便変更による誤った需要増加を表示しない',async({page,browserName})=>{
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.clock.setFixedTime(new Date(2026,10,5,12));
+  if(browserName==='webkit')await page.route('**/Index.html*',async route=>{
+    const response=await route.fetch();
+    await route.fulfill({response,body:(await response.text()).replace(/;?\s*upgrade-insecure-requests/g,'')});
+  });
+  await page.goto('/Index.html');
+  await page.waitForFunction(()=>window.InsightSalesCount&&window.InsightAIPageComments&&window.InsightTripHistoryResolver);
+  await page.locator('#navSalesCount').click();
+  await page.evaluate(()=>{
+    const shop=allStores.stores[allStores.current];
+    const category=allStores.salesCountManagement.categories.find(c=>c.id==='cat_noodles');
+    const other=allStores.salesCountManagement.categories.find(c=>c.id==='cat_sandwich');
+    category.activeTrips=[true,true,false];other.activeTrips=[true,true,false];
+    for(let week=0;week<4;week++)for(let day=0;day<4;day++){
+      const date=new Date(Date.UTC(2026,9,12+7*week+day)).toISOString().slice(0,10);
+      const old=week!==3;
+      const trips=(extra)=>[
+        {delivery:30,sales:old?20:30+extra},
+        {delivery:30,sales:30},
+        {delivery:old?0:null,sales:old?10:null}
+      ];
+      shop.salesCounts[date]={cat_noodles:{trips:trips(0)},cat_sandwich:{trips:trips(6)}};
+    }
+    InsightSalesCount.reloadFromStore();
+  });
+  await page.locator('#scCategory').selectOption('cat_noodles');
+  await page.locator('#aiAnalysisToggle').click();
+  await page.locator('.ai-workspace-period-tabs').getByRole('button',{name:'今週',exact:true}).click();
+  const summary=page.locator('#aiAnalysisSummary');
+  await expect(summary).toContainText('サンドイッチ 需要増加候補');
+  await expect(summary).toContainText('販売 +10.0%');
+  await expect(summary).not.toContainText('麺類 需要増加候補');
+  const totals=await page.evaluate(()=>{
+    const review=InsightWeeklyReview.review('2026-11-05',allStores.current);
+    return [review.current,review.previous].map(c=>c.salesCount.categories.find(x=>x.id==='cat_noodles').sales.total.average);
+  });
+  expect(totals).toEqual([60,60]);
+  expect(errors).toEqual([]);
+});

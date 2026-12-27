@@ -4,6 +4,8 @@
   if(root.InsightAnalysisContext)return;
 
   var CONTEXT_VERSION=1;
+  var historyResolver=(typeof module!=='undefined'&&module.exports)?
+    require('./insight_trip_history_resolver_v1.js'):null;
   var WEEKDAYS=['日','月','火','水','木','金','土'];
 
   function copy(value){
@@ -68,6 +70,8 @@
       KPIEngine:kpi,
       InsightEvents:events,
       InsightSalesCount:salesCount,
+      TripHistoryResolver:overrides.TripHistoryResolver||historyResolver||root.InsightTripHistoryResolver,
+      analysisToday:overrides.analysisToday||iso(new Date()),
       InsightYearComparison:comparison,
       MONTHS:months,
       isHoliday:holiday
@@ -261,30 +265,30 @@
   }
 
   function totalRecord(record,key,mask,completeOnly){
-    mask=Array.isArray(mask)&&mask.length===3?mask:[true,true,true];
-    var indexes=[0,1,2].filter(function(i){return mask[i]!==false;});
+    // Unknown historical trips are not inactive and cannot form a complete day.
+    if(mask.some(function(active){return active===null;}))return null;
+    var indexes=[0,1,2].filter(function(i){return mask[i]===true;});
+    if(!indexes.length)return null;
     var values=indexes.map(function(i){return record.trips[i][key];});
     return (completeOnly?values.some(function(value){return value===null;}):values.every(function(value){return value===null;}))?null:values.reduce(function(sum,value){return sum+(value===null?0:value);},0);
   }
 
-  function aggregateSalesRecords(records,key,mask,perTrip){
-    mask=Array.isArray(mask)&&mask.length===3?mask:[true,true,true];
-    var trips=perTrip?[0,1,2].map(function(index){
-      if(mask[index]===false)return {sum:null,count:0,average:null};
-      var values=records.map(function(record){return record.trips[index][key];}).filter(function(value){return value!==null;});
+  function aggregateSalesRecords(records,key,perTrip){
+    function stats(values){
       var sum=values.reduce(function(total,value){return total+value;},0);
       return {sum:values.length?sum:null,count:values.length,average:values.length?sum/values.length:null};
+    }
+    var trips=perTrip?[0,1,2].map(function(index){
+      return stats(records.filter(function(row){return row.mask[index]===true;}).map(function(row){return row.record.trips[index][key];}).filter(function(value){return value!==null;}));
     }):null;
-    var active=[0,1,2].filter(function(index){return mask[index]!==false;});
-    var complete=records.filter(function(record){return active.every(function(index){return record.trips[index][key]!==null;});});
-    var totals=complete.map(function(record){return active.reduce(function(sum,index){return sum+record.trips[index][key];},0);});
-    var total=totals.reduce(function(sum,value){return sum+value;},0);
-    return {...(perTrip?{trips:trips}:{}),total:{sum:totals.length?total:null,count:totals.length,average:totals.length?total/totals.length:null}};
+    var totals=records.map(function(row){return totalRecord(row.record,key,row.mask,true);}).filter(function(value){return value!==null;});
+    return {...(perTrip?{trips:trips}:{}),total:stats(totals)};
   }
 
-  function salesCountSnapshot(env,all,store,scope){
+  function salesCountSnapshot(env,all,storeId,store,scope){
     var master=all.salesCountManagement&&Array.isArray(all.salesCountManagement.categories)?all.salesCountManagement.categories:[];
     var saved=object(store.salesCounts)?store.salesCounts:{};
+    var monthCache=new Map();
     return {
       categories:master.map(function(category){
         var mask=env.InsightSalesCount&&typeof env.InsightSalesCount.activeTrips==='function'?env.InsightSalesCount.activeTrips(category):(Array.isArray(category.activeTrips)&&category.activeTrips.length===3?category.activeTrips.map(function(v){return v!==false;}):[true,true,true]);
@@ -294,12 +298,20 @@
           var value=saved[date]&&saved[date][category.id];
           if(!value)return;
           var record=normalizeSalesRecord(env,value);
-          records.push(record);
+          // Match the existing historical analysis screen: past completed months
+          // use the dated evidence/overrides; the current month uses its current settings.
+          var historical=date.slice(0,7)<env.analysisToday.slice(0,7),dayMask=mask;
+          if(historical){
+            if(!env.TripHistoryResolver||typeof env.TripHistoryResolver.resolveDate!=='function')
+              throw new Error('過去の対象便集計機能を読み込めませんでした。');
+            dayMask=env.TripHistoryResolver.resolveDate(all,storeId,category.id,date,{today:env.analysisToday,monthCache:monthCache}).mask;
+          }
+          records.push({record:record,mask:dayMask});
           daily.push({
             date:date,
             trips:copy(record.trips),
-            deliveryTotal:totalRecord(record,'delivery',mask,category.id!=='cat_onigiri'),
-            salesTotal:totalRecord(record,'sales',mask,category.id!=='cat_onigiri')
+            deliveryTotal:totalRecord(record,'delivery',dayMask,historical||category.id!=='cat_onigiri'),
+            salesTotal:totalRecord(record,'sales',dayMask,historical||category.id!=='cat_onigiri')
           });
         });
         return {
@@ -308,8 +320,8 @@
           hidden:!!category.hidden,
           activeTrips:copy(mask),
           inputDays:daily.length,
-          delivery:aggregateSalesRecords(records,'delivery',mask,category.id==='cat_onigiri'),
-          sales:aggregateSalesRecords(records,'sales',mask,category.id==='cat_onigiri'),
+          delivery:aggregateSalesRecords(records,'delivery',category.id==='cat_onigiri'),
+          sales:aggregateSalesRecords(records,'sales',category.id==='cat_onigiri'),
           daily:daily
         };
       })
@@ -328,7 +340,7 @@
       metrics:metrics,
       profitCost:monthlyOps(env,selected.store,scope,metrics),
       conditions:{daily:items.map(function(item){return conditionFor(env,item,events);}),events:events},
-      salesCount:salesCountSnapshot(env,env.allStores,selected.store,scope),
+      salesCount:salesCountSnapshot(env,env.allStores,selected.id,selected.store,scope),
       daily:dailySnapshot(env,items,events),
       source:{
         savedOnly:true,
