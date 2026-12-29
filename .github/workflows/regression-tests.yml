@@ -46,7 +46,7 @@ jobs:
       - name: Verify deployment exclusions and unchanged app files
         run: |
           set -euo pipefail
-          for entry in docs tests package.json package-lock.json playwright.config.cjs playwright.webkit.config.cjs; do
+          for entry in docs tests AGENTS.md AGENTS.html package.json package-lock.json playwright.config.cjs playwright.webkit.config.cjs; do
             test ! -e "_site/$entry"
           done
           for file in Index.html ./*.js ./*.css draft/*.js vendor/chartjs-4.4.1/*; do
